@@ -561,12 +561,19 @@ void fx_delete_impl(fx_attr_t attrs[])
 /* ================= 布局(响应式) ================= */
 
 static int s_maxscale1000 = 1600;   /* 控件最大=1.6x设计尺寸, 大屏自适应不再放大 */
+/* 封顶是【逻辑】封顶: HiDPI 下物理封顶 = 逻辑封顶 × dpi。否则 dpi2 时控件被物理封顶
+ * 压回一半逻辑尺寸并因居中而错位(复选框行偏移实测踩过)。dpi=1 时与旧式逐位相同。 */
+static int capped_scale1000(int s)
+{
+    int cap = (int)((float)s_maxscale1000 * fx_dpi_scale() + 0.5f);
+    return s > cap ? cap : s;
+}
 void fxtk_fit_rect(fx_widget_t *w,int*x1,int*y1,int*x2,int*y2){
     if(!(w->flags&FX_F_FIT))return;
     if (s_sx1000<=1000&&s_sy1000<=1000)return;
     int cw=*x2-*x1+1,ch=*y2-*y1+1;
-    int csx=s_sx1000>s_maxscale1000?s_maxscale1000:s_sx1000;
-    int csy=s_sy1000>s_maxscale1000?s_maxscale1000:s_sy1000;
+    int csx=capped_scale1000(s_sx1000);
+    int csy=capped_scale1000(s_sy1000);
     int desw=(int)((int64_t)cw*1000/s_sx1000),desh=(int)((int64_t)ch*1000/s_sy1000);
     int nw=(int)((int64_t)desw*csx/1000),nh=(int)((int64_t)desh*csy/1000);
     if (nw>=cw&&nh>=ch)return;
@@ -604,8 +611,8 @@ static void clamp_ctrl(fx_widget_t *c){
     if (c->type!=FX_W_BUTTON && c->type!=FX_W_CHECKBOX && !(c->flags&FX_F_FIT)) return;
     if (c->grid_ref && (c->grid_ref->flags & FX_F_DENSE)) return;   /* 密集: 铺满单元 */
     if (s_sx1000<=1000 && s_sy1000<=1000) return;
-    int csx = s_sx1000>s_maxscale1000?s_maxscale1000:s_sx1000;
-    int csy = s_sy1000>s_maxscale1000?s_maxscale1000:s_sy1000;
+    int csx = capped_scale1000(s_sx1000);
+    int csy = capped_scale1000(s_sy1000);
     int raww=c->x2-c->x1+1, rawh=c->y2-c->y1+1;
     int desw, desh;
     if (c->pos_mode==FX_POS_PIXEL){ desw=c->ox2-c->ox1+1; desh=c->oy2-c->oy1+1; }
@@ -622,8 +629,8 @@ void fxtk_apply_fit(fx_widget_t *w){   /* 绘制期幂等fit: 从父+设计坐�
     fx_widget_t *p = w->parent ? w->parent : s_act_root;
     int rx1=p->x1+(int32_t)w->ox1*s_sx1000/1000, ry1=p->y1+(int32_t)w->oy1*s_sy1000/1000;
     int rx2=p->x1+(int32_t)w->ox2*s_sx1000/1000, ry2=p->y1+(int32_t)w->oy2*s_sy1000/1000;
-    int csx=s_sx1000>s_maxscale1000?s_maxscale1000:s_sx1000;
-    int csy=s_sy1000>s_maxscale1000?s_maxscale1000:s_sy1000;
+    int csx=capped_scale1000(s_sx1000);
+    int csy=capped_scale1000(s_sy1000);
     int nw=(int)((int64_t)(w->ox2-w->ox1+1)*csx/1000), nh=(int)((int64_t)(w->oy2-w->oy1+1)*csy/1000);
     int cx=(rx1+rx2)/2, cy=(ry1+ry2)/2;
     w->x1=(int16_t)(cx-nw/2); w->x2=(int16_t)(w->x1+nw-1);
@@ -1674,18 +1681,19 @@ void fx_set_scroll(fx_widget_t *w, int off) { fx_scroll_set(w, off); }
 /* ---- 统一滚动条(容器/列表/输入框/自绘画布共用同一几何与配色) ---- */
 static void scrollbar_draw_abs(int px, int py, int cw, int ch, int off, int content_h)
 {
-    if (cw <= 6 || ch <= 8 || content_h <= ch) return;
-    int track0 = py + 2, track1 = py + ch - 2;
+    int m2 = fx_dev_px(2), m3 = fx_dev_px(3), m6 = fx_dev_px(6);
+    if (cw <= m6 || ch <= fx_dev_px(8) || content_h <= ch) return;
+    int track0 = py + m2, track1 = py + ch - m2;
     int track_len = track1 - track0 + 1;
     if (track_len < 2) return;
     int th = track_len * ch / content_h;
-    if (th < 20) th = 20;
+    if (th < fx_dev_px(20)) th = fx_dev_px(20);
     if (th > track_len) th = track_len;
     int span = track_len - th;
     if (span < 1) span = 1;
     int ty = track0 + (int)((long)off * span / (content_h - ch));
-    fx_set_color(FX_TOK_SCROLL_TRACK); fx_fill_rect(px + cw - 6, track0, px + cw - 3, track1);
-    fx_set_color(FX_TOK_SCROLL_THUMB); fx_fill_rect(px + cw - 6, ty, px + cw - 3, ty + th - 1);
+    fx_set_color(FX_TOK_SCROLL_TRACK); fx_fill_rect(px + cw - m6, track0, px + cw - m3, track1);
+    fx_set_color(FX_TOK_SCROLL_THUMB); fx_fill_rect(px + cw - m6, ty, px + cw - m3, ty + th - 1);
 }
 /* 画布回调里的动态坐标(0,0)-(cw-1,ch-1) 专用 */
 void fxtk_scrollbar_draw_local(int cw, int ch, int off, int content_h)

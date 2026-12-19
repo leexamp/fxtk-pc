@@ -19,6 +19,9 @@ extern fx_driver_t fx_sokol_driver;
 
 /* 窗口尺寸变化时调用 (事件回调与测试钩子共用) */
 void fxtk_sokol_apply_size(int w, int h);
+/* 上报屏幕尺寸/dpi (含 FXTK_DPI 诊断覆盖)。init 与 RESIZED 共用;
+ * 必须在 fxtk_font_init 之前调用 —— 字号按 dpi 选设备字号。仅单窗口路径提供。 */
+void fxtk_sokol_sync_screen(void);
 void fxtk_sokol_inject_drag(int x0,int y0,int x1,int y1,int steps);
 
 /* 把本帧累积的顶点命令流提交并呈现 (fx_poll 之后调用) */

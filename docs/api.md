@@ -104,7 +104,7 @@
 | `fx_set_image(w,img)` / `fx_image_set_zoom(w,pct)` | 图片控件的图/缩放。 |
 | `fx_set_fit(w,on)` / `fxtk_apply_fit(w)` | 让控件按内容自适应尺寸。 |
 | `fxtk_fit_rect(w,&x1,&y1,&x2,&y2)` | 读取自适应后的矩形。 |
-| `fx_set_max_scale(f)` / `fxtk_max_scale1000()` | 控件缩放上限（倍数 / 千分比）。 |
+| `fx_set_max_scale(f)` / `fxtk_max_scale1000()` | 控件缩放上限（倍数 / 千分比）。上限按逻辑像素计：HiDPI 下物理上限 = 上限 × dpi。 |
 | `fxtk_set_ui_scale_cap(p)` / `fxtk_ui_scale()` | 全局 UI 缩放上限 / 当前缩放。 |
 | `fx_set_design_pixel(w,h)` / `fx_get_design_pixel(&w,&h)` | `pixel()` 的设计稿坐标空间（默认 480×272）；换成自己的设计稿尺寸后，坐标直接按该尺寸写。 |
 | `fx_widget_fix(w,x,y)` | 固定控件在坐标（跳过自动布局）。 |
@@ -325,6 +325,7 @@
 | `fx_backend_set_screen(w,h,dpi_scale)` | 驱动启动时告知物理屏幕尺寸与 DPI 缩放。 |
 | `fx_screen_w()` / `fx_screen_h()` / `fx_dpi_scale()` | 屏幕像素尺寸 / DPI 缩放。 |
 | `fx_ui_scale_for(phys_w,dpi_scale,cap,compact)` | 由物理宽/DPI 计算 UI 缩放（`cap` 上限百分比，`compact` 紧凑模式）。 |
+| `fx_dev_px(logical_px)` | 逻辑像素常量 → 设备像素（× dpi 四舍五入；dpi≤1 原样返回）。控件固定几何（标签条高/圆角/滚动条宽等）经它换算，HiDPI 下与字体同步放大。 |
 | `fx_log_set_level(lv)` / `fx_log_get_level()` | 日志等级（`fx_log_level_t`）。 |
 | `fx_log(lv,fmt,...)` | 打日志（带等级/颜色；stub 后端会过滤）。 |
 
@@ -545,9 +546,9 @@ int main(void) {
 | 变量 | 作用 |
 |---|---|
 | `FXTK_AA=0/1/2` | 控件 SDF 抗锯齿档位（`fx_init` 读取；等价 `fx_set_widget_aa`，显式调用优先）。 |
-| `FXTK_HIDPI=0` | sokol 关闭 high_dpi（帧缓冲用逻辑像素，界面会糊但省显存；默认开）。与 dpi 字体换算配对。 |
-| `FXTK_DPI=<n>` | **诊断钩子**：强制 dpi 比例（0.5–8），用于在普通屏/无头环境复现 HiDPI 问题。 |
-| `FXTK_WIN=WxH` | 指定 sokol 初始窗口尺寸（在窗口创建前解析）。 |
+| `FXTK_HIDPI=0` | sokol 入口（演示 / Lua runner / your_app 外壳）关闭 high_dpi（帧缓冲用逻辑像素，界面会糊但省显存；默认开）。与 dpi 字体换算配对。 |
+| `FXTK_DPI=<n>` | **诊断钩子**：强制 dpi 比例（0.5–8），用于在普通屏/无头环境复现 HiDPI 问题。所有 sokol 入口都认，窗口尺寸变化时重新应用。 |
+| `FXTK_WIN=WxH` | 指定 sokol 演示与 Lua runner 的初始窗口尺寸（在窗口创建前解析）。 |
 | `FXTK_COMPACT=1` | 紧凑模式：UI 缩放不封顶、列表行高上限放宽到 ≥32。 |
 | `FXTK_TOUCH=1` | 强制按触摸屏处理（启用拖动滚动/惯性与手势判定）。 |
 | `FXTK_FONT=<path>` | 指定字体文件（两个字体后端都认）。 |

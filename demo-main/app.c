@@ -210,20 +210,23 @@ static void on_canvas(fx_widget_t *w, void *ud) {
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
     fx_set_color(0x080808); fx_fill_rect(0, 0, cw - 1, ch - 1);
     fx_set_color(0x101410);
-    for (int x = 0; x < cw; x += 16) fx_draw_vline(x, 0, ch - 1);
-    for (int y = 0; y < ch; y += 16) fx_draw_hline(0, cw - 1, y);
+    /* 网格/周期/点半径是逻辑像素: 按 dpi 换算, 否则 HiDPI 下波形密度翻倍 */
+    int grid = fx_dev_px(16);
+    float d = fx_dpi_scale();
+    for (int x = 0; x < cw; x += grid) fx_draw_vline(x, 0, ch - 1);
+    for (int y = 0; y < ch; y += grid) fx_draw_hline(0, cw - 1, y);
     if (s_wave_on) {
-        int amp = ch / 2 - 8, prev_y = ch / 2;
+        int amp = ch / 2 - fx_dev_px(8), prev_y = ch / 2;
         static const float PI2_32 = 3.14159265f / 32.0f;
         fx_set_color(FX_YELLOW);
         for (int x = 0; x < cw; x++) {
-            float t = (float)(x + s_phase) * PI2_32;
+            float t = ((float)x / d + (float)s_phase) * PI2_32;
             int y = ch / 2 + (int)(amp * sinf(t) * 0.7f + amp * 0.3f * sinf(t / 3.0f));
             fx_draw_line(x > 0 ? x - 1 : 0, prev_y, x, y);   /* x=0 时别用 -1: 会越出画布左边界 1px */
             prev_y = y;
         }
         fx_set_color(FX_RED);
-        fx_fill_circle(cw / 2, ch / 2 + (int)(amp * sinf((float)(cw / 2 + s_phase) * PI2_32) * 0.7f), 6);
+        fx_fill_circle(cw / 2, ch / 2 + (int)(amp * sinf(((float)(cw / 2) / d + (float)s_phase) * PI2_32) * 0.7f), fx_dev_px(6));
     }
     s_phase += s_speed;
     s_phase %= 4096;

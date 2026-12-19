@@ -1585,6 +1585,18 @@ void fxtk_sokol_apply_size(int w, int h)
 #endif
 }
 
+#ifndef FXTK_MW
+/* 屏幕尺寸/dpi 上报的统一入口: init 与 RESIZED 共用。FXTK_DPI 诊断覆盖集中在这里 ——
+ * 若只在 init 覆盖, 一次真实 resize 就会把强制值冲回实际 dpi。 */
+void fxtk_sokol_sync_screen(void)
+{
+    float dpi = (float)sapp_dpi_scale();
+    const char *de = getenv("FXTK_DPI");
+    if (de && de[0]) { float v = (float)atof(de); if (v >= 0.5f && v <= 8.0f) dpi = v; }
+    fx_backend_set_screen(sapp_width(), sapp_height(), dpi);
+}
+#endif
+
 /* ================= sokol_app 事件 → 框架轮询队列 =================
  * 语义与 SDL 驱动对齐: TEXTINPUT/CHAR → key=0 的文本事件; 特殊键 → fx_key* 常量;
  * Ctrl+C/V/X/A → utf8[0]=字母 + mod; mod 位: 1=Ctrl, 2=Shift。 */
@@ -1659,7 +1671,19 @@ void fxtk_sokol_handle_event(const sapp_event *e)
         }
         break; }
     case SAPP_EVENTTYPE_RESIZED:
+#ifndef FXTK_MW
+        /* dpi 可能随 RESIZED 一起变 (Windows 跨屏 WM_DPICHANGED / macOS backing 变化):
+         * 先重新上报再应用尺寸。尺寸没变而 dpi 变时 apply_size 会早退, 需补一次重排重绘,
+         * 否则 UI 缩放与字号停在旧 dpi。 */
+        {   float old_dpi = fx_dpi_scale();
+            int old_w = s_w, old_h = s_h;
+            fxtk_sokol_sync_screen();
+            fxtk_sokol_apply_size(sapp_width(), sapp_height());
+            if (fx_dpi_scale() != old_dpi && s_w == old_w && s_h == old_h) { fx_layout(); fx_repaint(); }
+        }
+#else
         fxtk_sokol_apply_size(sapp_width(), sapp_height());
+#endif
         break;
     default: break;
     }

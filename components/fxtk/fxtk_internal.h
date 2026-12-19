@@ -5,9 +5,10 @@
 #define FXTK_INTERNAL_H
 
 #include "fxtk_image.h"
+#include "fxtk_backends.h"   /* fx_dev_px: 标签条几何按 dpi 换算 */
 
-#define FX_TAB_H 24   /* 顶部/底部标签条高度 */
-#define FX_TAB_SIDE 88  /* 左/右侧边栏标签条宽度 (英文标签较长时用) */
+#define FX_TAB_H fx_dev_px(24)   /* 顶部/底部标签条高度 */
+#define FX_TAB_SIDE fx_dev_px(88)  /* 左/右侧边栏标签条宽度 (英文标签较长时用) */
 
 /* v2.3.1: 允许 -DFX_MAX_WIDGETS=n 覆盖 (此前源内硬定义, 命令行 -D 会被它覆盖) */
 #ifndef FX_MAX_WIDGETS

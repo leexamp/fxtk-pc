@@ -116,6 +116,13 @@ void  fx_backend_set_screen(int w, int h, float dpi_scale)
 int   fx_screen_w(void) { return s_scr_w; }
 int   fx_screen_h(void) { return s_scr_h; }
 float fx_dpi_scale(void) { return s_dpi; }
+int   fx_dev_px(int logical_px)
+{
+    float d = s_dpi;
+    if (d <= 1.0f) return logical_px;
+    int v = (int)((float)logical_px * d + 0.5f);
+    return v > 0 ? v : 1;
+}
 
 /* ================= v2.5: UI 缩放 (HiDPI 正确性) =================
  * 设计要点(改动前两个驱动各有一份, HiDPI 下都是错的):

@@ -212,19 +212,18 @@ static void call_lua_frame(double dt)
 
 static void init_cb(void)
 {
+    fxtk_sokol_sync_screen();   /* 必须先于字体初始化: 字号按 dpi 选设备字号 */
     fxtk_font_init(NULL, 18);
     fx_sokol_driver.width = (uint32_t)sapp_width();
     fx_sokol_driver.height = (uint32_t)sapp_height();
     fx_sokol_driver.init();
     fx_init(&fx_sokol_driver);
-    fx_backend_set_screen(sapp_width(), sapp_height(), (float)sapp_dpi_scale());
     fx_set_bg(FX_WINDOW_BG);
     if (getenv("FXTK_NOANIM")) fx_animation(0);
 
     boot_lua();
     if (!s_lua_ok) { sapp_request_quit(); return; }
 
-    { const char *wn = getenv("FXTK_WIN"); if (wn) sscanf(wn, "%dx%d", &s_win_w, &s_win_h); }
     const char *shot = getenv("FXTK_SHOT");
     if (shot && shot[0]) {
         snprintf(s_shot_path, sizeof(s_shot_path), "%s", shot);
@@ -331,14 +330,16 @@ sapp_desc sokol_main(int argc, char *argv[])
     snprintf(title, sizeof(title), "fxtk v%s · Lua demo (%s)", FXTK_VERSION, s_script);
     const char *hidpi_env = getenv("FXTK_HIDPI");
     bool use_hidpi = hidpi_env ? (hidpi_env[0] != '0') : true;
+    /* FXTK_WIN 必须在窗口创建前解析 —— 在 init_cb 里读就晚了 (尺寸早已生效) */
+    { const char *wn = getenv("FXTK_WIN"); if (wn) sscanf(wn, "%dx%d", &s_win_w, &s_win_h); }
     return (sapp_desc){
         .init_cb = init_cb,
         .frame_cb = frame_cb,
         .cleanup_cb = cleanup_cb,
         .event_cb = event_cb,
         .swap_interval = getenv("FXTK_NOVSYNC") ? 0 : 1,
-        .width = 1280,
-        .height = 720,
+        .width = s_win_w ? s_win_w : 1280,
+        .height = s_win_h ? s_win_h : 720,
         .window_title = title,
         .depth_format = SAPP_PIXELFORMAT_NONE,
         .logger.func = slog_func,

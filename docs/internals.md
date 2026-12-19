@@ -76,6 +76,8 @@
 
 - **字号 → 设备像素**：`size` 是逻辑字号，两个后端统一按 `设备字号 = size × fx_dpi_scale()` 取字体/测宽/绘制
   （HiDPI 下物理帧缓冲翻倍，字号必须同步翻倍，否则文字相对控件过小；`dpi=1` 时逐字节不变）。
+- **几何常量 → 设备像素**：标签条高/宽、设计令牌圆角/间距、复选框方框、滚动条宽等固定几何经
+  `fx_dev_px()`（× dpi 四舍五入）换算，与字体同一语义；漏换算会让 HiDPI 下这些元素相对尺寸减半。
 - SDL/ttf 后端（`components/fxtk/fxtk_font.c`）：缓存 `FC_N=8` 个 TTF；满则**淘汰并关闭**旧字体
   （`tc_drop_font` 清理关联文本纹理），杜绝句柄泄漏。
 - sokol/stb 后端（`drivers/fxtk_font_stb.c`）：`FONT_MAX=8` 个字号槽，每槽带 **1024 项 advance 直接映射缓存**

@@ -47,6 +47,10 @@ void fx_backend_set_screen(int w, int h, float dpi_scale);
 int  fx_screen_w(void);
 int  fx_screen_h(void);
 float fx_dpi_scale(void);
+/* 逻辑像素常量 → 设备像素 (× dpi, 四舍五入)。dpi<=1 原样返回 → 非 HiDPI 逐字节不变。
+ * 控件里的固定几何(标签条高/圆角/滚动条宽等)必须经它换算, 否则 HiDPI 下只有字体和
+ * 全局缩放变大、这些常量保持物理像素 → 相对尺寸减半(复选框方框/标签条实测踩过)。 */
+int  fx_dev_px(int logical_px);
 
 /* v2.5.3: pixel() 设计稿坐标空间 (默认 480x272)。
  * 内部状态, 请用 fxtk.h 的 fx_set_design_pixel() 修改 —— 它会做范围校验并触发重排;

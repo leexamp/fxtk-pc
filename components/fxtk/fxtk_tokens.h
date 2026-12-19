@@ -15,6 +15,7 @@
 #define FXTK_TOKENS_H
 
 #include "fxtk.h"
+#include "fxtk_backends.h"   /* fx_dev_px: 几何令牌按 dpi 换算 (dpi=1 原值, 金图不变) */
 
 /* ---------- 色板 ---------- */
 #define FX_TOK_PRIMARY        FX_RGB(33, 150, 243)    /* 主色: 焦点环 / 选中 / 默认按钮 */
@@ -45,20 +46,22 @@
 #define FX_TOK_SCROLL_THUMB   FX_LGRAY                /* 滚动条滑块 */
 #define FX_TOK_SELECT_TEXT_BG FX_RGB(40, 40, 40)      /* 列表选中项文字底色 */
 
-/* ---------- 几何 ---------- */
-#define FX_TOK_RADIUS_S       4     /* 小圆角: 进度条/小按钮 */
-#define FX_TOK_RADIUS_M       6     /* 中圆角: 常规按钮 */
-#define FX_TOK_RADIUS_L       8     /* 大圆角: 卡片/面板 */
+/* ---------- 几何 ----------
+ * 几何令牌是【逻辑像素】: 经 fx_dev_px 按 dpi 换算成设备像素, 与字体同一语义;
+ * dpi=1 时取值与改造前逐位相同。混色权重/除数不是长度, 不换算。 */
+#define FX_TOK_RADIUS_S       fx_dev_px(4)     /* 小圆角: 进度条/小按钮 */
+#define FX_TOK_RADIUS_M       fx_dev_px(6)     /* 中圆角: 常规按钮 */
+#define FX_TOK_RADIUS_L       fx_dev_px(8)     /* 大圆角: 卡片/面板 */
 /* 按钮圆角: **保持保守(4)**。V2.4 试过加到 7 —— 单看一个按钮更"软", 但演示的键盘/网格是
  * 紧密相邻的格子, 每个格子四角一露就露出底色, 整片网格看着像"崩了"(用户实测反馈)。
  * 按钮常被成组紧密排列, 圆角必须保守; 需要更圆的场景(卡片/胶囊标签)另有令牌。 */
-#define FX_TOK_RADIUS_BTN     4
+#define FX_TOK_RADIUS_BTN     fx_dev_px(4)
 #define FX_TOK_RADIUS_KNOB_DIV 3   /* 滑块圆角 = 宽度的 1/3(越大越"胶囊") */
 #define FX_TOK_BTN_EDGE_MIX   64    /* 按钮描边加深权重(0~256): 64 ≈ 25%; 同样曾被误当百分比(原 25 ≈ 10%) */
-#define FX_TOK_TRACK_H_MIN    6     /* 滑杆轨道厚度下限 */
-#define FX_TOK_TRACK_H_MAX    10    /* 滑杆轨道厚度上限 */
-#define FX_TOK_KNOB_W_MIN     12    /* 滑块宽度下限 */
-#define FX_TOK_KNOB_W_MAX     20    /* 滑块宽度上限 */
-#define FX_TOK_TEXT_PAD_X     6     /* 控件内文字左右留白 */
+#define FX_TOK_TRACK_H_MIN    fx_dev_px(6)     /* 滑杆轨道厚度下限 */
+#define FX_TOK_TRACK_H_MAX    fx_dev_px(10)    /* 滑杆轨道厚度上限 */
+#define FX_TOK_KNOB_W_MIN     fx_dev_px(12)    /* 滑块宽度下限 */
+#define FX_TOK_KNOB_W_MAX     fx_dev_px(20)    /* 滑块宽度上限 */
+#define FX_TOK_TEXT_PAD_X     fx_dev_px(6)     /* 控件内文字左右留白 */
 
 #endif /* FXTK_TOKENS_H */

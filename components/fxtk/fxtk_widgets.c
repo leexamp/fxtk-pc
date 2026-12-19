@@ -281,7 +281,8 @@ void fxtk_draw_progress(fx_widget_t *w)
 void fxtk_draw_checkbox(fx_widget_t *w)
 {
     int h = w->y2 - w->y1 + 1;
-    int box = h > 20 ? 20 : h;
+    int boxcap = fx_dev_px(20);
+    int box = h > boxcap ? boxcap : h;
     int by = w->y1 + (h - box) / 2;
 
     if (w->bg != FX_BLACK) {                 /* 只有显式指定 color() 才铺底 */
@@ -295,8 +296,9 @@ void fxtk_draw_checkbox(fx_widget_t *w)
     fx_set_color(w->fg);
     fx_draw_rect_round(w->x1, by, w->x1 + box - 1, by + box - 1, cbr);
     if (w->value) {
-        fx_draw_line(w->x1 + 3, by + box / 2, w->x1 + box / 2 - 1, by + box - 4);
-        fx_draw_line(w->x1 + box / 2 - 1, by + box - 4, w->x1 + box - 4, by + 2);
+        int m3 = fx_dev_px(3), m4 = fx_dev_px(4), m2 = fx_dev_px(2);
+        fx_draw_line(w->x1 + m3, by + box / 2, w->x1 + box / 2 - 1, by + box - m4);
+        fx_draw_line(w->x1 + box / 2 - 1, by + box - m4, w->x1 + box - m4, by + m2);
     }
     if (w->title[0]) {
         fx_color_t text_bg = (w->bg != FX_BLACK) ? w->bg : FX_TEXT_NOBG;   /* v2.5.3: 透明底, 同 label */

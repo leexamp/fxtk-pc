@@ -8,10 +8,11 @@
 #include "sokol_app.h"
 #include "fxtk.h"
 #include "fxtk_app.h"
-#include "fxtk_backends.h"   /* fx_backend_set_screen 的声明: 缺了会隐式声明, float 参数会被当 double 传 */
+#include <stdlib.h>   /* getenv (FXTK_HIDPI) */
 
 extern fx_driver_t fx_sokol_driver;                        /* fxtk_sokol_driver.c */
 extern void fxtk_sokol_frame(int fb_w, int fb_h);
+extern void fxtk_sokol_sync_screen(void);
 extern void fxtk_font_init(const char *font_path, int size);
 
 /* 可选接口：应用没实现时用默认值（弱符号，GCC/Clang 支持） */
@@ -21,13 +22,12 @@ __attribute__((weak)) void fxtk_app_size(int *w, int *h) { *w = 640; *h = 360; }
 
 static void app_init_cb(void)
 {
+    fxtk_sokol_sync_screen();                              /* 先上报尺寸/dpi: 不上报鼠标点不动, 字号也要按 dpi 选设备字号 */
     fx_sokol_driver.width  = sapp_width();
     fx_sokol_driver.height = sapp_height();
     fx_sokol_driver.init();
     fxtk_font_init(NULL, 18);                              /* 文字层：不做就没有字 */
     fx_init(&fx_sokol_driver);
-    fx_backend_set_screen(sapp_width(), sapp_height(),     /* 不上报屏幕尺寸：鼠标点不动 */
-                          (float)sapp_dpi_scale());
     fxtk_app_init();                                       /* ← 你的界面 */
 }
 
@@ -53,6 +53,9 @@ sapp_desc sokol_main(int argc, char *argv[])
     (void)argc; (void)argv;
     int w = 0, h = 0;
     fxtk_app_size(&w, &h);
+    /* HiDPI 默认开, 与 fx_ui_scale_for 的"逻辑宽 × dpi"配对; FXTK_HIDPI=0 关回逻辑像素(旧行为) */
+    const char *hidpi_env = getenv("FXTK_HIDPI");
+    bool use_hidpi = hidpi_env ? (hidpi_env[0] != '0') : true;
     return (sapp_desc){
         .init_cb = app_init_cb,
         .frame_cb = app_frame_cb,
@@ -65,6 +68,6 @@ sapp_desc sokol_main(int argc, char *argv[])
          *   演示里一直有这几行, 外壳漏掉就复现了同样的现象。 */
         .depth_format = SAPP_PIXELFORMAT_NONE,
         .swap_interval = 1,
-        .high_dpi = false,
+        .high_dpi = use_hidpi,
     };
 }

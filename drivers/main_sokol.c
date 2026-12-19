@@ -38,11 +38,9 @@ static const char *s_env_gpu_bench, *s_env_gpu_bench_at;
 
 static void init_cb(void)
 {
-    /* v2.5.6: 先设屏幕尺寸/dpi —— 字号按 dpi 选设备字号会读它 (见字体后端 font_dev_size)。
-     * FXTK_DPI=<n> 可强制 dpi 比例, 用于在普通屏/无头环境复现 HiDPI 问题 (诊断钩子)。 */
-    float dpi = (float)sapp_dpi_scale();
-    { const char *de = getenv("FXTK_DPI"); if (de && de[0]) { float v = (float)atof(de); if (v >= 0.5f && v <= 8.0f) dpi = v; } }
-    fx_backend_set_screen(sapp_width(), sapp_height(), dpi);
+    /* 先上报屏幕尺寸/dpi 再初始化字体 —— 字号按 dpi 选设备字号会读它 (见字体后端 font_dev_size)。
+     * FXTK_DPI 诊断覆盖在 sync_screen 内, RESIZED 时同样会重新应用。 */
+    fxtk_sokol_sync_screen();
     fxtk_font_init(NULL, 18);
     fx_sokol_driver.width = (uint32_t)sapp_width();
     fx_sokol_driver.height = (uint32_t)sapp_height();
