@@ -43,14 +43,16 @@ jobs:
           make -C demo-main test/mw_lifecycle_test
           xvfb-run -a -s "-screen 0 1920x1080x24" ./demo-main/test/mw_lifecycle_test
 
-      - name: Rust binding tests and example smoke (offline, zero external crates)
+      - name: Rust binding unit tests and interactive example smokes (offline, zero external crates)
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo test --manifest-path bindings/rust/fxtk/Cargo.toml --offline
-          cargo build --manifest-path bindings/rust/fxtk/Cargo.toml --example demo --offline
+          cargo build --manifest-path bindings/rust/fxtk/Cargo.toml --examples --offline
           cd bindings/rust/fxtk
           LIBGL_ALWAYS_SOFTWARE=1 FXTK_RUST_SHOT=/tmp/rust_smoke.png xvfb-run -a -s "-screen 0 1280x1024x24" ./target/debug/examples/demo
           test -s /tmp/rust_smoke.png
+          LIBGL_ALWAYS_SOFTWARE=1 FXTK_GALLERY_SHOT=/tmp/rust_gal xvfb-run -a -s "-screen 0 1280x1024x24" ./target/debug/examples/gallery
+          test -s /tmp/rust_gal_p0.png && test -s /tmp/rust_gal_p1.png
 
       - name: Skill anti-hallucination + reference compile gate (fxtk-gui)
         run: |

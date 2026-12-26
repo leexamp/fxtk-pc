@@ -316,7 +316,7 @@ int fx_dir_app(char *dst, int cap)
     else {
 #if defined(_WIN32)
         const char *appdata = getenv("APPDATA");
-        snprintf(dst, (size_t)cap, "%s%sfxtk", appdata ? appdata : ".", appdata ? "\\" : "", "");
+        snprintf(dst, (size_t)cap, "%s%sfxtk", appdata ? appdata : ".", appdata ? "\\" : "");
 #elif defined(FXTK_BACKEND_STUB)
         snprintf(dst, (size_t)cap, "/tmp/fxtk-stub-app");
 #else

@@ -117,8 +117,10 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 
 ## Rust 支持（v2.5.8 新增）
 
-- 位置：`bindings/rust/fxtk` —— 零 crates.io 依赖（`build.rs` 纯 `std` 调系统 `cc`/`ar`），离线可构建；入口为 Rust `main()`（C 侧 `SOKOL_NO_ENTRY`）。
-- 字符串与回调安全：`CString` 保活到 C 拷贝完成，回调闭包用 `catch_unwind` 防跨 FFI 展开，`Widget::delete()` 自动清理闭包注册。
+- 位置：`bindings/rust/fxtk` —— 零 crates.io 依赖（`build.rs` 纯 `std` 按目标三元组调系统 `cc`/`ar`），离线可构建；入口为 Rust `main()`（C 侧 `SOKOL_NO_ENTRY`）。
+- **模块化完整覆盖**：`attr`/`widget`/`image`/`svg`/`draw`/`win` 模块覆盖全部标准与扩展控件（含输入框、滚动容器、图片、列表/下拉、页签、网格）、`Image` 引用计数+挂载生命周期、`Svg` RAII、flex、完整画布绘图与桌面窗口 `fx_win_*` 封装。
+- **生命周期与回调安全**：`CString` 保活到 C 拷贝完成；回调闭包带代次与存活守卫（`catch_unwind` 防跨 FFI 展开、支持闭包内重入改回调），删除父控件会收集整棵子树清理所有后代闭包与图片挂载引用；外部 C 路径删控件后旧闭包也不会在复用槽位上误触发。
+- **测试与平台**：11 项无头单测 + `cargo clippy --all-targets -- -D warnings` 0 告警通过；Linux 经 Xvfb 验证按钮点击、列表 `on_select` 选中、页签切换与 `quit()` 干净退出；Windows GNU 的 C 静态库与链接参数已用 MinGW 交叉编译链接验证；macOS/MSVC 边界见包内 README。
 - 构建与测试（Linux X11/OpenGL 已验证）：
   ```bash
   cd bindings/rust/fxtk

@@ -75,11 +75,16 @@
 - **最终二进制瘦身实测**：Linux `fxtk_sim` 从 **394,136B 降至 258,952B（253KiB）**（减约 34%，`.text` 从 378KB 降至 247KB）；Windows `fxtk_sokol.exe` 降至 **342,016B（334KiB）**（仅依赖 `opengl32`/`user32`/`gdi32` 等系统 DLL）。
 - `Makefile` 驱动对象依赖补上 `$(SOKOL_HDRS)`（修改 sokol 头文件自动重编驱动对象）；`LOCAL-CHANGES.md` 已更新全部本地修改条目、当前行号与验证记录。
 
-### Rust 支持（`bindings/rust/fxtk`）
+### Rust 支持（`bindings/rust/fxtk`，完整模块化绑定）
 
-- 新增零 crates.io 依赖的 Rust 绑定 crate `fxtk`（`version = "2.5.8"`，edition 2021）：纯 `std` 的 `build.rs` 串行调用系统 `cc`/`ar` 把 C 核心、sokol 驱动与自带 `rust_shim.c` 外壳编成静态库链接，离线可构建；C 侧 `SOKOL_NO_ENTRY` 关闭 `main`，入口完全来自 Rust `main()`。
-- **FFI 与生命周期安全**：`FxAttr` 由 C 属性函数直接构造（布局与枚举靠 C 垫片查询并由单测断言一致）；`title`/`name` 等临时 `CString` 保活至 `fx_widget_new_impl` 返回后才释放（单测抓出并修复了循环内提前释放导致标题乱码的悬垂 bug）；`grid` 名称钉入全局列表；回调闭包存入线程本地表并采用"先移出→`catch_unwind` 调用→回填"模式（支持重入修改回调且 panic 不跨 FFI 展开），`Widget::delete()` 自动移除闭包。
-- 提供 `attr` 属性构造、`Widget` 方法（含 `raise()`/`on_select()`）、`draw` 立即模式绘图、`AppConfig`（含渲染后 `after_frame` 钩子与两步 `request_screenshot`/`screenshot`）及输入注入 `touch_press`/`touch_release`；附中文 README 和 `examples/demo.rs`。已在 `RUSTFLAGS="-D warnings"` 下通过 4 项无头单测，并在 Xvfb 下实测模拟点击触发 Rust 闭包把按钮标题改为"点了 1 次"后截图成功。当前 `build.rs` 链接参数针对 Linux X11/OpenGL 验证。
+- 新增零 crates.io 依赖的 Rust 绑定 crate `fxtk`（`version = "2.5.8"`，edition 2021）：纯 `std` 的 `build.rs` 按 Cargo 目标三元组串行调用系统 `cc`/`ar` 把 C 核心、sokol 驱动与自带 `rust_shim.c` 外壳编成静态库链接，离线可构建；C 侧 `SOKOL_NO_ENTRY` 关闭 `main`，入口完全来自 Rust `main()`。
+- **模块化 API 覆盖**：拆分为 `attr`/`widget`/`image`/`svg`/`draw`/`win` 模块；提供 `WidgetKind`/`FlexDir`/`FlexJustify`/`FlexAlign`/`TabSide` 类型枚举，全部标准与扩展控件构造函数（按钮/标签/滑条/进度/复选/输入框/面板/页签/画布/网格/滚动容器/图片/列表/下拉），`Image` 引用计数+控件挂载生命周期（先 drop 用户句柄不释放仍在显示的图片，控件删除自动解除挂载后才释放）、`Svg` 独占 RAII 自动释放、完整画布绘图（含文字测量、多边形切片、仿射栈、裁剪、贴图）、flex 与桌面窗口 `fx_win_*` 封装。
+- **FFI 与回调安全**：`FxAttr` 由 C 属性函数构造、`FxAttr` 布局与 `FX_W_*` 枚举由 C 垫片给出并经单测断言一致；临时 `CString` 保活到 C 拷贝完成（修掉了测试抓出的提前释放悬垂 bug），`grid` 名称钉入全局；回调闭包带 `gen` 代号与 C 侧槽位判活守卫，先移出再 `catch_unwind` 执行，支持闭包内重入换回调不被旧闭包覆盖、panic 不跨 FFI 展开且闭包保留可继续触发；`Widget::delete()` 在删除前收集**整棵子树**指针清理所有后代闭包与图片挂载引用；外部 C 路径直接删控件时守卫拦截旧闭包并清除残留条目，绝不在复用槽位上串回调。
+- **验证**：
+  - `cargo test --offline` **11 项无头单测全过**（测试间共享池互斥锁），`cargo clippy --all-targets -- -D warnings` **0 告警**。
+  - 两个示例 `examples/demo.rs` 与 `examples/gallery.rs` 在 Xvfb 下实测：`demo` 模拟点击触发按钮闭包（按钮变"点了 1 次"）后截图成功；`gallery` 自动点击列表第 2 项触发 `on_select` 闭包并断言标签为 `List picked idx=1`，截第 0 页图后切页到第 1 页（SVG、图片控件与贴图、flex 排列）截第 1 页图，最后经 `fxtk::quit()` **正常退出主循环（exit 0）**，三张截图均经目视检查布局整洁无遮挡。
+  - **Windows GNU 交叉验证**：用 `x86_64-w64-mingw32-gcc` 将 `build.rs` 的全部 C 源与垫片以 `-Wall -Wextra` 编译打包并用 `build.rs` 的 Windows 链接库列表链接成 `.exe`（仅依赖系统 DLL）；顺带修掉 MinGW 独有的 `fxtk_backends.c` Windows 分支 `snprintf` 多传一个空参数导致的 `-Wformat-extra-args` 告警。本机 Rust Windows std 目标因下载 `static.rust-lang.org` 超时未装上，完整 Rust `.exe` 交叉链接未在本机执行。
+  - **macOS/MSVC 边界**：`build.rs` 在 macOS 或 MSVC 目标下给出明确错误说明而不静默产出错误产物（fxtk 自定义驱动为 GLSL 330 GLCORE，sokol macOS Metal 代码保留但驱动需 Metal 着色器适配）。
 
 ### Skill 强化（`skills/fxtk-gui`）
 
