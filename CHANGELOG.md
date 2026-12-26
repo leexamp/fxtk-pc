@@ -49,6 +49,38 @@
 - `tools/golden.sh` 修复 `--tol` 参数解析、改为每次运行独立临时目录（避免共享 `/tmp` 并发碰撞与旧二进制残留），
   核心对象预编译一次复用使画布金图回归从约 66s 降到约 11s。归档 `CMakeLists.txt` 补齐缺失的核心源文件清单。
 
+### 窗口管理优化
+
+- **单窗口桌面行为（`drivers/fxtk_window.c`）**：
+  - X11 `fx_win_move` 改为按"根窗口客户区当前位置 → 目标位置"的相对位移移动，消除 reparenting WM 下重复 `move` 的边框偏移累积；与 `fx_win_get_pos` 严格互逆（Xvfb `window_test` 实测 move 偏差 (0,0)、center 偏差 (0,0)）。
+  - X11 `fx_win_center` 优先读取 `_NET_WORKAREA`（排除 Dock/任务栏）居中客户区；Win32 `fx_win_center` 按 `MonitorFromWindow` + `rcWork` 在当前所在显示器工作区居中（支持多显示器负坐标，不再局限主屏也不强制夹到 x/y≥0）。
+  - 单窗口 `fxtk_sokol_apply_size` 去掉尾部重复的 `fx_repaint()`；全屏 CPU 像素层缓冲 `s_fb` 改为 `push_pixels` 内懒分配（纯 GPU 界面 resize 不再每次 calloc 全屏缓冲）。
+- **多窗口后端（`drivers/fxtk_sokol_mw.c`、`fxtk_win.[ch]`）**：
+  - 修复销毁窗口后槽位/输入队列未清理导致后续轮次对已销毁 HWND/XID 渲染的问题：所有窗口操作与 `begin/end` 按句柄存活判活保护，对已销毁 id 操作均为安全空操作。
+  - 关闭行为从"关任意窗口退出整个程序"改为"关闭单窗只销毁该窗，Esc 或关闭最后一扇窗才退出"。新增公开接口 `fxtk_win_alive(id)`（vtable 尾部追加可选 `alive` 回调，空指针兼容回退），同步中英文 `multi-window` 文档。
+  - 槽位复用不漂移：新窗口优先复用已销毁空槽（保持其它窗口 id 稳定），重建时清空对应暂存输入队列；新增常驻测试 `test/mw_lifecycle_test.c` 与 `make mw-test`（已纳入 CI 在 `xvfb-run` 下运行）。
+  - Win32 修复：运行时标题改用 `MultiByteToWideChar` + `SetWindowTextW`（修中文标题乱码）；无边框 `resize` 用 `AdjustWindowRectEx` 按实际样式计算；去掉 `WM_DESTROY` 全局 `PostQuitMessage`。
+  - Win32 多窗口开启 PerMonitorV2 DPI 感知，`begin(id)` 时按窗口所在显示器 `GetDpiForWindow` 上报 DPI 缩放，并处理 `WM_DPICHANGED` 建议外框调整；X11 多窗口 move/resize/raise 补齐 `XFlush` 即时生效。
+
+### 高 DPI（HiDPI）进一步推进
+
+- **X11 `sokol_app.h` 底层支持 XSETTINGS 读取 `Xft/DPI`**：Xrm 查不到 `Xft.dpi` 时，回退读取 `_XSETTINGS_S<n>` owner 窗口（找不到则根窗口）的 `_XSETTINGS_SETTINGS` 属性，解析类型 0 `Xft/DPI`（值 = DPI×1024），支持大小端与完整越界保护（限定 48–768 DPI，正确跳过 serial 与字符串对齐字段）。Xvfb 实测注入 96/144/192 DPI 分别得到 `dpi=1.00 / 1.50 / 2.00` 与物理帧缓冲 1280×720 / 1920×1080 / 2560×1440；2 倍屏截图布局比例不变且文字锐利；解析函数单独抽取后用 ASan+UBSan 跑了 6 万次截断/变异输入测试无越界。
+- **最小窗口尺寸按 DPI 缩放**：X11 `WM_NORMAL_HINTS` 与新增 Win32 `WM_GETMINMAXINFO` 都把逻辑最小 480×272 按 DPI 缩放（dpi=2.0 实测 WM hints `min=960x544`，逻辑最小仍为 480×272）。
+- **macOS Retina 鼠标坐标换算**：`fxtk_sokol_handle_event` 在 Apple 平台把逻辑窗口点坐标乘 `sapp_dpi_scale()` 换算为物理帧缓冲像素（与 `sapp_width()` 一致）；X11/Win32 坐标单位本身一致，系数保持 1 不变。
+
+### sokol 底层修改与未用功能裁剪（macOS Metal/Cocoa 完整保留）
+
+- **物理移除后端代码块（`sokol_gfx.h`）**：从上游 28,640 行减至 19,598 行，移除 D3D11、WebGPU、Vulkan、Emscripten 后端实现块；`SOKOL_METAL` 与 `_SOKOL_ANY_GL`（GLCORE/GLES3 共享实现）代码未删改。用 `cc -O2 -DNDEBUG -E -P` 在 Linux gcc 与 MinGW Windows 下验证**裁剪前后预处理器展开代码 100% 逐字节一致**。`sokol_app.h` 同步移除 `__EMSCRIPTEN__` 平台分支并保留 X11/Win32 窗口逻辑。
+- **release 默认 `-DNDEBUG` 关闭 sokol 自带调试校验层（`SOKOL_DEBUG`）**：此前 release 未定义 `NDEBUG`，导致每次 `sg_apply_bindings`/`sg_draw`/`sg_update_image` 都跑调试校验分支。开启后仅 `fxtk_sokol_driver.o` 的 `.text` 就从 305KB 降到 132KB（少 173KB）。默认 `Makefile` `CFLAGS`、`build_win_sokol.sh`、skill 的 `build_standalone.sh` 均已加 `-DNDEBUG`；`build_dbg.sh`、`test-asan` 和单元测试目标不带 `NDEBUG`，保留调试校验与 `assert`。
+- **最终二进制瘦身实测**：Linux `fxtk_sim` 从 **394,136B 降至 258,952B（253KiB）**（减约 34%，`.text` 从 378KB 降至 247KB）；Windows `fxtk_sokol.exe` 降至 **342,016B（334KiB）**（仅依赖 `opengl32`/`user32`/`gdi32` 等系统 DLL）。
+- `Makefile` 驱动对象依赖补上 `$(SOKOL_HDRS)`（修改 sokol 头文件自动重编驱动对象）；`LOCAL-CHANGES.md` 已更新全部本地修改条目、当前行号与验证记录。
+
+### Rust 支持（`bindings/rust/fxtk`）
+
+- 新增零 crates.io 依赖的 Rust 绑定 crate `fxtk`（`version = "2.5.8"`，edition 2021）：纯 `std` 的 `build.rs` 串行调用系统 `cc`/`ar` 把 C 核心、sokol 驱动与自带 `rust_shim.c` 外壳编成静态库链接，离线可构建；C 侧 `SOKOL_NO_ENTRY` 关闭 `main`，入口完全来自 Rust `main()`。
+- **FFI 与生命周期安全**：`FxAttr` 由 C 属性函数直接构造（布局与枚举靠 C 垫片查询并由单测断言一致）；`title`/`name` 等临时 `CString` 保活至 `fx_widget_new_impl` 返回后才释放（单测抓出并修复了循环内提前释放导致标题乱码的悬垂 bug）；`grid` 名称钉入全局列表；回调闭包存入线程本地表并采用"先移出→`catch_unwind` 调用→回填"模式（支持重入修改回调且 panic 不跨 FFI 展开），`Widget::delete()` 自动移除闭包。
+- 提供 `attr` 属性构造、`Widget` 方法（含 `raise()`/`on_select()`）、`draw` 立即模式绘图、`AppConfig`（含渲染后 `after_frame` 钩子与两步 `request_screenshot`/`screenshot`）及输入注入 `touch_press`/`touch_release`；附中文 README 和 `examples/demo.rs`。已在 `RUSTFLAGS="-D warnings"` 下通过 4 项无头单测，并在 Xvfb 下实测模拟点击触发 Rust 闭包把按钮标题改为"点了 1 次"后截图成功。当前 `build.rs` 链接参数针对 Linux X11/OpenGL 验证。
+
 ### Skill 强化（`skills/fxtk-gui`）
 
 - **修正多处会误导模型的旧内容**：旧独立 `gcc` 命令手抄核心源清单漏掉 `par/gesture/flex/svg` 四个模块（链接必败），改为

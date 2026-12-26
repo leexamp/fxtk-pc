@@ -1554,10 +1554,11 @@ void fxtk_sokol_apply_size(int w, int h)
     fx_repaint();
 #else
     free(s_fb); s_fb = NULL; s_fb_w = s_fb_h = 0; s_dirty = 0;
-    fb_ensure();
+    /* v2.5.8: s_fb 交给 drv_push_pixels 内的 fb_ensure() 按需分配 —— 纯 GPU 界面 resize
+     * 不再为未使用的软件像素层反复 calloc 全屏缓冲 (1080p 每次 resize 省 8MB 分配清零)。
+     * 原尾部连续两次 fx_repaint() 去掉一次冗余调用。 */
     s_need_clear = 1;          /* 离屏画布下一帧会按新尺寸重建并清一次 */
     fx_layout();
-    fx_repaint();
     fx_repaint();
 #endif
 }
@@ -1581,24 +1582,32 @@ void fxtk_sokol_handle_event(const sapp_event *e)
 {
     static int s_mouse_down = 0;
     fx_keyev_t k;
+    /* 高 DPI 坐标对齐: 框架的 drv->width/height 是物理帧缓冲像素 (sapp_width() 取 framebuffer_width),
+     * 而 macOS Cocoa 的 mouse_x/touch.pos_x 是逻辑窗口点 (window_width) —— 乘 dpi_scale 换算到物理像素。
+     * X11/Win32 鼠标坐标本身就在 framebuffer 单位下, mscale 保持 1.0 不变。 */
+#if defined(__APPLE__)
+    const float mscale = (sapp_dpi_scale() > 0.1f) ? (float)sapp_dpi_scale() : 1.0f;
+#else
+    const float mscale = 1.0f;
+#endif
     memset(&k, 0, sizeof(k));
     switch (e->type) {
     case SAPP_EVENTTYPE_MOUSE_DOWN:
-        if (e->mouse_button == SAPP_MOUSEBUTTON_RIGHT) { s_rc = 1; s_rc_x = (int)e->mouse_x; s_rc_y = (int)e->mouse_y; break; }
-        s_mouse_down = 1; q_push_touch_edge((int)e->mouse_x, (int)e->mouse_y, 1); break;
+        if (e->mouse_button == SAPP_MOUSEBUTTON_RIGHT) { s_rc = 1; s_rc_x = (int)(e->mouse_x * mscale); s_rc_y = (int)(e->mouse_y * mscale); break; }
+        s_mouse_down = 1; q_push_touch_edge((int)(e->mouse_x * mscale), (int)(e->mouse_y * mscale), 1); break;
     case SAPP_EVENTTYPE_MOUSE_UP:
-        s_mouse_down = 0; q_push_touch_edge((int)e->mouse_x, (int)e->mouse_y, 0); break;
+        s_mouse_down = 0; q_push_touch_edge((int)(e->mouse_x * mscale), (int)(e->mouse_y * mscale), 0); break;
     case SAPP_EVENTTYPE_MOUSE_MOVE:
-        q_push_touch((int)e->mouse_x, (int)e->mouse_y, s_mouse_down); break;
+        q_push_touch((int)(e->mouse_x * mscale), (int)(e->mouse_y * mscale), s_mouse_down); break;
     case SAPP_EVENTTYPE_MOUSE_SCROLL:
-        q_push_wheel((int)e->mouse_x, (int)e->mouse_y, (int)(e->scroll_y * 40.0f)); break;
+        q_push_wheel((int)(e->mouse_x * mscale), (int)(e->mouse_y * mscale), (int)(e->scroll_y * 40.0f)); break;
     case SAPP_EVENTTYPE_TOUCHES_BEGAN:
     case SAPP_EVENTTYPE_TOUCHES_MOVED:
     case SAPP_EVENTTYPE_TOUCHES_ENDED:
         if (e->num_touches > 0) {
             int moved = (e->type == SAPP_EVENTTYPE_TOUCHES_MOVED);
-            if (moved) q_push_touch((int)e->touches[0].pos_x, (int)e->touches[0].pos_y, 1);
-            else q_push_touch_edge((int)e->touches[0].pos_x, (int)e->touches[0].pos_y,
+            if (moved) q_push_touch((int)(e->touches[0].pos_x * mscale), (int)(e->touches[0].pos_y * mscale), 1);
+            else q_push_touch_edge((int)(e->touches[0].pos_x * mscale), (int)(e->touches[0].pos_y * mscale),
                                    e->type != SAPP_EVENTTYPE_TOUCHES_ENDED);
         } else if (e->type == SAPP_EVENTTYPE_TOUCHES_ENDED)
             q_push_touch_edge(0, 0, 0);

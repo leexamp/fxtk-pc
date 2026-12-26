@@ -82,7 +82,7 @@ fx_label_new(percent("0.02,0.01","0.98,0.09"), title("fxtk 演示 · 标签页")
 | `fx_win_set_borderless(on)` / `fx_win_get_borderless()` | 去/加系统标题栏；GNOME/Mutter 下 motif hints 可能无效。 |
 | `fx_win_get_decorated()` | **回查**实际是否带系统装饰（不信任 set 返回值）。 |
 | `fx_win_set_always_on_top(on)` / `fx_win_get_always_on_top()` | 置顶。 |
-| `fx_win_move(x,y)` / `fx_win_get_pos(&x,&y)` / `fx_win_center()` | 移动/读位置/居中。 |
+| `fx_win_move(x,y)` / `fx_win_get_pos(&x,&y)` / `fx_win_center()` | 移动/读位置/居中。X11 `move` 按客户区根坐标相对增量移动（重复 move(get_pos) 不累积边框漂移），`get_pos` 返回客户区根坐标；`center` 在 X11 按 `_NET_WORKAREA`（排除 Dock/任务栏）居中客户区、Win32 按当前所在显示器 `rcWork` 工作区居中（支持多显示器负坐标）。 |
 | `fx_win_drag_begin()` | 触发 WM 拖窗（自定义标题栏拖拽）。 |
 
 > 实测边界（本机 GNOME+XWayland）：移动/居中精确 (0,0)、置顶生效、去标题栏无效。

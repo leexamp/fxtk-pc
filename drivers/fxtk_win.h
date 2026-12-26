@@ -39,6 +39,8 @@ typedef struct fxtk_win_backend {
     void (*screen_size)(int *w, int *h);
     /* 可选: 客户区相对窗口外框的偏移 (标题栏/边框); 应用用来把客户区摆到指定位置 */
     void (*client_offset)(int id, int *ox, int *oy);
+    /* 可选: 窗口槽位是否仍存活 (v2.5.8: 支持关闭单个窗口与槽位复用); 为空回退按 id 范围判断 */
+    int  (*alive)(int id);
 } fxtk_win_backend;
 
 /* 后端注册 (在 fxtk_win_init 之前调用) */
@@ -65,6 +67,7 @@ int  fxtk_win_height(int id);
 void fxtk_win_poll(void);
 void fxtk_win_screen(int *w, int *h);   /* 屏幕像素尺寸 (后端提供; 无后端则返回 0) */
 void fxtk_win_client_offset(int id, int *ox, int *oy);  /* 客户区相对外框偏移 */
+int  fxtk_win_alive(int id);             /* 窗口 id 当前是否有效存活 (删除后为 0, 槽位复用后为 1) */
 int  fxtk_win_quit(void);
 double fxtk_win_time(void);
 #endif

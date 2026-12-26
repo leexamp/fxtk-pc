@@ -68,7 +68,7 @@ bash skills/fxtk-gui/build_standalone.sh my_app.c
 ```
 Its exact equivalent one-line command (note how core `.c` files are auto-discovered — **never hand-list a partial core set**, omitting `fxtk_par.c`/`fxtk_gesture.c`/`fxtk_flex.c`/`fxtk_svg.c` fails at link time):
 ```bash
-cc -Os -Icomponents/fxtk -Idrivers -Ithird_party/sokol \
+cc -Os -DNDEBUG -Icomponents/fxtk -Idrivers -Ithird_party/sokol \
    my_app.c drivers/fxtk_app_sokol.c drivers/fxtk_sokol_driver.c drivers/fxtk_font_stb.c \
    $(ls components/fxtk/fxtk*.c | grep -v '/fxtk_font\.c$') \
    -o my_app -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm

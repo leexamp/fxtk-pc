@@ -1,3 +1,4 @@
+/* 本项目本地修改 (v2.5.8): 物理移除未使用的 D3D11 / WebGPU / Vulkan / Emscripten 后端代码块; macOS Metal 与 PC OpenGL(GLCORE/GLES3) 源码保持不变。 */
 #if defined(SOKOL_IMPL) && !defined(SOKOL_GFX_IMPL)
 #define SOKOL_GFX_IMPL
 #endif
@@ -5855,7 +5856,7 @@ inline void sg_update_image(sg_image img, const sg_image_data& data) { return sg
 inline void sg_update_buffer(sg_buffer buf_id, const sg_range& data) { return sg_update_buffer(buf_id, &data); }
 inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_append_buffer(buf_id, &data); }
 #endif
-#endif // SOKOL_GFX_INCLUDED
+#endif
 
 // ██ ███    ███ ██████  ██      ███████ ███    ███ ███████ ███    ██ ████████  █████  ████████ ██  ██████  ███    ██
 // ██ ████  ████ ██   ██ ██      ██      ████  ████ ██      ████   ██    ██    ██   ██    ██    ██ ██    ██ ████   ██
@@ -5884,7 +5885,7 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
 #ifndef SOKOL_DEBUG
     #ifndef NDEBUG
         #define SOKOL_DEBUG
-    #endif
+#endif
 #endif
 #ifndef SOKOL_ASSERT
     #include <assert.h>
@@ -5897,9 +5898,9 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
 #ifndef _SOKOL_PRIVATE
     #if defined(__GNUC__) || defined(__clang__)
         #define _SOKOL_PRIVATE __attribute__((unused)) static
-    #else
+#else
         #define _SOKOL_PRIVATE static
-    #endif
+#endif
 #endif
 
 #ifndef _SOKOL_UNUSED
@@ -5949,55 +5950,25 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
 #pragma warning(disable:4055)   // 'type cast': from data pointer
 #endif
 
-#if defined(SOKOL_D3D11)
-    #if defined(__GNUC__)
-        #pragma GCC diagnostic push
-        #pragma GCC diagnostic ignored "-Wunknown-pragmas"
-    #endif
-    #ifndef D3D11_NO_HELPERS
-    #define D3D11_NO_HELPERS
-    #endif
-    #ifndef WIN32_LEAN_AND_MEAN
-    #define WIN32_LEAN_AND_MEAN
-    #endif
-    #ifndef NOMINMAX
-    #define NOMINMAX
-    #endif
-    #include <d3d11.h>
-    #include <d3dcompiler.h>
-    #pragma comment (lib, "kernel32")
-    #pragma comment (lib, "user32")
-    #pragma comment (lib, "dxgi")
-    #pragma comment (lib, "d3d11")
-    #if defined(__GNUC__)
-        #pragma GCC diagnostic pop
-    #endif
-#elif defined(SOKOL_METAL)
+#if defined(SOKOL_METAL)
     // see https://clang.llvm.org/docs/LanguageExtensions.html#automatic-reference-counting
     #if !defined(__cplusplus)
         #if __has_feature(objc_arc) && !__has_feature(objc_arc_fields)
             #error "sokol_gfx.h requires __has_feature(objc_arc_field) if ARC is enabled (use a more recent compiler version)"
-        #endif
-    #endif
+#endif
+#endif
     #include <TargetConditionals.h>
     #include <AvailabilityMacros.h>
     #if defined(TARGET_OS_IPHONE) && !TARGET_OS_IPHONE
         #define _SG_TARGET_MACOS (1)
-    #else
+#else
         #define _SG_TARGET_IOS (1)
         #if defined(TARGET_IPHONE_SIMULATOR) && TARGET_IPHONE_SIMULATOR
             #define _SG_TARGET_IOS_SIMULATOR (1)
-        #endif
-    #endif
+#endif
+#endif
     #import <Metal/Metal.h>
     #import <QuartzCore/CoreAnimation.h> // needed for CAMetalDrawable
-#elif defined(SOKOL_WGPU)
-    #include <webgpu/webgpu.h>
-    #if defined(__EMSCRIPTEN__)
-        #include <emscripten/emscripten.h>
-    #endif
-#elif defined(SOKOL_VULKAN)
-    #include <vulkan/vulkan.h>
 #elif defined(SOKOL_GLCORE) || defined(SOKOL_GLES3)
     #define _SOKOL_ANY_GL (1)
 
@@ -6008,51 +5979,47 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
                 #define _SOKOL_USE_WIN32_GL_LOADER (1)
                 #ifndef WIN32_LEAN_AND_MEAN
                 #define WIN32_LEAN_AND_MEAN
-                #endif
+#endif
                 #ifndef NOMINMAX
                 #define NOMINMAX
-                #endif
+#endif
                 #include <windows.h>
                 #pragma comment (lib, "kernel32")   // GetProcAddress()
-            #endif
+#endif
         #elif defined(__APPLE__)
             #include <TargetConditionals.h>
             #ifndef GL_SILENCE_DEPRECATION
                 #define GL_SILENCE_DEPRECATION
-            #endif
+#endif
             #ifndef GLES_SILENCE_DEPRECATION
                 #define GLES_SILENCE_DEPRECATION
-            #endif
+#endif
             #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
                 #if defined(TARGET_OS_MACCATALYST) && TARGET_OS_MACCATALYST
                     #include <OpenGL/gl3.h>
-                #else
+#else
                     #include <OpenGLES/ES3/gl.h>
                     #include <OpenGLES/ES3/glext.h>
-                #endif
-            #else
+#endif
+#else
                 #include <OpenGL/gl3.h>
-            #endif
-        #elif defined(__EMSCRIPTEN__)
-            #if defined(SOKOL_GLES3)
-                #include <GLES3/gl3.h>
-            #endif
+#endif
         #elif defined(__ANDROID__)
             #if __ANDROID_API__ >= 24
                 #include <GLES3/gl32.h>
-            #else
+#else
                 #include <GLES3/gl31.h>
-            #endif
+#endif
         #elif defined(__linux__) || defined(__unix__)
             #if defined(SOKOL_GLCORE)
                 #define GL_GLEXT_PROTOTYPES
                 #include <GL/gl.h>
-            #else
+#else
                 #include <GLES3/gl32.h>
                 #include <GLES3/gl3ext.h>
-            #endif
-        #endif
-    #endif
+#endif
+#endif
+#endif
 
     // broad GL feature availability defines (DON'T merge this into the above ifdef-block!)
     #if defined(_WIN32)
@@ -6060,62 +6027,60 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
         #if defined(GL_VERSION_4_3) || defined(_SOKOL_USE_WIN32_GL_LOADER)
             #define _SOKOL_GL_HAS_COMPUTE (1)
             #define _SOKOL_GL_HAS_TEXVIEWS (1)
-        #endif
+#endif
         #if defined(GL_VERSION_4_2) || defined(_SOKOL_USE_WIN32_GL_LOADER)
             #define _SOKOL_GL_HAS_TEXSTORAGE (1)
             #define _SOKOL_GL_HAS_BASEINSTANCE (1)
-        #endif
+#endif
         #if defined(GL_VERSION_3_3) || defined(_SOKOL_USE_WIN32_GL_LOADER)
             #define _SOKOL_GL_HAS_DUALSOURCEBLENDING (1)
-        #endif
+#endif
         #if defined(GL_VERSION_3_2) || defined(_SOKOL_USE_WIN32_GL_LOADER)
             #define _SOKOL_GL_HAS_BASEVERTEX (1)
-        #endif
+#endif
     #elif defined(__APPLE__)
         #if defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE
             #if defined(TARGET_OS_MACCATALYST) && TARGET_OS_MACCATALYST
                 #define _SOKOL_GL_HAS_COLORMASKI (1)
                 #define _SOKOL_GL_HAS_BASEVERTEX (1)
                 #define _SOKOL_GL_HAS_DUALSOURCEBLENDING (1)
-            #else
+#else
                 #define _SOKOL_GL_HAS_TEXSTORAGE (1)
-            #endif
-        #else
+#endif
+#else
             #define _SOKOL_GL_HAS_COLORMASKI (1)
             #define _SOKOL_GL_HAS_BASEVERTEX (1)
             #define _SOKOL_GL_HAS_DUALSOURCEBLENDING (1)
-        #endif
-    #elif defined(__EMSCRIPTEN__)
-        #define _SOKOL_GL_HAS_TEXSTORAGE (1)
+#endif
     #elif defined(__ANDROID__)
         #define _SOKOL_GL_HAS_COMPUTE (1)
         #define _SOKOL_GL_HAS_TEXSTORAGE (1)
         #if defined(GL_ES_VERSION_3_2)
             #define _SOKOL_GL_HAS_COLORMASKI (1)
-        #endif
+#endif
     #elif defined(__linux__) || defined(__unix__)
         #define _SOKOL_GL_HAS_COLORMASKI (1)
         #if defined(SOKOL_GLCORE)
             #if defined(GL_VERSION_4_3)
                 #define _SOKOL_GL_HAS_COMPUTE (1)
                 #define _SOKOL_GL_HAS_TEXVIEWS (1)
-            #endif
+#endif
             #if defined(GL_VERSION_4_2)
                 #define _SOKOL_GL_HAS_TEXSTORAGE (1)
                 #define _SOKOL_GL_HAS_BASEINSTANCE (1)
-            #endif
+#endif
             #if defined(GL_VERSION_3_3)
                 #define _SOKOL_GL_HAS_DUALSOURCEBLENDING (1)
-            #endif
+#endif
             #if defined(GL_VERSION_3_2)
                 #define _SOKOL_GL_HAS_BASEVERTEX (1)
-            #endif
-        #else
+#endif
+#else
             #define _SOKOL_GL_HAS_COMPUTE (1)
             #define _SOKOL_GL_HAS_TEXSTORAGE (1)
             #define _SOKOL_GL_HAS_BASEVERTEX (1)
-        #endif
-    #endif
+#endif
+#endif
 
     // optional GL loader definitions (only on Win32)
     #if defined(_SOKOL_USE_WIN32_GL_LOADER)
@@ -6387,121 +6352,117 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
         #define GL_DEPTH32F_STENCIL8 0x8CAD
         #define GL_UNPACK_ROW_LENGTH 0x0CF2
         #define GL_UNPACK_IMAGE_HEIGHT 0x806E
-    #endif
+#endif
 
     #ifndef GL_UNSIGNED_INT_2_10_10_10_REV
     #define GL_UNSIGNED_INT_2_10_10_10_REV 0x8368
-    #endif
+#endif
     #ifndef GL_UNSIGNED_INT_24_8
     #define GL_UNSIGNED_INT_24_8 0x84FA
-    #endif
+#endif
     #ifndef GL_TEXTURE_MAX_ANISOTROPY_EXT
     #define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
-    #endif
+#endif
     #ifndef GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT
     #define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
     #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA_S3TC_DXT3_EXT
     #define GL_COMPRESSED_RGBA_S3TC_DXT3_EXT 0x83F2
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA_S3TC_DXT5_EXT
     #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT
     #define GL_COMPRESSED_SRGB_ALPHA_S3TC_DXT5_EXT 0x8C4F
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RED_RGTC1
     #define GL_COMPRESSED_RED_RGTC1 0x8DBB
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SIGNED_RED_RGTC1
     #define GL_COMPRESSED_SIGNED_RED_RGTC1 0x8DBC
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RED_GREEN_RGTC2
     #define GL_COMPRESSED_RED_GREEN_RGTC2 0x8DBD
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SIGNED_RED_GREEN_RGTC2
     #define GL_COMPRESSED_SIGNED_RED_GREEN_RGTC2 0x8DBE
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA_BPTC_UNORM_ARB
     #define GL_COMPRESSED_RGBA_BPTC_UNORM_ARB 0x8E8C
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB
     #define GL_COMPRESSED_SRGB_ALPHA_BPTC_UNORM_ARB 0x8E8D
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGB_BPTC_SIGNED_FLOAT_ARB
     #define GL_COMPRESSED_RGB_BPTC_SIGNED_FLOAT_ARB 0x8E8E
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_ARB
     #define GL_COMPRESSED_RGB_BPTC_UNSIGNED_FLOAT_ARB 0x8E8F
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGB8_ETC2
     #define GL_COMPRESSED_RGB8_ETC2 0x9274
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SRGB8_ETC2
     #define GL_COMPRESSED_SRGB8_ETC2 0x9275
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA8_ETC2_EAC
     #define GL_COMPRESSED_RGBA8_ETC2_EAC 0x9278
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC
     #define GL_COMPRESSED_SRGB8_ALPHA8_ETC2_EAC 0x9279
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGB8_PUNCHTHROUGH_ALPHA1_ETC2
     #define GL_COMPRESSED_RGB8_PUNCHTHROUGH_ALPHA1_ETC2 0x9276
-    #endif
+#endif
     #ifndef GL_COMPRESSED_R11_EAC
     #define GL_COMPRESSED_R11_EAC 0x9270
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SIGNED_R11_EAC
     #define GL_COMPRESSED_SIGNED_R11_EAC 0x9271
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RG11_EAC
     #define GL_COMPRESSED_RG11_EAC 0x9272
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SIGNED_RG11_EAC
     #define GL_COMPRESSED_SIGNED_RG11_EAC 0x9273
-    #endif
+#endif
     #ifndef GL_COMPRESSED_RGBA_ASTC_4x4_KHR
     #define GL_COMPRESSED_RGBA_ASTC_4x4_KHR 0x93B0
-    #endif
+#endif
     #ifndef GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR
     #define GL_COMPRESSED_SRGB8_ALPHA8_ASTC_4x4_KHR 0x93D0
-    #endif
+#endif
     #ifndef GL_DEPTH24_STENCIL8
     #define GL_DEPTH24_STENCIL8 0x88F0
-    #endif
+#endif
     #ifndef GL_HALF_FLOAT
     #define GL_HALF_FLOAT 0x140B
-    #endif
+#endif
     #ifndef GL_DEPTH_STENCIL
     #define GL_DEPTH_STENCIL 0x84F9
-    #endif
+#endif
     #ifndef GL_LUMINANCE
     #define GL_LUMINANCE 0x1909
-    #endif
+#endif
     #ifndef GL_COMPUTE_SHADER
     #define GL_COMPUTE_SHADER 0x91B9
-    #endif
+#endif
     #ifndef _SG_GL_CHECK_ERROR
-        #if defined(__EMSCRIPTEN__)
-            // generally turn off glGetError() on WASM, it's a too big performance hit
-            // and WebGL provides much better diagnostics anyway
-            #define _SG_GL_CHECK_ERROR()
-        #elif defined(SOKOL_DEBUG)
+#if defined(SOKOL_DEBUG)
             // make sure that glGetError() is only called in debug mode
             #define _SG_GL_CHECK_ERROR() { SOKOL_ASSERT(glGetError() == GL_NO_ERROR); }
-        #else
+#else
             #define _SG_GL_CHECK_ERROR()
-        #endif
-    #endif
+#endif
+#endif
     // make some GL constants generally available to simplify compilation,
     // use of those constants will be filtered by runtime flags
     #ifndef GL_SHADER_STORAGE_BUFFER
     #define GL_SHADER_STORAGE_BUFFER 0x90D2
-    #endif
+#endif
 #endif
 
 #if defined(SOKOL_GLES3)
@@ -6510,7 +6471,7 @@ inline int sg_append_buffer(sg_buffer buf_id, const sg_range& data) { return sg_
     // see: https://github.com/floooh/sokol/pull/933
     #ifndef GL_FRAMEBUFFER_UNDEFINED
     #define GL_FRAMEBUFFER_UNDEFINED 0x8219
-    #endif
+#endif
 #endif
 
 // ███████ ████████ ██████  ██    ██  ██████ ████████ ███████
@@ -6956,130 +6917,8 @@ typedef struct {
     sg_store_action stencil_store_action;
     #if _SOKOL_USE_WIN32_GL_LOADER
     HINSTANCE opengl32_dll;
-    #endif
+#endif
 } _sg_gl_backend_t;
-
-#elif defined(SOKOL_D3D11)
-
-typedef struct _sg_buffer_s {
-    _sg_slot_t slot;
-    _sg_buffer_common_t cmn;
-    struct {
-        ID3D11Buffer* buf;
-    } d3d11;
-} _sg_d3d11_buffer_t;
-typedef _sg_d3d11_buffer_t _sg_buffer_t;
-
-typedef struct _sg_image_s {
-    _sg_slot_t slot;
-    _sg_image_common_t cmn;
-    struct {
-        DXGI_FORMAT format;
-        ID3D11Texture2D* tex2d;
-        ID3D11Texture3D* tex3d;
-        ID3D11Resource* res;    // either tex2d or tex3d
-    } d3d11;
-} _sg_d3d11_image_t;
-typedef _sg_d3d11_image_t _sg_image_t;
-
-typedef struct _sg_sampler_s {
-    _sg_slot_t slot;
-    _sg_sampler_common_t cmn;
-    struct {
-        ID3D11SamplerState* smp;
-    } d3d11;
-} _sg_d3d11_sampler_t;
-typedef _sg_d3d11_sampler_t _sg_sampler_t;
-
-typedef struct {
-    _sg_str_t sem_name;
-    int sem_index;
-} _sg_d3d11_shader_attr_t;
-
-#define _SG_D3D11_MAX_TEXTUREARRAY_LAYERS (2048)
-#define _SG_D3D11_MAX_TEXTURE_SUBRESOURCES (SG_MAX_MIPMAPS * _SG_D3D11_MAX_TEXTUREARRAY_LAYERS)
-#define _SG_D3D11_MAX_STAGE_UB_BINDINGS (_SG_MAX_UNIFORMBLOCK_BINDINGS_PER_STAGE)
-#define _SG_D3D11_MAX_STAGE_SRV_BINDINGS (SG_MAX_VIEW_BINDSLOTS)
-#define _SG_D3D11_MAX_STAGE_UAV_BINDINGS (SG_MAX_VIEW_BINDSLOTS)
-#define _SG_D3D11_MAX_STAGE_SMP_BINDINGS (SG_MAX_SAMPLER_BINDSLOTS)
-
-typedef struct _sg_shader_s {
-    _sg_slot_t slot;
-    _sg_shader_common_t cmn;
-    struct {
-        _sg_d3d11_shader_attr_t attrs[SG_MAX_VERTEX_ATTRIBUTES];
-        ID3D11VertexShader* vs;
-        ID3D11PixelShader* fs;
-        ID3D11ComputeShader* cs;
-        void* vs_blob;
-        size_t vs_blob_length;
-        uint8_t ub_register_b_n[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        uint8_t view_register_t_n[SG_MAX_VIEW_BINDSLOTS];
-        uint8_t view_register_u_n[SG_MAX_VIEW_BINDSLOTS];
-        uint8_t smp_register_s_n[SG_MAX_SAMPLER_BINDSLOTS];
-        ID3D11Buffer* all_cbufs[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        ID3D11Buffer* vs_cbufs[_SG_D3D11_MAX_STAGE_UB_BINDINGS];
-        ID3D11Buffer* fs_cbufs[_SG_D3D11_MAX_STAGE_UB_BINDINGS];
-        ID3D11Buffer* cs_cbufs[_SG_D3D11_MAX_STAGE_UB_BINDINGS];
-    } d3d11;
-} _sg_d3d11_shader_t;
-typedef _sg_d3d11_shader_t _sg_shader_t;
-
-typedef struct _sg_pipeline_s {
-    _sg_slot_t slot;
-    _sg_pipeline_common_t cmn;
-    struct {
-        UINT stencil_ref;
-        UINT vb_strides[SG_MAX_VERTEXBUFFER_BINDSLOTS];
-        D3D_PRIMITIVE_TOPOLOGY topology;
-        DXGI_FORMAT index_format;
-        ID3D11InputLayout* il;
-        ID3D11RasterizerState* rs;
-        ID3D11DepthStencilState* dss;
-        ID3D11BlendState* bs;
-    } d3d11;
-} _sg_d3d11_pipeline_t;
-typedef _sg_d3d11_pipeline_t _sg_pipeline_t;
-
-typedef struct _sg_view_s {
-    _sg_slot_t slot;
-    _sg_view_common_t cmn;
-    struct {
-        ID3D11ShaderResourceView* srv;
-        ID3D11UnorderedAccessView* uav;
-        ID3D11RenderTargetView* rtv;
-        ID3D11DepthStencilView* dsv;
-    } d3d11;
-} _sg_d3d11_view_t;
-typedef _sg_d3d11_view_t _sg_view_t;
-
-typedef struct {
-    bool valid;
-    ID3D11Device* dev;
-    ID3D11DeviceContext* ctx;
-    struct {
-        ID3D11RenderTargetView* render_view;
-        ID3D11RenderTargetView* resolve_view;
-    } cur_swapchain;
-    // on-demand loaded d3dcompiler_47.dll handles
-    HINSTANCE d3dcompiler_dll;
-    bool d3dcompiler_dll_load_failed;
-    pD3DCompile D3DCompile_func;
-    // static bindings arrays
-    struct {
-        ID3D11Buffer* vbs[SG_MAX_VERTEXBUFFER_BINDSLOTS];
-        UINT vb_offsets[SG_MAX_VERTEXBUFFER_BINDSLOTS];
-        ID3D11ShaderResourceView* vs_srvs[_SG_D3D11_MAX_STAGE_SRV_BINDINGS];
-        ID3D11ShaderResourceView* fs_srvs[_SG_D3D11_MAX_STAGE_SRV_BINDINGS];
-        ID3D11ShaderResourceView* cs_srvs[_SG_D3D11_MAX_STAGE_SRV_BINDINGS];
-        ID3D11UnorderedAccessView* cs_uavs[_SG_D3D11_MAX_STAGE_UAV_BINDINGS];
-        ID3D11SamplerState* vs_smps[_SG_D3D11_MAX_STAGE_SMP_BINDINGS];
-        ID3D11SamplerState* fs_smps[_SG_D3D11_MAX_STAGE_SMP_BINDINGS];
-        ID3D11SamplerState* cs_smps[_SG_D3D11_MAX_STAGE_SMP_BINDINGS];
-    } bnd;
-    // global subresourcedata array for texture updates
-    D3D11_SUBRESOURCE_DATA subres_data[_SG_D3D11_MAX_TEXTURE_SUBRESOURCES];
-} _sg_d3d11_backend_t;
 
 #elif defined(SOKOL_METAL)
 
@@ -7249,395 +7088,7 @@ typedef struct {
     id<MTLBuffer> uniform_buffers[SG_NUM_INFLIGHT_FRAMES];
 } _sg_mtl_backend_t;
 
-#elif defined(SOKOL_WGPU)
-
-#define _SG_WGPU_ROWPITCH_ALIGN (256)
-#define _SG_WGPU_MAX_UNIFORM_UPDATE_SIZE (1<<16) // also see WGPULimits.maxUniformBufferBindingSize
-#define _SG_WGPU_MAX_BINDGROUPS (2) // 0: uniforms, 1: images, samplers, storage buffers, storage images
-#define _SG_WGPU_UB_BINDGROUP_INDEX (0)
-#define _SG_WGPU_VIEW_SMP_BINDGROUP_INDEX (1)
-#define _SG_WGPU_MAX_UB_BINDGROUP_ENTRIES (SG_MAX_UNIFORMBLOCK_BINDSLOTS)
-#define _SG_WGPU_MAX_UB_BINDGROUP_WGSL_SLOTS (2 * SG_MAX_UNIFORMBLOCK_BINDSLOTS)
-#define _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES (SG_MAX_VIEW_BINDSLOTS + SG_MAX_SAMPLER_BINDSLOTS)
-#define _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_WGSL_SLOTS (128)
-
-typedef struct _sg_buffer_s {
-    _sg_slot_t slot;
-    _sg_buffer_common_t cmn;
-    struct {
-        WGPUBuffer buf;
-        uint8_t* mapped_ptr;
-    } wgpu;
-} _sg_wgpu_buffer_t;
-typedef _sg_wgpu_buffer_t _sg_buffer_t;
-
-typedef struct _sg_image_s {
-    _sg_slot_t slot;
-    _sg_image_common_t cmn;
-    struct {
-        WGPUTexture tex;
-    } wgpu;
-} _sg_wgpu_image_t;
-typedef _sg_wgpu_image_t _sg_image_t;
-
-typedef struct _sg_sampler_s {
-    _sg_slot_t slot;
-    _sg_sampler_common_t cmn;
-    struct {
-        WGPUSampler smp;
-    } wgpu;
-} _sg_wgpu_sampler_t;
-typedef _sg_wgpu_sampler_t _sg_sampler_t;
-
-typedef struct {
-    WGPUShaderModule module;
-    _sg_str_t entry;
-} _sg_wgpu_shader_func_t;
-
-typedef struct _sg_shader_s {
-    _sg_slot_t slot;
-    _sg_shader_common_t cmn;
-    struct {
-        _sg_wgpu_shader_func_t vertex_func;
-        _sg_wgpu_shader_func_t fragment_func;
-        _sg_wgpu_shader_func_t compute_func;
-        WGPUBindGroupLayout bgl_ub;
-        WGPUBindGroup bg_ub;
-        WGPUBindGroupLayout bgl_view_smp;
-        // a mapping of sokol-gfx bind slots to setBindGroup dynamic-offset-array indices
-        uint8_t ub_num_dynoffsets;
-        uint8_t ub_dynoffsets[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        // indexed by sokol-gfx bind slot:
-        uint8_t ub_grp0_bnd_n[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        uint8_t view_grp1_bnd_n[SG_MAX_VIEW_BINDSLOTS];
-        uint8_t smp_grp1_bnd_n[SG_MAX_SAMPLER_BINDSLOTS];
-    } wgpu;
-} _sg_wgpu_shader_t;
-typedef _sg_wgpu_shader_t _sg_shader_t;
-
-typedef struct _sg_pipeline_s {
-    _sg_slot_t slot;
-    _sg_pipeline_common_t cmn;
-    struct {
-        WGPURenderPipeline rpip;
-        WGPUComputePipeline cpip;
-        WGPUColor blend_color;
-    } wgpu;
-} _sg_wgpu_pipeline_t;
-typedef _sg_wgpu_pipeline_t _sg_pipeline_t;
-
-typedef struct _sg_view_s {
-    _sg_slot_t slot;
-    _sg_view_common_t cmn;
-    struct {
-        WGPUTextureView view;
-    } wgpu;
-} _sg_wgpu_view_t;
-typedef _sg_wgpu_view_t _sg_view_t;
-
-// a pool of per-frame uniform buffers
-typedef struct {
-    uint32_t num_bytes;
-    uint32_t offset;    // current offset into buf
-    uint8_t* staging;   // intermediate buffer for uniform data updates
-    WGPUBuffer buf;     // the GPU-side uniform buffer
-    bool dirty;
-    uint32_t bind_offsets[SG_MAX_UNIFORMBLOCK_BINDSLOTS];   // NOTE: index is sokol-gfx ub slot index!
-} _sg_wgpu_uniform_system_t;
-
-typedef struct {
-    uint32_t id;
-} _sg_wgpu_bindgroup_handle_t;
-
-typedef enum {
-    _SG_WGPU_BINDGROUPSCACHEITEMTYPE_NONE     = 0,
-    _SG_WGPU_BINDGROUPSCACHEITEMTYPE_VIEW     = 1,
-    _SG_WGPU_BINDGROUPSCACHEITEMTYPE_SAMPLER  = 2,
-    _SG_WGPU_BINDGROUPSCACHEITEMTYPE_PIPELINE = 3,
-} _sg_wgpu_bindgroups_cache_item_type_t;
-
-#define _SG_WGPU_BINDGROUPSCACHEKEY_NUM_ITEMS (1 + _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES)
-typedef struct {
-    uint64_t hash;
-    // the format of cache key items is BBTCCCCCIIIIIIII
-    // where
-    //  - BB: 8 bits WGPU binding
-    //  - T: 2 bits _sg_wgpu_bindgroups_cache_item_type_t
-    //  - CCCCC: 22 bits slot.uninit_count
-    //  - IIIIIIII: 32 bits slot.id
-    //
-    // where the item type is a per-resource-type bit pattern
-    uint64_t items[_SG_WGPU_BINDGROUPSCACHEKEY_NUM_ITEMS];
-} _sg_wgpu_bindgroups_cache_key_t;
-
-typedef struct {
-    uint32_t num;           // must be 2^n
-    uint32_t index_mask;    // mask to turn hash into valid index
-    _sg_wgpu_bindgroup_handle_t* items;
-} _sg_wgpu_bindgroups_cache_t;
-
-typedef struct {
-    _sg_slot_t slot;
-    WGPUBindGroup bindgroup;
-    _sg_wgpu_bindgroups_cache_key_t key;
-} _sg_wgpu_bindgroup_t;
-
-typedef struct {
-    _sg_pool_t pool;
-    _sg_wgpu_bindgroup_t* bindgroups;
-} _sg_wgpu_bindgroups_pool_t;
-
-typedef struct {
-    struct {
-        sg_buffer buffer;
-        uint64_t offset;
-    } vbs[SG_MAX_VERTEXBUFFER_BINDSLOTS];
-    struct {
-        sg_buffer buffer;
-        uint64_t offset;
-        WGPUIndexFormat format;
-    } ib;
-    _sg_wgpu_bindgroup_handle_t bg;
-} _sg_wgpu_bindings_cache_t;
-
-// the WGPU backend state
-typedef struct {
-    bool valid;
-    WGPUDevice dev;
-    WGPULimits limits;
-    WGPUQueue queue;
-    WGPUCommandEncoder cmd_enc;
-    WGPURenderPassEncoder rpass_enc;
-    WGPUComputePassEncoder cpass_enc;
-    _sg_wgpu_uniform_system_t uniform;
-    _sg_wgpu_bindings_cache_t bindings_cache;
-    _sg_wgpu_bindgroups_cache_t bindgroups_cache;
-    _sg_wgpu_bindgroups_pool_t bindgroups_pool;
-} _sg_wgpu_backend_t;
-
-#elif defined(SOKOL_VULKAN)
-
-#define _SG_VK_MAX_UNIFORM_UPDATE_SIZE (1<<16)
-#define _SG_VK_NUM_DESCRIPTORSETS (2) // 0: uniforms, 1: images, samplers, storage buffers, storage images
-#define _SG_VK_UB_DESCRIPTORSET_INDEX (0)
-#define _SG_VK_VIEW_SMP_DESCRIPTORSET_INDEX (1)
-#define _SG_VK_MAX_UB_DESCRIPTORSET_ENTRIES (SG_MAX_UNIFORMBLOCK_BINDSLOTS)
-#define _SG_VK_MAX_UB_DESCRIPTORSET_SLOTS (2 * SG_MAX_UNIFORMBLOCK_BINDSLOTS)
-#define _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_ENTRIES (SG_MAX_VIEW_BINDSLOTS + SG_MAX_SAMPLER_BINDSLOTS)
-#define _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_SLOTS (128)
-#define _SG_VK_MAX_DESCRIPTOR_DATA_SIZE (256) // FIXME: llvmpipe needs 280 bytes, do we need to care about that?
-
-typedef enum {
-    _SG_VK_MEMTYPE_STORAGE_BUFFER,
-    _SG_VK_MEMTYPE_GENERIC_BUFFER,
-    _SG_VK_MEMTYPE_IMAGE,
-    _SG_VK_MEMTYPE_STAGING_COPY,
-    _SG_VK_MEMTYPE_STAGING_STREAM,
-    _SG_VK_MEMTYPE_UNIFORMS,
-    _SG_VK_MEMTYPE_DESCRIPTORS,
-} _sg_vk_memtype_t;
-
-typedef void (*_sg_vk_delete_queue_destructor_t)(void* obj);
-
-typedef struct {
-    _sg_vk_delete_queue_destructor_t destructor;
-    void* obj;
-} _sg_vk_delete_queue_item_t;
-
-typedef struct {
-    uint32_t index;
-    uint32_t num;
-    _sg_vk_delete_queue_item_t* items;
-} _sg_vk_delete_queue_t;
-
-typedef enum {
-    _SG_VK_ACCESS_NONE = (0), // initial state for new resources
-    _SG_VK_ACCESS_STAGING = (1<<0),
-    _SG_VK_ACCESS_VERTEXBUFFER = (1<<1),
-    _SG_VK_ACCESS_INDEXBUFFER = (1<<2),
-    _SG_VK_ACCESS_STORAGEBUFFER_RO = (1<<3),
-    _SG_VK_ACCESS_STORAGEBUFFER_RW = (1<<4),
-    _SG_VK_ACCESS_TEXTURE = (1<<5),
-    _SG_VK_ACCESS_STORAGEIMAGE = (1<<6),
-    _SG_VK_ACCESS_COLOR_ATTACHMENT = (1<<7),
-    _SG_VK_ACCESS_RESOLVE_ATTACHMENT = (1<<8),
-    _SG_VK_ACCESS_DEPTH_ATTACHMENT = (1<<9),
-    _SG_VK_ACCESS_STENCIL_ATTACHMENT = (1<<10),
-    _SG_VK_ACCESS_DISCARD = (1<<11),    // in combination with attachments
-    _SG_VK_ACCESS_PRESENT = (1<<12),
-} _sg_vk_access_bits_t;
-typedef int _sg_vk_access_t;
-
-typedef struct _sg_buffer_s {
-    _sg_slot_t slot;
-    _sg_buffer_common_t cmn;
-    struct {
-        VkBuffer buf;
-        VkDeviceMemory mem;
-        VkDeviceAddress dev_addr;   // only valid for storage buffers
-        _sg_vk_access_t cur_access;
-    } vk;
-} _sg_vk_buffer_t;
-typedef _sg_vk_buffer_t _sg_buffer_t;
-
-typedef struct _sg_image_s {
-    _sg_slot_t slot;
-    _sg_image_common_t cmn;
-    struct {
-        VkImage img;
-        VkDeviceMemory mem;
-        _sg_vk_access_t cur_access;
-    } vk;
-} _sg_vk_image_t;
-typedef _sg_vk_image_t _sg_image_t;
-
-typedef struct _sg_sampler_s {
-    _sg_slot_t slot;
-    _sg_sampler_common_t cmn;
-    struct {
-        VkSampler smp;
-        size_t descriptor_size;
-        uint8_t descriptor_data[_SG_VK_MAX_DESCRIPTOR_DATA_SIZE];
-    } vk;
-} _sg_vk_sampler_t;
-typedef _sg_vk_sampler_t _sg_sampler_t;
-
-typedef struct {
-    VkShaderModule module;
-    _sg_str_t entry;
-} _sg_vk_shader_func_t;
-
-typedef struct _sg_shader_s {
-    _sg_slot_t slot;
-    _sg_shader_common_t cmn;
-    struct {
-        _sg_vk_shader_func_t vertex_func;
-        _sg_vk_shader_func_t fragment_func;
-        _sg_vk_shader_func_t compute_func;
-        VkDescriptorSetLayout ub_dsl;
-        VkDeviceSize ub_dset_size;
-        VkDescriptorSetLayout view_smp_dsl;
-        VkDeviceSize view_smp_dset_size;
-        VkPipelineLayout pip_layout;
-        // indexed by sokol-gfx bind-slot
-        uint8_t ub_set0_bnd_n[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        uint8_t view_set1_bnd_n[SG_MAX_VIEW_BINDSLOTS];
-        uint8_t smp_set1_bnd_n[SG_MAX_SAMPLER_BINDSLOTS];
-        // relative descriptor offsets to start of descriptor set in descriptor buffer
-        uint16_t ub_dset_offsets[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        uint16_t view_dset_offsets[SG_MAX_VIEW_BINDSLOTS];
-        uint16_t smp_dset_offsets[SG_MAX_SAMPLER_BINDSLOTS];
-    } vk;
-} _sg_vk_shader_t;
-typedef _sg_vk_shader_t _sg_shader_t;
-
-typedef struct _sg_pipeline_s {
-    _sg_slot_t slot;
-    _sg_pipeline_common_t cmn;
-    struct {
-        VkPipeline pip;
-    } vk;
-} _sg_vk_pipeline_t;
-typedef _sg_vk_pipeline_t _sg_pipeline_t;
-
-typedef struct _sg_view_s {
-    _sg_slot_t slot;
-    _sg_view_common_t cmn;
-    struct {
-        VkImageView img_view;
-        size_t descriptor_size;
-        uint8_t descriptor_data[_SG_VK_MAX_DESCRIPTOR_DATA_SIZE];
-    } vk;
-} _sg_vk_view_t;
-typedef _sg_vk_view_t _sg_view_t;
-
-// a double-buffer cpu-write / gpu-read buffer
-#define _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT (0xFFFFFFFF)
-typedef struct {
-    uint32_t size;          // buffer size
-    uint32_t align;         // required buffer offset alignemnt
-    uint32_t offset;        // current offset into buffer
-    VkBuffer cur_buf;       // currently mapped buffer
-    void* cur_mem_ptr;      // current pointer into currently mapped buffer
-    VkDeviceAddress cur_dev_addr;   // current buffer device address (only valid for some buffer types)
-    bool overflown;         // true when in overflown state
-    struct {
-        VkBuffer buf;
-        VkDeviceMemory mem;
-        VkDeviceAddress dev_addr;   // only valid for some buffer types!
-        void* mem_ptr;
-    } slots[SG_NUM_INFLIGHT_FRAMES];
-} _sg_vk_shared_buffer_t;
-
-typedef struct {
-    bool valid;
-    VkInstance instance;
-    VkPhysicalDevice phys_dev;
-    VkDevice dev;
-    VkQueue queue;
-    uint32_t queue_family_index;
-    sg_vulkan_swapchain swapchain;
-    VkSemaphore present_complete_sem;
-    VkSemaphore render_finished_sem;
-
-    // extension function pointers
-    struct {
-        PFN_vkSetDebugUtilsObjectNameEXT set_debug_utils_object_name_ext;
-        PFN_vkGetDescriptorSetLayoutSizeEXT get_descriptor_set_layout_size;
-        PFN_vkGetDescriptorSetLayoutBindingOffsetEXT get_descriptor_set_layout_binding_offset;
-        PFN_vkGetDescriptorEXT get_descriptor;
-        PFN_vkCmdBindDescriptorBuffersEXT cmd_bind_descriptor_buffers;
-        PFN_vkCmdSetDescriptorBufferOffsetsEXT cmd_set_descriptor_buffer_offsets;
-    } ext;
-
-    uint32_t frame_slot;
-    struct {
-        VkCommandPool cmd_pool;
-        VkCommandBuffer cmd_buf;
-        VkCommandBuffer stream_cmd_buf;
-        struct {
-            VkFence fence;
-            VkCommandBuffer command_buffer;
-            VkCommandBuffer stream_command_buffer;
-            _sg_vk_delete_queue_t delete_queue;
-        } slot[SG_NUM_INFLIGHT_FRAMES];
-    } frame;
-    // staging system
-    struct {
-        // staging system for immutable and dynamic resources, generally causes a stall
-        struct {
-            VkCommandPool cmd_pool;
-            VkCommandBuffer cmd_buf;
-            uint32_t size;
-            VkBuffer buf;
-            VkDeviceMemory mem;
-        } copy;
-        // staging buffer for per-frame streaming updates
-        _sg_vk_shared_buffer_t stream;
-    } stage;
-    // uniform update system
-    struct {
-        bool dirty;
-        _sg_vk_shared_buffer_t dbuf;    // descriptor buffer
-        VkDescriptorAddressInfoEXT addr_info[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        VkDescriptorGetInfoEXT get_info[SG_MAX_UNIFORMBLOCK_BINDSLOTS];
-        size_t dset_cache_size;
-        uint8_t* dset_cache;
-    } uniforms;
-    // resource binding system (using descriptor buffers)
-    _sg_vk_shared_buffer_t bind;
-    // hazard tracking system for buffers and images
-    struct {
-        _sg_track_t buffers;
-        _sg_track_t images;
-    } track;
-    // device properties and features (initialized at startup)
-    VkPhysicalDeviceProperties2 dev_props;
-    VkPhysicalDeviceDescriptorBufferPropertiesEXT descriptor_buffer_props;
-    VkPhysicalDeviceFeatures2 dev_features;
-} _sg_vk_backend_t;
-
-#endif // SOKOL_VULKAN
+#endif
 
 // this *MUST* remain 0
 #define _SG_INVALID_SLOT_INDEX (0)
@@ -7724,7 +7175,7 @@ typedef struct {
     } validate;
     #if defined(SOKOL_DEBUG)
     sg_log_item validate_error;
-    #endif
+#endif
     _sg_pools_t pools;
     sg_backend backend;
     sg_features features;
@@ -7736,16 +7187,10 @@ typedef struct {
     _sg_gl_backend_t gl;
     #elif defined(SOKOL_METAL)
     _sg_mtl_backend_t mtl;
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_backend_t d3d11;
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_backend_t wgpu;
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_backend_t vk;
-    #endif
+#endif
     #if defined(SOKOL_TRACE_HOOKS)
     sg_trace_hooks hooks;
-    #endif
+#endif
     _sg_commit_listeners_t commit_listeners;
 } _sg_state_t;
 static _sg_state_t _sg;
@@ -7763,7 +7208,7 @@ static const char* _sg_log_messages[] = {
     _SG_LOG_ITEMS
 };
 #undef _SG_LOGITEM_XMACRO
-#endif // SOKOL_DEBUG
+#endif
 
 #define _SG_PANIC(code) _sg_log(SG_LOGITEM_ ##code, 0, 0, __LINE__)
 #define _SG_ERROR(code) _sg_log(SG_LOGITEM_ ##code, 1, 0, __LINE__)
@@ -7780,7 +7225,7 @@ static void _sg_log(sg_log_item log_item, uint32_t log_level, const char* msg, u
             if (0 == msg) {
                 msg = _sg_log_messages[log_item];
             }
-        #endif
+#endif
         _sg.desc.logger.func("sg", log_level, (uint32_t)log_item, msg, line_nr, filename, _sg.desc.logger.user_data);
     } else {
         // for log level PANIC it would be 'undefined behaviour' to continue
@@ -7825,9 +7270,9 @@ _SOKOL_PRIVATE bool _sg_multiple_u64(uint64_t val, uint64_t of) {
 #if defined(SOKOL_METAL)
     #if defined(__cplusplus)
         #define _SG_CLEAR_ARC_STRUCT(type, item) { item = type(); }
-    #else
+#else
         #define _SG_CLEAR_ARC_STRUCT(type, item) { item = (type) { 0 }; }
-    #endif
+#endif
 #else
     #define _SG_CLEAR_ARC_STRUCT(type, item) { _sg_clear(&item, sizeof(item)); }
 #endif
@@ -7878,9 +7323,9 @@ _SOKOL_PRIVATE void _sg_strcpy(_sg_str_t* dst, const char* src) {
     if (src) {
         #if defined(_MSC_VER)
         strncpy_s(dst->buf, _SG_STRING_SIZE, src, (_SG_STRING_SIZE-1));
-        #else
+#else
         strncpy(dst->buf, src, _SG_STRING_SIZE);
-        #endif
+#endif
         dst->buf[_SG_STRING_SIZE-1] = 0;
     } else {
         _sg_clear(dst->buf, _SG_STRING_SIZE);
@@ -7945,7 +7390,7 @@ _SOKOL_PRIVATE void _sg_pool_free_index(_sg_pool_t* pool, int slot_index) {
     for (int i = 0; i < pool->queue_top; i++) {
         SOKOL_ASSERT(pool->free_queue[i] != slot_index);
     }
-    #endif
+#endif
     pool->free_queue[pool->queue_top++] = slot_index;
     SOKOL_ASSERT(pool->queue_top <= (pool->size-1));
 }
@@ -9738,7 +9183,7 @@ _SOKOL_PRIVATE void _sg_gl_unload_opengl(void) {
     FreeLibrary(_sg.gl.opengl32_dll);
     _sg.gl.opengl32_dll = 0;
 }
-#endif // _SOKOL_USE_WIN32_GL_LOADER
+#endif
 
 //-- type translation ----------------------------------------------------------
 _SOKOL_PRIVATE GLenum _sg_gl_buffer_target(const sg_buffer_usage* usg) {
@@ -9776,7 +9221,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_texture_target(sg_image_type t, int sample_count) {
                 default: SOKOL_UNREACHABLE; return 0;
             }
         }
-    #else
+#else
         SOKOL_ASSERT(sample_count == 1); _SOKOL_UNUSED(sample_count);
         switch (t) {
             case SG_IMAGETYPE_2D:   return GL_TEXTURE_2D;
@@ -9785,7 +9230,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_texture_target(sg_image_type t, int sample_count) {
             case SG_IMAGETYPE_ARRAY:    return GL_TEXTURE_2D_ARRAY;
             default: SOKOL_UNREACHABLE; return 0;
         }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE GLenum _sg_gl_buffer_usage(const sg_buffer_usage* usg) {
@@ -9974,7 +9419,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_blend_factor(sg_blend_factor f) {
         case SG_BLENDFACTOR_ONE_MINUS_SRC1_COLOR:   return GL_ONE_MINUS_SRC1_COLOR;
         case SG_BLENDFACTOR_SRC1_ALPHA:             return GL_SRC1_ALPHA;
         case SG_BLENDFACTOR_ONE_MINUS_SRC1_ALPHA:   return GL_ONE_MINUS_SRC1_ALPHA;
-        #endif
+#endif
         default: SOKOL_UNREACHABLE; return 0;
     }
 }
@@ -10021,9 +9466,9 @@ _SOKOL_PRIVATE GLenum _sg_gl_wrap(sg_wrap w) {
         case SG_WRAP_CLAMP_TO_EDGE:     return GL_CLAMP_TO_EDGE;
         #if defined(SOKOL_GLCORE)
         case SG_WRAP_CLAMP_TO_BORDER:   return GL_CLAMP_TO_BORDER;
-        #else
+#else
         case SG_WRAP_CLAMP_TO_BORDER:   return GL_CLAMP_TO_EDGE;
-        #endif
+#endif
         case SG_WRAP_REPEAT:            return GL_REPEAT;
         case SG_WRAP_MIRRORED_REPEAT:   return GL_MIRRORED_REPEAT;
         default: SOKOL_UNREACHABLE; return 0;
@@ -10206,7 +9651,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_teximage_internal_format(sg_pixel_format fmt) {
         #if !defined(SOKOL_GLES3)
             case SG_PIXELFORMAT_R16:        return GL_R16;
             case SG_PIXELFORMAT_R16SN:      return GL_R16_SNORM;
-        #endif
+#endif
         case SG_PIXELFORMAT_R16UI:      return GL_R16UI;
         case SG_PIXELFORMAT_R16SI:      return GL_R16I;
         case SG_PIXELFORMAT_R16F:       return GL_R16F;
@@ -10220,7 +9665,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_teximage_internal_format(sg_pixel_format fmt) {
         #if !defined(SOKOL_GLES3)
             case SG_PIXELFORMAT_RG16:       return GL_RG16;
             case SG_PIXELFORMAT_RG16SN:     return GL_RG16_SNORM;
-        #endif
+#endif
         case SG_PIXELFORMAT_RG16UI:     return GL_RG16UI;
         case SG_PIXELFORMAT_RG16SI:     return GL_RG16I;
         case SG_PIXELFORMAT_RG16F:      return GL_RG16F;
@@ -10238,7 +9683,7 @@ _SOKOL_PRIVATE GLenum _sg_gl_teximage_internal_format(sg_pixel_format fmt) {
         #if !defined(SOKOL_GLES3)
             case SG_PIXELFORMAT_RGBA16:     return GL_RGBA16;
             case SG_PIXELFORMAT_RGBA16SN:   return GL_RGBA16_SNORM;
-        #endif
+#endif
         case SG_PIXELFORMAT_RGBA16UI:   return GL_RGBA16UI;
         case SG_PIXELFORMAT_RGBA16SI:   return GL_RGBA16I;
         case SG_PIXELFORMAT_RGBA16F:    return GL_RGBA16F;
@@ -10295,7 +9740,7 @@ _SOKOL_PRIVATE void _sg_gl_init_pixelformats(bool has_bgra) {
     #if !defined(SOKOL_GLES3)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_R16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_R16SI]);
     _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG8]);
@@ -10307,7 +9752,7 @@ _SOKOL_PRIVATE void _sg_gl_init_pixelformats(bool has_bgra) {
     #if !defined(SOKOL_GLES3)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG16SI]);
     _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA8]);
@@ -10326,7 +9771,7 @@ _SOKOL_PRIVATE void _sg_gl_init_pixelformats(bool has_bgra) {
     #if !defined(SOKOL_GLES3)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA16SI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA32UI]);
@@ -10464,7 +9909,7 @@ _SOKOL_PRIVATE void _sg_gl_init_limits(void) {
         _SG_GL_CHECK_ERROR();
         _sg.limits.max_storage_image_bindings_per_stage = _sg_min(gl_int, SG_MAX_VIEW_BINDSLOTS);
     }
-    #endif
+#endif
 
     glGetIntegerv(GL_MAX_VERTEX_UNIFORM_COMPONENTS, &gl_int);
     _SG_GL_CHECK_ERROR();
@@ -10500,9 +9945,9 @@ _SOKOL_PRIVATE void _sg_gl_init_caps_glcore(void) {
     _sg.features.gl_texture_views = version >= 430;
     #if defined(__APPLE__)
     _sg.features.msaa_texture_bindings = false;
-    #else
+#else
     _sg.features.msaa_texture_bindings = true;
-    #endif
+#endif
     _sg.features.draw_base_vertex = version >= 320;
     _sg.features.draw_base_instance = version >= 420;
     _sg.features.dual_source_blending = version >= 330;
@@ -10620,17 +10065,13 @@ _SOKOL_PRIVATE void _sg_gl_init_caps_gles3(void) {
     _sg.features.mrt_independent_blend_state = false;
     #if defined(_SOKOL_GL_HAS_COLORMASKI)
     _sg.features.mrt_independent_write_mask = version >= 320;
-    #else
+#else
     _sg.features.mrt_independent_write_mask = false;
-    #endif
+#endif
     _sg.features.compute = version >= 310;
     _sg.features.msaa_texture_bindings = false;
     _sg.features.gl_texture_views = version >= 430;
-    #if defined(__EMSCRIPTEN__)
-    _sg.features.separate_buffer_types = true;
-    #else
     _sg.features.separate_buffer_types = false;
-    #endif
     _sg.features.draw_base_vertex = version >= 320;
     _sg.features.draw_base_instance = false;
     _sg.features.dual_source_blending = false;
@@ -10639,11 +10080,7 @@ _SOKOL_PRIVATE void _sg_gl_init_caps_gles3(void) {
     bool has_s3tc = false;  // BC1..BC3
     bool has_rgtc = false;  // BC4 and BC5
     bool has_bptc = false;  // BC6H and BC7
-    #if defined(__EMSCRIPTEN__)
-        bool has_etc2 = false;
-    #else
         bool has_etc2 = true;
-    #endif
     bool has_astc = false;
     bool has_colorbuffer_float = false;
     bool has_colorbuffer_half_float = false;
@@ -10683,11 +10120,6 @@ _SOKOL_PRIVATE void _sg_gl_init_caps_gles3(void) {
     /* on WebGL2, color_buffer_float also includes 16-bit formats
        see: https://developer.mozilla.org/en-US/docs/Web/API/EXT_color_buffer_float
     */
-    #if defined(__EMSCRIPTEN__)
-    if (!has_colorbuffer_half_float && has_colorbuffer_float) {
-        has_colorbuffer_half_float = has_colorbuffer_float;
-    }
-    #endif
 
     // limits
     _sg_gl_init_limits();
@@ -11089,7 +10521,7 @@ _SOKOL_PRIVATE void _sg_gl_reset_state_cache(void) {
         glEnable(GL_MULTISAMPLE);
         glEnable(GL_PROGRAM_POINT_SIZE);
         _sg_stats_add(gl.num_render_state, 2);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_gl_setup_backend(const sg_desc* desc) {
@@ -11100,17 +10532,17 @@ _SOKOL_PRIVATE void _sg_gl_setup_backend(const sg_desc* desc) {
 
     #if defined(_SOKOL_USE_WIN32_GL_LOADER)
     _sg_gl_load_opengl();
-    #endif
+#endif
 
     // clear initial GL error state
     #if defined(SOKOL_DEBUG)
         while (glGetError() != GL_NO_ERROR);
-    #endif
+#endif
     #if defined(SOKOL_GLCORE)
         _sg_gl_init_caps_glcore();
     #elif defined(SOKOL_GLES3)
         _sg_gl_init_caps_gles3();
-    #endif
+#endif
 
     // create and bind global vertex array object which will be mutated as needed
     glGenVertexArrays(1, &_sg.gl.vao);
@@ -11125,7 +10557,7 @@ _SOKOL_PRIVATE void _sg_gl_setup_backend(const sg_desc* desc) {
     #if defined(SOKOL_GLCORE)
         // enable seamless cubemap sampling (only desktop GL)
         glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
-    #endif
+#endif
     _sg_gl_reset_state_cache();
 }
 
@@ -11139,7 +10571,7 @@ _SOKOL_PRIVATE void _sg_gl_discard_backend(void) {
     }
     #if defined(_SOKOL_USE_WIN32_GL_LOADER)
     _sg_gl_unload_opengl();
-    #endif
+#endif
     _sg.gl.valid = false;
 }
 
@@ -11213,10 +10645,10 @@ _SOKOL_PRIVATE void _sg_gl_texstorage(const _sg_image_t* img) {
                 } else {
                     glTexStorage2D(tgt, num_mips, ifmt, w, h);
                 }
-            #else
+#else
                 SOKOL_ASSERT(!msaa); _SOKOL_UNUSED(msaa);
                 glTexStorage2D(tgt, num_mips, ifmt, w, h);
-            #endif
+#endif
         } else if ((SG_IMAGETYPE_3D == img->cmn.type) || (SG_IMAGETYPE_ARRAY == img->cmn.type)) {
             const int depth = img->cmn.num_slices;
             #if defined(SOKOL_GLCORE)
@@ -11226,14 +10658,14 @@ _SOKOL_PRIVATE void _sg_gl_texstorage(const _sg_image_t* img) {
                 } else {
                     glTexStorage3D(tgt, num_mips, ifmt, w, h, depth);
                 }
-            #else
+#else
                 SOKOL_ASSERT(!msaa); _SOKOL_UNUSED(msaa);
                 glTexStorage3D(tgt, num_mips, ifmt, w, h, depth);
-            #endif
+#endif
         }
-    #else
+#else
         glTexParameteri(tgt, GL_TEXTURE_MAX_LEVEL, num_mips - 1);
-    #endif
+#endif
     _SG_GL_CHECK_ERROR();
 }
 
@@ -11348,7 +10780,7 @@ _SOKOL_PRIVATE void _sg_gl_teximage(const _sg_image_t* img, GLenum tgt, int mip_
             return;
         }
         _sg_gl_texsubimage(img, tgt, mip_index, w, h, depth, data_ptr, data_size);
-    #else
+#else
         const bool compressed = _sg_is_compressed_pixel_format(img->cmn.pixel_format);
         const GLenum ifmt = _sg_gl_teximage_internal_format(img->cmn.pixel_format);
         const bool msaa = img->cmn.sample_count > 1;
@@ -11365,10 +10797,10 @@ _SOKOL_PRIVATE void _sg_gl_teximage(const _sg_image_t* img, GLenum tgt, int mip_
                     } else {
                         glTexImage2D(tgt, mip_index, (GLint)ifmt, w, h, 0, fmt, type, data_ptr);
                     }
-                #else
+#else
                     SOKOL_ASSERT(!msaa); _SOKOL_UNUSED(msaa);
                     glTexImage2D(tgt, mip_index, (GLint)ifmt, w, h, 0, fmt, type, data_ptr);
-                #endif
+#endif
             }
         } else if ((SG_IMAGETYPE_3D == img->cmn.type) || (SG_IMAGETYPE_ARRAY == img->cmn.type)) {
             if (compressed) {
@@ -11384,13 +10816,13 @@ _SOKOL_PRIVATE void _sg_gl_teximage(const _sg_image_t* img, GLenum tgt, int mip_
                     } else {
                         glTexImage3D(tgt, mip_index, (GLint)ifmt, w, h, depth, 0, fmt, type, data_ptr);
                     }
-                #else
+#else
                     SOKOL_ASSERT(!msaa); _SOKOL_UNUSED(msaa);
                     glTexImage3D(tgt, mip_index, (GLint)ifmt, w, h, depth, 0, fmt, type, data_ptr);
-                #endif
+#endif
             }
         }
-    #endif
+#endif
     _SG_GL_CHECK_ERROR();
 }
 
@@ -11518,7 +10950,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_gl_create_sampler(_sg_sampler_t* smp, const
                 break;
         }
         glSamplerParameterfv(smp->gl.smp, GL_TEXTURE_BORDER_COLOR, border);
-        #endif
+#endif
         if (smp->cmn.compare != SG_COMPAREFUNC_NEVER) {
             glSamplerParameteri(smp->gl.smp, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
             glSamplerParameteri(smp->gl.smp, GL_TEXTURE_COMPARE_FUNC, (GLint)_sg_gl_compare_func(smp->cmn.compare));
@@ -11594,7 +11026,7 @@ _SOKOL_PRIVATE bool _sg_gl_ensure_glsl_bindslot_ranges(const sg_shader_desc* des
                 }
             }
         }
-    #endif
+#endif
     return true;
 }
 
@@ -11907,7 +11339,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_gl_create_view(_sg_view_t* view, const sg_v
                 glTextureView(view->gl.tex_view[slot], img->gl.target, img->gl.tex[slot], ifmt, min_level, num_levels, min_layer, num_layers);
             }
         }
-        #endif
+#endif
     } else if ((view->cmn.type == SG_VIEWTYPE_COLORATTACHMENT) || (view->cmn.type == SG_VIEWTYPE_DEPTHSTENCILATTACHMENT)) {
         // create MSAA render buffer if MSAA textures are not supported
         const _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
@@ -12078,7 +11510,7 @@ _SOKOL_PRIVATE void _sg_gl_begin_pass(const sg_pass* pass, const _sg_attachments
         // offscreen pass, mutate the global offscreen framebuffer object
         #if defined(SOKOL_GLCORE)
         glEnable(GL_FRAMEBUFFER_SRGB);
-        #endif
+#endif
         glBindFramebuffer(GL_FRAMEBUFFER, _sg.gl.fb);
         for (int i = 0; i < atts->num_color_views; i++) {
             const _sg_view_t* view = atts->color_views[i];
@@ -12135,7 +11567,7 @@ _SOKOL_PRIVATE void _sg_gl_begin_pass(const sg_pass* pass, const _sg_attachments
         #if defined(_SOKOL_GL_HAS_COMPUTE)
             _sg_gl_handle_memory_barriers(0, 0, atts);
             _SG_GL_CHECK_ERROR();
-        #endif
+#endif
 
     } else {
         // swapchain pass
@@ -12145,7 +11577,7 @@ _SOKOL_PRIVATE void _sg_gl_begin_pass(const sg_pass* pass, const _sg_attachments
         } else {
             glDisable(GL_FRAMEBUFFER_SRGB);
         }
-        #endif
+#endif
         // NOTE: on some platforms, the default framebuffer of a context
         // is null, so we can't actually assert here that the
         // framebuffer has been provided
@@ -12281,7 +11713,7 @@ _SOKOL_PRIVATE void _sg_gl_end_render_pass(const _sg_attachments_ptrs_t* atts) {
         if (att_index > 0) {
             glInvalidateFramebuffer(GL_DRAW_FRAMEBUFFER, att_index, invalidate_atts);
         }
-        #endif
+#endif
     }
 }
 
@@ -12451,10 +11883,10 @@ _SOKOL_PRIVATE void _sg_gl_apply_render_pipeline_state(_sg_pipeline_t* pip) {
                                 (cm & SG_COLORMASK_G) != 0,
                                 (cm & SG_COLORMASK_B) != 0,
                                 (cm & SG_COLORMASK_A) != 0);
-                    #else
+#else
                     // can't happen
                     SOKOL_ASSERT(false);
-                    #endif
+#endif
                 } else if (0 == i) {
                     glColorMask((cm & SG_COLORMASK_R) != 0,
                                 (cm & SG_COLORMASK_G) != 0,
@@ -12514,7 +11946,7 @@ _SOKOL_PRIVATE void _sg_gl_apply_render_pipeline_state(_sg_pipeline_t* pip) {
         }
         _sg_stats_inc(gl.num_render_state);
     }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_gl_apply_pipeline(_sg_pipeline_t* pip) {
@@ -12602,7 +12034,7 @@ _SOKOL_PRIVATE bool _sg_gl_apply_bindings(_sg_bindings_ptrs_t* bnd) {
                 // worth the hassle
                 glBindImageTexture(gl_unit, gl_tex, level, layered, layer, access, format);
                 _sg_stats_inc(gl.num_bind_image_texture);
-            #endif
+#endif
         }
     }
     _SG_GL_CHECK_ERROR();
@@ -12673,7 +12105,7 @@ _SOKOL_PRIVATE bool _sg_gl_apply_bindings(_sg_bindings_ptrs_t* bnd) {
     #if defined(_SOKOL_GL_HAS_COMPUTE)
         _sg_gl_handle_memory_barriers(shd, bnd, 0);
         _SG_GL_CHECK_ERROR();
-    #endif
+#endif
 
     return true;
 }
@@ -12746,11 +12178,11 @@ _SOKOL_PRIVATE void _sg_gl_draw(int base_element, int num_elements, int num_inst
             } else if ((base_vertex != 0) && (base_instance == 0) && _sg.features.draw_base_vertex) {
                 #if defined(_SOKOL_GL_HAS_BASEVERTEX)
                 glDrawElementsInstancedBaseVertex(p_type, num_elements, i_type, indices, num_instances, base_vertex);
-                #endif
+#endif
             } else if ((base_instance != 0) && _sg.features.draw_base_instance) {
                 #if defined(_SOKOL_GL_HAS_BASEINSTANCE)
                 glDrawElementsInstancedBaseVertexBaseInstance(p_type, num_elements, i_type, indices, num_instances, base_vertex, (GLuint)base_instance);
-                #endif
+#endif
             }
         } else {
             if (base_vertex == 0) {
@@ -12758,7 +12190,7 @@ _SOKOL_PRIVATE void _sg_gl_draw(int base_element, int num_elements, int num_inst
             } else if (_sg.features.draw_base_vertex) {
                 #if defined(_SOKOL_GL_HAS_BASEVERTEX)
                 glDrawElementsBaseVertex(p_type, num_elements, i_type, indices, base_vertex);
-                #endif
+#endif
             }
         }
     } else {
@@ -12769,7 +12201,7 @@ _SOKOL_PRIVATE void _sg_gl_draw(int base_element, int num_elements, int num_inst
             } else if (_sg.features.draw_base_instance) {
                 #if defined(_SOKOL_GL_HAS_BASEINSTANCE)
                 glDrawArraysInstancedBaseInstance(p_type, base_element, num_elements, num_instances, (GLuint)base_instance);
-                #endif
+#endif
             }
         } else {
             glDrawArrays(p_type, base_element, num_elements);
@@ -12783,9 +12215,9 @@ _SOKOL_PRIVATE void _sg_gl_dispatch(int num_groups_x, int num_groups_y, int num_
             return;
         }
         glDispatchCompute((GLuint)num_groups_x, (GLuint)num_groups_y, (GLuint)num_groups_z);
-    #else
+#else
         (void)num_groups_x; (void)num_groups_y; (void)num_groups_z;
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_gl_commit(void) {
@@ -12938,2516 +12370,6 @@ _SOKOL_PRIVATE void _sg_gl_write_image_unsealed(_sg_image_t* img, const sg_write
 // ██████  ██████  ██████   ██  ██     ██████  ██   ██  ██████ ██   ██ ███████ ██   ████ ██████
 //
 // >>d3d11 backend
-#elif defined(SOKOL_D3D11)
-
-#if defined(__cplusplus)
-#define _sg_d3d11_AddRef(self) (self)->AddRef()
-#else
-#define _sg_d3d11_AddRef(self) (self)->lpVtbl->AddRef(self)
-#endif
-
-#if defined(__cplusplus)
-#define _sg_d3d11_Release(self) (self)->Release()
-#else
-#define _sg_d3d11_Release(self) (self)->lpVtbl->Release(self)
-#endif
-
-// NOTE: This needs to be a macro since we can't use the polymorphism in C. It's called on many kinds of resources.
-// NOTE: Based on microsoft docs, it's fine to call this with pData=NULL if DataSize is also zero.
-#if defined(__cplusplus)
-#define _sg_d3d11_SetPrivateData(self, guid, DataSize, pData) (self)->SetPrivateData(guid, DataSize, pData)
-#else
-#define _sg_d3d11_SetPrivateData(self, guid, DataSize, pData) (self)->lpVtbl->SetPrivateData(self, guid, DataSize, pData)
-#endif
-
-#if defined(__cplusplus)
-#define _sg_win32_refguid(guid) guid
-#else
-#define _sg_win32_refguid(guid) &guid
-#endif
-
-static const GUID _sg_d3d11_WKPDID_D3DDebugObjectName = { 0x429b8c22,0x9188,0x4b0c, {0x87,0x42,0xac,0xb0,0xbf,0x85,0xc2,0x00} };
-
-#if defined(SOKOL_DEBUG)
-#define _sg_d3d11_setlabel(self, label) _sg_d3d11_SetPrivateData(self, _sg_win32_refguid(_sg_d3d11_WKPDID_D3DDebugObjectName), label ? (UINT)strlen(label) : 0, label)
-#else
-#define _sg_d3d11_setlabel(self, label)
-#endif
-
-
-//-- D3D11 C/C++ wrappers ------------------------------------------------------
-static inline HRESULT _sg_d3d11_CheckFormatSupport(ID3D11Device* self, DXGI_FORMAT Format, UINT* pFormatSupport) {
-    #if defined(__cplusplus)
-        return self->CheckFormatSupport(Format, pFormatSupport);
-    #else
-        return self->lpVtbl->CheckFormatSupport(self, Format, pFormatSupport);
-    #endif
-}
-
-static inline void _sg_d3d11_OMSetRenderTargets(ID3D11DeviceContext* self, UINT NumViews, ID3D11RenderTargetView* const* ppRenderTargetViews, ID3D11DepthStencilView *pDepthStencilView) {
-    #if defined(__cplusplus)
-        self->OMSetRenderTargets(NumViews, ppRenderTargetViews, pDepthStencilView);
-    #else
-        self->lpVtbl->OMSetRenderTargets(self, NumViews, ppRenderTargetViews, pDepthStencilView);
-    #endif
-}
-
-static inline void _sg_d3d11_RSSetState(ID3D11DeviceContext* self, ID3D11RasterizerState* pRasterizerState) {
-    #if defined(__cplusplus)
-        self->RSSetState(pRasterizerState);
-    #else
-        self->lpVtbl->RSSetState(self, pRasterizerState);
-    #endif
-}
-
-static inline void _sg_d3d11_OMSetDepthStencilState(ID3D11DeviceContext* self, ID3D11DepthStencilState* pDepthStencilState, UINT StencilRef) {
-    #if defined(__cplusplus)
-        self->OMSetDepthStencilState(pDepthStencilState, StencilRef);
-    #else
-        self->lpVtbl->OMSetDepthStencilState(self, pDepthStencilState, StencilRef);
-    #endif
-}
-
-static inline void _sg_d3d11_OMSetBlendState(ID3D11DeviceContext* self, ID3D11BlendState* pBlendState, const FLOAT BlendFactor[4], UINT SampleMask) {
-    #if defined(__cplusplus)
-        self->OMSetBlendState(pBlendState, BlendFactor, SampleMask);
-    #else
-        self->lpVtbl->OMSetBlendState(self, pBlendState, BlendFactor, SampleMask);
-    #endif
-}
-
-static inline void _sg_d3d11_IASetVertexBuffers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumBuffers, ID3D11Buffer* const* ppVertexBuffers, const UINT* pStrides, const UINT* pOffsets) {
-    #if defined(__cplusplus)
-        self->IASetVertexBuffers(StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
-    #else
-        self->lpVtbl->IASetVertexBuffers(self, StartSlot, NumBuffers, ppVertexBuffers, pStrides, pOffsets);
-    #endif
-}
-
-static inline void _sg_d3d11_IASetIndexBuffer(ID3D11DeviceContext* self, ID3D11Buffer* pIndexBuffer, DXGI_FORMAT Format, UINT Offset) {
-    #if defined(__cplusplus)
-        self->IASetIndexBuffer(pIndexBuffer, Format, Offset);
-    #else
-        self->lpVtbl->IASetIndexBuffer(self, pIndexBuffer, Format, Offset);
-    #endif
-}
-
-static inline void _sg_d3d11_IASetInputLayout(ID3D11DeviceContext* self, ID3D11InputLayout* pInputLayout) {
-    #if defined(__cplusplus)
-        self->IASetInputLayout(pInputLayout);
-    #else
-        self->lpVtbl->IASetInputLayout(self, pInputLayout);
-    #endif
-}
-
-static inline void _sg_d3d11_VSSetShader(ID3D11DeviceContext* self, ID3D11VertexShader* pVertexShader, ID3D11ClassInstance* const* ppClassInstances, UINT NumClassInstances) {
-    #if defined(__cplusplus)
-        self->VSSetShader(pVertexShader, ppClassInstances, NumClassInstances);
-    #else
-        self->lpVtbl->VSSetShader(self, pVertexShader, ppClassInstances, NumClassInstances);
-    #endif
-}
-
-static inline void _sg_d3d11_PSSetShader(ID3D11DeviceContext* self, ID3D11PixelShader* pPixelShader, ID3D11ClassInstance* const* ppClassInstances, UINT NumClassInstances) {
-    #if defined(__cplusplus)
-        self->PSSetShader(pPixelShader, ppClassInstances, NumClassInstances);
-    #else
-        self->lpVtbl->PSSetShader(self, pPixelShader, ppClassInstances, NumClassInstances);
-    #endif
-}
-
-static inline void _sg_d3d11_CSSetShader(ID3D11DeviceContext* self, ID3D11ComputeShader* pComputeShader, ID3D11ClassInstance* const* ppClassInstances, UINT NumClassInstances) {
-    #if defined(__cplusplus)
-        self->CSSetShader(pComputeShader, ppClassInstances, NumClassInstances);
-    #else
-        self->lpVtbl->CSSetShader(self, pComputeShader, ppClassInstances, NumClassInstances);
-    #endif
-}
-
-static inline void _sg_d3d11_VSSetConstantBuffers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumBuffers, ID3D11Buffer* const* ppConstantBuffers) {
-    #if defined(__cplusplus)
-        self->VSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
-    #else
-        self->lpVtbl->VSSetConstantBuffers(self, StartSlot, NumBuffers, ppConstantBuffers);
-    #endif
-}
-
-static inline void _sg_d3d11_PSSetConstantBuffers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumBuffers, ID3D11Buffer* const* ppConstantBuffers) {
-    #if defined(__cplusplus)
-        self->PSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
-    #else
-        self->lpVtbl->PSSetConstantBuffers(self, StartSlot, NumBuffers, ppConstantBuffers);
-    #endif
-}
-
-static inline void _sg_d3d11_CSSetConstantBuffers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumBuffers, ID3D11Buffer* const* ppConstantBuffers) {
-    #if defined(__cplusplus)
-        self->CSSetConstantBuffers(StartSlot, NumBuffers, ppConstantBuffers);
-    #else
-        self->lpVtbl->CSSetConstantBuffers(self, StartSlot, NumBuffers, ppConstantBuffers);
-    #endif
-}
-
-static inline void _sg_d3d11_VSSetShaderResources(ID3D11DeviceContext* self, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews) {
-    #if defined(__cplusplus)
-        self->VSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
-    #else
-        self->lpVtbl->VSSetShaderResources(self, StartSlot, NumViews, ppShaderResourceViews);
-    #endif
-}
-
-static inline void _sg_d3d11_PSSetShaderResources(ID3D11DeviceContext* self, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews) {
-    #if defined(__cplusplus)
-        self->PSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
-    #else
-        self->lpVtbl->PSSetShaderResources(self, StartSlot, NumViews, ppShaderResourceViews);
-    #endif
-}
-
-static inline void _sg_d3d11_CSSetShaderResources(ID3D11DeviceContext* self, UINT StartSlot, UINT NumViews, ID3D11ShaderResourceView* const* ppShaderResourceViews) {
-    #if defined(__cplusplus)
-        self->CSSetShaderResources(StartSlot, NumViews, ppShaderResourceViews);
-    #else
-        self->lpVtbl->CSSetShaderResources(self, StartSlot, NumViews, ppShaderResourceViews);
-    #endif
-}
-
-static inline void _sg_d3d11_VSSetSamplers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumSamplers, ID3D11SamplerState* const* ppSamplers) {
-    #if defined(__cplusplus)
-        self->VSSetSamplers(StartSlot, NumSamplers, ppSamplers);
-    #else
-        self->lpVtbl->VSSetSamplers(self, StartSlot, NumSamplers, ppSamplers);
-    #endif
-}
-
-static inline void _sg_d3d11_PSSetSamplers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumSamplers, ID3D11SamplerState* const* ppSamplers) {
-    #if defined(__cplusplus)
-        self->PSSetSamplers(StartSlot, NumSamplers, ppSamplers);
-    #else
-        self->lpVtbl->PSSetSamplers(self, StartSlot, NumSamplers, ppSamplers);
-    #endif
-}
-
-static inline void _sg_d3d11_CSSetSamplers(ID3D11DeviceContext* self, UINT StartSlot, UINT NumSamplers, ID3D11SamplerState* const* ppSamplers) {
-    #if defined(__cplusplus)
-        self->CSSetSamplers(StartSlot, NumSamplers, ppSamplers);
-    #else
-        self->lpVtbl->CSSetSamplers(self, StartSlot, NumSamplers, ppSamplers);
-    #endif
-}
-
-static inline void _sg_d3d11_CSSetUnorderedAccessViews(ID3D11DeviceContext* self, UINT StartSlot, UINT NumUAVs, ID3D11UnorderedAccessView* const* ppUnorderedAccessViews, const UINT* pUAVInitialCounts) {
-    #if defined(__cplusplus)
-        self->CSSetUnorderedAccessViews(StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
-    #else
-        self->lpVtbl->CSSetUnorderedAccessViews(self, StartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateBuffer(ID3D11Device* self, const D3D11_BUFFER_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Buffer** ppBuffer) {
-    #if defined(__cplusplus)
-        return self->CreateBuffer(pDesc, pInitialData, ppBuffer);
-    #else
-        return self->lpVtbl->CreateBuffer(self, pDesc, pInitialData, ppBuffer);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateTexture2D(ID3D11Device* self, const D3D11_TEXTURE2D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture2D** ppTexture2D) {
-    #if defined(__cplusplus)
-        return self->CreateTexture2D(pDesc, pInitialData, ppTexture2D);
-    #else
-        return self->lpVtbl->CreateTexture2D(self, pDesc, pInitialData, ppTexture2D);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateShaderResourceView(ID3D11Device* self, ID3D11Resource* pResource, const D3D11_SHADER_RESOURCE_VIEW_DESC* pDesc, ID3D11ShaderResourceView** ppSRView) {
-    #if defined(__cplusplus)
-        return self->CreateShaderResourceView(pResource, pDesc, ppSRView);
-    #else
-        return self->lpVtbl->CreateShaderResourceView(self, pResource, pDesc, ppSRView);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateUnorderedAccessView(ID3D11Device* self, ID3D11Resource* pResource, const D3D11_UNORDERED_ACCESS_VIEW_DESC* pDesc, ID3D11UnorderedAccessView** ppUAVView) {
-    #if defined(__cplusplus)
-        return self->CreateUnorderedAccessView(pResource, pDesc, ppUAVView);
-    #else
-        return self->lpVtbl->CreateUnorderedAccessView(self, pResource, pDesc, ppUAVView);
-    #endif
-}
-
-static inline void _sg_d3d11_GetResource(ID3D11View* self, ID3D11Resource** ppResource) {
-    #if defined(__cplusplus)
-        self->GetResource(ppResource);
-    #else
-        self->lpVtbl->GetResource(self, ppResource);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateTexture3D(ID3D11Device* self, const D3D11_TEXTURE3D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture3D** ppTexture3D) {
-    #if defined(__cplusplus)
-        return self->CreateTexture3D(pDesc, pInitialData, ppTexture3D);
-    #else
-        return self->lpVtbl->CreateTexture3D(self, pDesc, pInitialData, ppTexture3D);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateSamplerState(ID3D11Device* self, const D3D11_SAMPLER_DESC* pSamplerDesc, ID3D11SamplerState** ppSamplerState) {
-    #if defined(__cplusplus)
-        return self->CreateSamplerState(pSamplerDesc, ppSamplerState);
-    #else
-        return self->lpVtbl->CreateSamplerState(self, pSamplerDesc, ppSamplerState);
-    #endif
-}
-
-static inline LPVOID _sg_d3d11_GetBufferPointer(ID3D10Blob* self) {
-    #if defined(__cplusplus)
-        return self->GetBufferPointer();
-    #else
-        return self->lpVtbl->GetBufferPointer(self);
-    #endif
-}
-
-static inline SIZE_T _sg_d3d11_GetBufferSize(ID3D10Blob* self) {
-    #if defined(__cplusplus)
-        return self->GetBufferSize();
-    #else
-        return self->lpVtbl->GetBufferSize(self);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateVertexShader(ID3D11Device* self, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11VertexShader** ppVertexShader) {
-    #if defined(__cplusplus)
-        return self->CreateVertexShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
-    #else
-        return self->lpVtbl->CreateVertexShader(self, pShaderBytecode, BytecodeLength, pClassLinkage, ppVertexShader);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreatePixelShader(ID3D11Device* self, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11PixelShader** ppPixelShader) {
-    #if defined(__cplusplus)
-        return self->CreatePixelShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
-    #else
-        return self->lpVtbl->CreatePixelShader(self, pShaderBytecode, BytecodeLength, pClassLinkage, ppPixelShader);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateComputeShader(ID3D11Device* self, const void* pShaderBytecode, SIZE_T BytecodeLength, ID3D11ClassLinkage* pClassLinkage, ID3D11ComputeShader** ppComputeShader) {
-    #if defined(__cplusplus)
-        return self->CreateComputeShader(pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader);
-    #else
-        return self->lpVtbl->CreateComputeShader(self, pShaderBytecode, BytecodeLength, pClassLinkage, ppComputeShader);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateInputLayout(ID3D11Device* self, const D3D11_INPUT_ELEMENT_DESC* pInputElementDescs, UINT NumElements, const void* pShaderBytecodeWithInputSignature, SIZE_T BytecodeLength, ID3D11InputLayout **ppInputLayout) {
-    #if defined(__cplusplus)
-        return self->CreateInputLayout(pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, ppInputLayout);
-    #else
-        return self->lpVtbl->CreateInputLayout(self, pInputElementDescs, NumElements, pShaderBytecodeWithInputSignature, BytecodeLength, ppInputLayout);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateRasterizerState(ID3D11Device* self, const D3D11_RASTERIZER_DESC* pRasterizerDesc, ID3D11RasterizerState** ppRasterizerState) {
-    #if defined(__cplusplus)
-        return self->CreateRasterizerState(pRasterizerDesc, ppRasterizerState);
-    #else
-        return self->lpVtbl->CreateRasterizerState(self, pRasterizerDesc, ppRasterizerState);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateDepthStencilState(ID3D11Device* self, const D3D11_DEPTH_STENCIL_DESC* pDepthStencilDesc, ID3D11DepthStencilState** ppDepthStencilState) {
-    #if defined(__cplusplus)
-        return self->CreateDepthStencilState(pDepthStencilDesc, ppDepthStencilState);
-    #else
-        return self->lpVtbl->CreateDepthStencilState(self, pDepthStencilDesc, ppDepthStencilState);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateBlendState(ID3D11Device* self, const D3D11_BLEND_DESC* pBlendStateDesc, ID3D11BlendState** ppBlendState) {
-    #if defined(__cplusplus)
-        return self->CreateBlendState(pBlendStateDesc, ppBlendState);
-    #else
-        return self->lpVtbl->CreateBlendState(self, pBlendStateDesc, ppBlendState);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateRenderTargetView(ID3D11Device* self, ID3D11Resource *pResource, const D3D11_RENDER_TARGET_VIEW_DESC* pDesc, ID3D11RenderTargetView** ppRTView) {
-    #if defined(__cplusplus)
-        return self->CreateRenderTargetView(pResource, pDesc, ppRTView);
-    #else
-        return self->lpVtbl->CreateRenderTargetView(self, pResource, pDesc, ppRTView);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_CreateDepthStencilView(ID3D11Device* self, ID3D11Resource* pResource, const D3D11_DEPTH_STENCIL_VIEW_DESC* pDesc, ID3D11DepthStencilView** ppDepthStencilView) {
-    #if defined(__cplusplus)
-        return self->CreateDepthStencilView(pResource, pDesc, ppDepthStencilView);
-    #else
-        return self->lpVtbl->CreateDepthStencilView(self, pResource, pDesc, ppDepthStencilView);
-    #endif
-}
-
-static inline void _sg_d3d11_RSSetViewports(ID3D11DeviceContext* self, UINT NumViewports, const D3D11_VIEWPORT* pViewports) {
-    #if defined(__cplusplus)
-        self->RSSetViewports(NumViewports, pViewports);
-    #else
-        self->lpVtbl->RSSetViewports(self, NumViewports, pViewports);
-    #endif
-}
-
-static inline void _sg_d3d11_RSSetScissorRects(ID3D11DeviceContext* self, UINT NumRects, const D3D11_RECT* pRects) {
-    #if defined(__cplusplus)
-        self->RSSetScissorRects(NumRects, pRects);
-    #else
-        self->lpVtbl->RSSetScissorRects(self, NumRects, pRects);
-    #endif
-}
-
-static inline void _sg_d3d11_ClearRenderTargetView(ID3D11DeviceContext* self, ID3D11RenderTargetView* pRenderTargetView, const FLOAT ColorRGBA[4]) {
-    #if defined(__cplusplus)
-        self->ClearRenderTargetView(pRenderTargetView, ColorRGBA);
-    #else
-        self->lpVtbl->ClearRenderTargetView(self, pRenderTargetView, ColorRGBA);
-    #endif
-}
-
-static inline void _sg_d3d11_ClearDepthStencilView(ID3D11DeviceContext* self, ID3D11DepthStencilView* pDepthStencilView, UINT ClearFlags, FLOAT Depth, UINT8 Stencil) {
-    #if defined(__cplusplus)
-        self->ClearDepthStencilView(pDepthStencilView, ClearFlags, Depth, Stencil);
-    #else
-        self->lpVtbl->ClearDepthStencilView(self, pDepthStencilView, ClearFlags, Depth, Stencil);
-    #endif
-}
-
-static inline void _sg_d3d11_ResolveSubresource(ID3D11DeviceContext* self, ID3D11Resource* pDstResource, UINT DstSubresource, ID3D11Resource* pSrcResource, UINT SrcSubresource, DXGI_FORMAT Format) {
-    #if defined(__cplusplus)
-        self->ResolveSubresource(pDstResource, DstSubresource, pSrcResource, SrcSubresource, Format);
-    #else
-        self->lpVtbl->ResolveSubresource(self, pDstResource, DstSubresource, pSrcResource, SrcSubresource, Format);
-    #endif
-}
-
-static inline void _sg_d3d11_IASetPrimitiveTopology(ID3D11DeviceContext* self, D3D11_PRIMITIVE_TOPOLOGY Topology) {
-    #if defined(__cplusplus)
-        self->IASetPrimitiveTopology(Topology);
-    #else
-        self->lpVtbl->IASetPrimitiveTopology(self, Topology);
-    #endif
-}
-
-static inline void _sg_d3d11_UpdateSubresource(ID3D11DeviceContext* self, ID3D11Resource* pDstResource, UINT DstSubresource, const D3D11_BOX* pDstBox, const void* pSrcData, UINT SrcRowPitch, UINT SrcDepthPitch) {
-    #if defined(__cplusplus)
-        self->UpdateSubresource(pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch);
-    #else
-        self->lpVtbl->UpdateSubresource(self, pDstResource, DstSubresource, pDstBox, pSrcData, SrcRowPitch, SrcDepthPitch);
-    #endif
-}
-
-static inline void _sg_d3d11_DrawIndexed(ID3D11DeviceContext* self, UINT IndexCount, UINT StartIndexLocation, INT  BaseVertexLocation) {
-    #if defined(__cplusplus)
-        self->DrawIndexed(IndexCount, StartIndexLocation, BaseVertexLocation);
-    #else
-        self->lpVtbl->DrawIndexed(self, IndexCount, StartIndexLocation, BaseVertexLocation);
-    #endif
-}
-
-static inline void _sg_d3d11_DrawIndexedInstanced(ID3D11DeviceContext* self, UINT IndexCountPerInstance, UINT InstanceCount, UINT StartIndexLocation, INT BaseVertexLocation, UINT StartInstanceLocation) {
-    #if defined(__cplusplus)
-        self->DrawIndexedInstanced(IndexCountPerInstance, InstanceCount, StartIndexLocation, BaseVertexLocation, StartInstanceLocation);
-    #else
-        self->lpVtbl->DrawIndexedInstanced(self, IndexCountPerInstance, InstanceCount, StartIndexLocation, BaseVertexLocation, StartInstanceLocation);
-    #endif
-}
-
-static inline void _sg_d3d11_Draw(ID3D11DeviceContext* self, UINT VertexCount, UINT StartVertexLocation) {
-    #if defined(__cplusplus)
-        self->Draw(VertexCount, StartVertexLocation);
-    #else
-        self->lpVtbl->Draw(self, VertexCount, StartVertexLocation);
-    #endif
-}
-
-static inline void _sg_d3d11_DrawInstanced(ID3D11DeviceContext* self, UINT VertexCountPerInstance, UINT InstanceCount, UINT StartVertexLocation, UINT StartInstanceLocation) {
-    #if defined(__cplusplus)
-        self->DrawInstanced(VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
-    #else
-        self->lpVtbl->DrawInstanced(self, VertexCountPerInstance, InstanceCount, StartVertexLocation, StartInstanceLocation);
-    #endif
-}
-
-static inline void _sg_d3d11_Dispatch(ID3D11DeviceContext* self, UINT ThreadGroupCountX, UINT ThreadGroupCountY, UINT ThreadGroupCountZ) {
-    #if defined(__cplusplus)
-        self->Dispatch(ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
-    #else
-        self->lpVtbl->Dispatch(self, ThreadGroupCountX, ThreadGroupCountY, ThreadGroupCountZ);
-    #endif
-}
-
-static inline HRESULT _sg_d3d11_Map(ID3D11DeviceContext* self, ID3D11Resource* pResource, UINT Subresource, D3D11_MAP MapType, UINT MapFlags, D3D11_MAPPED_SUBRESOURCE* pMappedResource) {
-    #if defined(__cplusplus)
-        return self->Map(pResource, Subresource, MapType, MapFlags, pMappedResource);
-    #else
-        return self->lpVtbl->Map(self, pResource, Subresource, MapType, MapFlags, pMappedResource);
-    #endif
-}
-
-static inline void _sg_d3d11_Unmap(ID3D11DeviceContext* self, ID3D11Resource* pResource, UINT Subresource) {
-    #if defined(__cplusplus)
-        self->Unmap(pResource, Subresource);
-    #else
-        self->lpVtbl->Unmap(self, pResource, Subresource);
-    #endif
-}
-
-static inline void _sg_d3d11_ClearState(ID3D11DeviceContext* self) {
-    #if defined(__cplusplus)
-        self->ClearState();
-    #else
-        self->lpVtbl->ClearState(self);
-    #endif
-}
-
-static inline D3D_FEATURE_LEVEL _sg_d3d11_GetFeatureLevel(ID3D11Device* self) {
-    #if defined(__cplusplus)
-        return self->GetFeatureLevel();
-    #else
-        return self->lpVtbl->GetFeatureLevel(self);
-    #endif
-}
-
-//-- enum translation functions ------------------------------------------------
-_SOKOL_PRIVATE D3D11_USAGE _sg_d3d11_image_usage(const sg_image_usage* usg) {
-    const bool any_attachment = usg->color_attachment || usg->resolve_attachment || usg->depth_stencil_attachment;
-    const bool any_write_access = usg->write_unsealed || usg->write_transient;
-    if (any_attachment || any_write_access || usg->storage_image) {
-        return D3D11_USAGE_DEFAULT;
-    } else if (usg->dynamic_update) {
-        // FIXME: deprecated
-        return D3D11_USAGE_DYNAMIC;
-    } else {
-        SOKOL_ASSERT(usg->immutable);
-        return D3D11_USAGE_IMMUTABLE;
-    }
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_image_cpu_access_flags(const sg_image_usage* usg) {
-    if (usg->dynamic_update) {
-        // FIXME: deprecated
-        return D3D11_CPU_ACCESS_WRITE;
-    } else {
-        return 0;
-    }
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_image_bind_flags(const sg_image_usage* usg) {
-    UINT res = D3D11_BIND_SHADER_RESOURCE;
-    if (usg->color_attachment) {
-        res |= D3D11_BIND_RENDER_TARGET;
-    }
-    if (usg->depth_stencil_attachment) {
-        res |= D3D11_BIND_DEPTH_STENCIL;
-    }
-    if (usg->storage_image) {
-        res |= D3D11_BIND_UNORDERED_ACCESS;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE D3D11_USAGE _sg_d3d11_buffer_usage(const sg_buffer_usage* usg) {
-    if (usg->dynamic_update) {
-        // FIXME: deprecated
-        return D3D11_USAGE_DYNAMIC;
-    } else if (usg->write_transient) {
-        return D3D11_USAGE_DYNAMIC;
-    } else if (usg->write_unsealed) {
-        return D3D11_USAGE_DEFAULT;
-    } else if (usg->storage_buffer) {
-        return D3D11_USAGE_DEFAULT;
-    } else if (usg->immutable) {
-        return D3D11_USAGE_IMMUTABLE;
-    } else {
-        return D3D11_USAGE_DEFAULT;
-    }
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_buffer_cpu_access_flags(const sg_buffer_usage* usg) {
-    if (usg->dynamic_update) {
-        // FIXME: deprecated
-        return D3D11_CPU_ACCESS_WRITE;
-    } else if (usg->write_transient) {
-        return D3D11_CPU_ACCESS_WRITE;
-    } else {
-        return 0;
-    }
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_buffer_bind_flags(const sg_buffer_usage* usg) {
-    UINT res = 0;
-    if (usg->vertex_buffer) {
-        res |= D3D11_BIND_VERTEX_BUFFER;
-    }
-    if (usg->index_buffer) {
-        res |= D3D11_BIND_INDEX_BUFFER;
-    }
-    if (usg->storage_buffer) {
-        res |= D3D11_BIND_SHADER_RESOURCE;
-        if (usg->immutable) {
-            res |= D3D11_BIND_UNORDERED_ACCESS;
-        }
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_buffer_misc_flags(const sg_buffer_usage* usg) {
-    return usg->storage_buffer ? D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS : 0;
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_base_pixel_format(sg_pixel_format fmt) {
-    switch (fmt) {
-        case SG_PIXELFORMAT_R8:             return DXGI_FORMAT_R8_UNORM;
-        case SG_PIXELFORMAT_R8SN:           return DXGI_FORMAT_R8_SNORM;
-        case SG_PIXELFORMAT_R8UI:           return DXGI_FORMAT_R8_UINT;
-        case SG_PIXELFORMAT_R8SI:           return DXGI_FORMAT_R8_SINT;
-        case SG_PIXELFORMAT_R16:            return DXGI_FORMAT_R16_UNORM;
-        case SG_PIXELFORMAT_R16SN:          return DXGI_FORMAT_R16_SNORM;
-        case SG_PIXELFORMAT_R16UI:          return DXGI_FORMAT_R16_UINT;
-        case SG_PIXELFORMAT_R16SI:          return DXGI_FORMAT_R16_SINT;
-        case SG_PIXELFORMAT_R16F:           return DXGI_FORMAT_R16_FLOAT;
-        case SG_PIXELFORMAT_RG8:            return DXGI_FORMAT_R8G8_UNORM;
-        case SG_PIXELFORMAT_RG8SN:          return DXGI_FORMAT_R8G8_SNORM;
-        case SG_PIXELFORMAT_RG8UI:          return DXGI_FORMAT_R8G8_UINT;
-        case SG_PIXELFORMAT_RG8SI:          return DXGI_FORMAT_R8G8_SINT;
-        case SG_PIXELFORMAT_R32UI:          return DXGI_FORMAT_R32_UINT;
-        case SG_PIXELFORMAT_R32SI:          return DXGI_FORMAT_R32_SINT;
-        case SG_PIXELFORMAT_R32F:           return DXGI_FORMAT_R32_FLOAT;
-        case SG_PIXELFORMAT_RG16:           return DXGI_FORMAT_R16G16_UNORM;
-        case SG_PIXELFORMAT_RG16SN:         return DXGI_FORMAT_R16G16_SNORM;
-        case SG_PIXELFORMAT_RG16UI:         return DXGI_FORMAT_R16G16_UINT;
-        case SG_PIXELFORMAT_RG16SI:         return DXGI_FORMAT_R16G16_SINT;
-        case SG_PIXELFORMAT_RG16F:          return DXGI_FORMAT_R16G16_FLOAT;
-        case SG_PIXELFORMAT_RGBA8:          return DXGI_FORMAT_R8G8B8A8_UNORM;
-        case SG_PIXELFORMAT_SRGB8A8:        return DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-        case SG_PIXELFORMAT_RGBA8SN:        return DXGI_FORMAT_R8G8B8A8_SNORM;
-        case SG_PIXELFORMAT_RGBA8UI:        return DXGI_FORMAT_R8G8B8A8_UINT;
-        case SG_PIXELFORMAT_RGBA8SI:        return DXGI_FORMAT_R8G8B8A8_SINT;
-        case SG_PIXELFORMAT_BGRA8:          return DXGI_FORMAT_B8G8R8A8_UNORM;
-        case SG_PIXELFORMAT_SBGR8A8:        return DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
-        case SG_PIXELFORMAT_RGB10A2:        return DXGI_FORMAT_R10G10B10A2_UNORM;
-        case SG_PIXELFORMAT_RG11B10F:       return DXGI_FORMAT_R11G11B10_FLOAT;
-        case SG_PIXELFORMAT_RGB9E5:         return DXGI_FORMAT_R9G9B9E5_SHAREDEXP;
-        case SG_PIXELFORMAT_RG32UI:         return DXGI_FORMAT_R32G32_UINT;
-        case SG_PIXELFORMAT_RG32SI:         return DXGI_FORMAT_R32G32_SINT;
-        case SG_PIXELFORMAT_RG32F:          return DXGI_FORMAT_R32G32_FLOAT;
-        case SG_PIXELFORMAT_RGBA16:         return DXGI_FORMAT_R16G16B16A16_UNORM;
-        case SG_PIXELFORMAT_RGBA16SN:       return DXGI_FORMAT_R16G16B16A16_SNORM;
-        case SG_PIXELFORMAT_RGBA16UI:       return DXGI_FORMAT_R16G16B16A16_UINT;
-        case SG_PIXELFORMAT_RGBA16SI:       return DXGI_FORMAT_R16G16B16A16_SINT;
-        case SG_PIXELFORMAT_RGBA16F:        return DXGI_FORMAT_R16G16B16A16_FLOAT;
-        case SG_PIXELFORMAT_RGBA32UI:       return DXGI_FORMAT_R32G32B32A32_UINT;
-        case SG_PIXELFORMAT_RGBA32SI:       return DXGI_FORMAT_R32G32B32A32_SINT;
-        case SG_PIXELFORMAT_RGBA32F:        return DXGI_FORMAT_R32G32B32A32_FLOAT;
-        case SG_PIXELFORMAT_DEPTH:          return DXGI_FORMAT_R32_TYPELESS;
-        case SG_PIXELFORMAT_DEPTH_STENCIL:  return DXGI_FORMAT_R32G8X24_TYPELESS;
-        case SG_PIXELFORMAT_BC1_RGBA:       return DXGI_FORMAT_BC1_UNORM;
-        case SG_PIXELFORMAT_BC2_RGBA:       return DXGI_FORMAT_BC2_UNORM;
-        case SG_PIXELFORMAT_BC3_RGBA:       return DXGI_FORMAT_BC3_UNORM;
-        case SG_PIXELFORMAT_BC3_SRGBA:      return DXGI_FORMAT_BC3_UNORM_SRGB;
-        case SG_PIXELFORMAT_BC4_R:          return DXGI_FORMAT_BC4_UNORM;
-        case SG_PIXELFORMAT_BC4_RSN:        return DXGI_FORMAT_BC4_SNORM;
-        case SG_PIXELFORMAT_BC5_RG:         return DXGI_FORMAT_BC5_UNORM;
-        case SG_PIXELFORMAT_BC5_RGSN:       return DXGI_FORMAT_BC5_SNORM;
-        case SG_PIXELFORMAT_BC6H_RGBF:      return DXGI_FORMAT_BC6H_SF16;
-        case SG_PIXELFORMAT_BC6H_RGBUF:     return DXGI_FORMAT_BC6H_UF16;
-        case SG_PIXELFORMAT_BC7_RGBA:       return DXGI_FORMAT_BC7_UNORM;
-        case SG_PIXELFORMAT_BC7_SRGBA:      return DXGI_FORMAT_BC7_UNORM_SRGB;
-        default:                            return DXGI_FORMAT_UNKNOWN;
-    };
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_texture_pixel_format(sg_pixel_format fmt) {
-    if (fmt == SG_PIXELFORMAT_SRGB8A8) {
-        return DXGI_FORMAT_R8G8B8A8_TYPELESS;
-    } else if (fmt == SG_PIXELFORMAT_SBGR8A8) {
-        return DXGI_FORMAT_B8G8R8A8_TYPELESS;
-    } else {
-        return _sg_d3d11_base_pixel_format(fmt);
-    }
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_srv_pixel_format(sg_pixel_format fmt) {
-    if (fmt == SG_PIXELFORMAT_DEPTH) {
-        return DXGI_FORMAT_R32_FLOAT;
-    } else if (fmt == SG_PIXELFORMAT_DEPTH_STENCIL) {
-        return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-    } else {
-        return _sg_d3d11_base_pixel_format(fmt);
-    }
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_dsv_pixel_format(sg_pixel_format fmt) {
-    if (fmt == SG_PIXELFORMAT_DEPTH) {
-        return DXGI_FORMAT_D32_FLOAT;
-    } else if (fmt == SG_PIXELFORMAT_DEPTH_STENCIL) {
-        return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
-    } else {
-        return _sg_d3d11_base_pixel_format(fmt);
-    }
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_rtv_uav_pixel_format(sg_pixel_format fmt) {
-    if (fmt == SG_PIXELFORMAT_DEPTH) {
-        return DXGI_FORMAT_R32_FLOAT;
-    } else if (fmt == SG_PIXELFORMAT_DEPTH_STENCIL) {
-        return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-    } else {
-        return _sg_d3d11_base_pixel_format(fmt);
-    }
-}
-
-_SOKOL_PRIVATE D3D11_PRIMITIVE_TOPOLOGY _sg_d3d11_primitive_topology(sg_primitive_type prim_type) {
-    switch (prim_type) {
-        case SG_PRIMITIVETYPE_POINTS:           return D3D11_PRIMITIVE_TOPOLOGY_POINTLIST;
-        case SG_PRIMITIVETYPE_LINES:            return D3D11_PRIMITIVE_TOPOLOGY_LINELIST;
-        case SG_PRIMITIVETYPE_LINE_STRIP:       return D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP;
-        case SG_PRIMITIVETYPE_TRIANGLES:        return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
-        case SG_PRIMITIVETYPE_TRIANGLE_STRIP:   return D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
-        default: SOKOL_UNREACHABLE; return (D3D11_PRIMITIVE_TOPOLOGY) 0;
-    }
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_index_format(sg_index_type index_type) {
-    switch (index_type) {
-        case SG_INDEXTYPE_NONE:     return DXGI_FORMAT_UNKNOWN;
-        case SG_INDEXTYPE_UINT16:   return DXGI_FORMAT_R16_UINT;
-        case SG_INDEXTYPE_UINT32:   return DXGI_FORMAT_R32_UINT;
-        default: SOKOL_UNREACHABLE; return (DXGI_FORMAT) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_FILTER _sg_d3d11_filter(sg_filter min_f, sg_filter mag_f, sg_filter mipmap_f, bool comparison, uint32_t max_anisotropy) {
-    uint32_t d3d11_filter = 0;
-    if (max_anisotropy > 1) {
-        // D3D11_FILTER_ANISOTROPIC = 0x55,
-        d3d11_filter |= 0x55;
-    } else {
-        // D3D11_FILTER_MIN_MAG_MIP_POINT = 0,
-        // D3D11_FILTER_MIN_MAG_POINT_MIP_LINEAR = 0x1,
-        // D3D11_FILTER_MIN_POINT_MAG_LINEAR_MIP_POINT = 0x4,
-        // D3D11_FILTER_MIN_POINT_MAG_MIP_LINEAR = 0x5,
-        // D3D11_FILTER_MIN_LINEAR_MAG_MIP_POINT = 0x10,
-        // D3D11_FILTER_MIN_LINEAR_MAG_POINT_MIP_LINEAR = 0x11,
-        // D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT = 0x14,
-        // D3D11_FILTER_MIN_MAG_MIP_LINEAR = 0x15,
-        if (mipmap_f == SG_FILTER_LINEAR) {
-            d3d11_filter |= 0x01;
-        }
-        if (mag_f == SG_FILTER_LINEAR) {
-            d3d11_filter |= 0x04;
-        }
-        if (min_f == SG_FILTER_LINEAR) {
-            d3d11_filter |= 0x10;
-        }
-    }
-    // D3D11_FILTER_COMPARISON_MIN_MAG_MIP_POINT = 0x80,
-    // D3D11_FILTER_COMPARISON_MIN_MAG_POINT_MIP_LINEAR = 0x81,
-    // D3D11_FILTER_COMPARISON_MIN_POINT_MAG_LINEAR_MIP_POINT = 0x84,
-    // D3D11_FILTER_COMPARISON_MIN_POINT_MAG_MIP_LINEAR = 0x85,
-    // D3D11_FILTER_COMPARISON_MIN_LINEAR_MAG_MIP_POINT = 0x90,
-    // D3D11_FILTER_COMPARISON_MIN_LINEAR_MAG_POINT_MIP_LINEAR = 0x91,
-    // D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT = 0x94,
-    // D3D11_FILTER_COMPARISON_MIN_MAG_MIP_LINEAR = 0x95,
-    // D3D11_FILTER_COMPARISON_ANISOTROPIC = 0xd5,
-    if (comparison) {
-        d3d11_filter |= 0x80;
-    }
-    return (D3D11_FILTER)d3d11_filter;
-}
-
-_SOKOL_PRIVATE D3D11_TEXTURE_ADDRESS_MODE _sg_d3d11_address_mode(sg_wrap m) {
-    switch (m) {
-        case SG_WRAP_REPEAT:            return D3D11_TEXTURE_ADDRESS_WRAP;
-        case SG_WRAP_CLAMP_TO_EDGE:     return D3D11_TEXTURE_ADDRESS_CLAMP;
-        case SG_WRAP_CLAMP_TO_BORDER:   return D3D11_TEXTURE_ADDRESS_BORDER;
-        case SG_WRAP_MIRRORED_REPEAT:   return D3D11_TEXTURE_ADDRESS_MIRROR;
-        default: SOKOL_UNREACHABLE; return (D3D11_TEXTURE_ADDRESS_MODE) 0;
-    }
-}
-
-_SOKOL_PRIVATE DXGI_FORMAT _sg_d3d11_vertex_format(sg_vertex_format fmt) {
-    switch (fmt) {
-        case SG_VERTEXFORMAT_FLOAT:     return DXGI_FORMAT_R32_FLOAT;
-        case SG_VERTEXFORMAT_FLOAT2:    return DXGI_FORMAT_R32G32_FLOAT;
-        case SG_VERTEXFORMAT_FLOAT3:    return DXGI_FORMAT_R32G32B32_FLOAT;
-        case SG_VERTEXFORMAT_FLOAT4:    return DXGI_FORMAT_R32G32B32A32_FLOAT;
-        case SG_VERTEXFORMAT_INT:       return DXGI_FORMAT_R32_SINT;
-        case SG_VERTEXFORMAT_INT2:      return DXGI_FORMAT_R32G32_SINT;
-        case SG_VERTEXFORMAT_INT3:      return DXGI_FORMAT_R32G32B32_SINT;
-        case SG_VERTEXFORMAT_INT4:      return DXGI_FORMAT_R32G32B32A32_SINT;
-        case SG_VERTEXFORMAT_UINT:      return DXGI_FORMAT_R32_UINT;
-        case SG_VERTEXFORMAT_UINT2:     return DXGI_FORMAT_R32G32_UINT;
-        case SG_VERTEXFORMAT_UINT3:     return DXGI_FORMAT_R32G32B32_UINT;
-        case SG_VERTEXFORMAT_UINT4:     return DXGI_FORMAT_R32G32B32A32_UINT;
-        case SG_VERTEXFORMAT_BYTE4:     return DXGI_FORMAT_R8G8B8A8_SINT;
-        case SG_VERTEXFORMAT_BYTE4N:    return DXGI_FORMAT_R8G8B8A8_SNORM;
-        case SG_VERTEXFORMAT_UBYTE4:    return DXGI_FORMAT_R8G8B8A8_UINT;
-        case SG_VERTEXFORMAT_UBYTE4N:   return DXGI_FORMAT_R8G8B8A8_UNORM;
-        case SG_VERTEXFORMAT_SHORT2:    return DXGI_FORMAT_R16G16_SINT;
-        case SG_VERTEXFORMAT_SHORT2N:   return DXGI_FORMAT_R16G16_SNORM;
-        case SG_VERTEXFORMAT_USHORT2:   return DXGI_FORMAT_R16G16_UINT;
-        case SG_VERTEXFORMAT_USHORT2N:  return DXGI_FORMAT_R16G16_UNORM;
-        case SG_VERTEXFORMAT_SHORT4:    return DXGI_FORMAT_R16G16B16A16_SINT;
-        case SG_VERTEXFORMAT_SHORT4N:   return DXGI_FORMAT_R16G16B16A16_SNORM;
-        case SG_VERTEXFORMAT_USHORT4:   return DXGI_FORMAT_R16G16B16A16_UINT;
-        case SG_VERTEXFORMAT_USHORT4N:  return DXGI_FORMAT_R16G16B16A16_UNORM;
-        case SG_VERTEXFORMAT_UINT10_N2: return DXGI_FORMAT_R10G10B10A2_UNORM;
-        case SG_VERTEXFORMAT_HALF2:     return DXGI_FORMAT_R16G16_FLOAT;
-        case SG_VERTEXFORMAT_HALF4:     return DXGI_FORMAT_R16G16B16A16_FLOAT;
-        default: SOKOL_UNREACHABLE; return (DXGI_FORMAT) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_INPUT_CLASSIFICATION _sg_d3d11_input_classification(sg_vertex_step step) {
-    switch (step) {
-        case SG_VERTEXSTEP_PER_VERTEX:      return D3D11_INPUT_PER_VERTEX_DATA;
-        case SG_VERTEXSTEP_PER_INSTANCE:    return D3D11_INPUT_PER_INSTANCE_DATA;
-        default: SOKOL_UNREACHABLE; return (D3D11_INPUT_CLASSIFICATION) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_CULL_MODE _sg_d3d11_cull_mode(sg_cull_mode m) {
-    switch (m) {
-        case SG_CULLMODE_NONE:      return D3D11_CULL_NONE;
-        case SG_CULLMODE_FRONT:     return D3D11_CULL_FRONT;
-        case SG_CULLMODE_BACK:      return D3D11_CULL_BACK;
-        default: SOKOL_UNREACHABLE; return (D3D11_CULL_MODE) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_COMPARISON_FUNC _sg_d3d11_compare_func(sg_compare_func f) {
-    switch (f) {
-        case SG_COMPAREFUNC_NEVER:          return D3D11_COMPARISON_NEVER;
-        case SG_COMPAREFUNC_LESS:           return D3D11_COMPARISON_LESS;
-        case SG_COMPAREFUNC_EQUAL:          return D3D11_COMPARISON_EQUAL;
-        case SG_COMPAREFUNC_LESS_EQUAL:     return D3D11_COMPARISON_LESS_EQUAL;
-        case SG_COMPAREFUNC_GREATER:        return D3D11_COMPARISON_GREATER;
-        case SG_COMPAREFUNC_NOT_EQUAL:      return D3D11_COMPARISON_NOT_EQUAL;
-        case SG_COMPAREFUNC_GREATER_EQUAL:  return D3D11_COMPARISON_GREATER_EQUAL;
-        case SG_COMPAREFUNC_ALWAYS:         return D3D11_COMPARISON_ALWAYS;
-        default: SOKOL_UNREACHABLE; return (D3D11_COMPARISON_FUNC) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_STENCIL_OP _sg_d3d11_stencil_op(sg_stencil_op op) {
-    switch (op) {
-        case SG_STENCILOP_KEEP:         return D3D11_STENCIL_OP_KEEP;
-        case SG_STENCILOP_ZERO:         return D3D11_STENCIL_OP_ZERO;
-        case SG_STENCILOP_REPLACE:      return D3D11_STENCIL_OP_REPLACE;
-        case SG_STENCILOP_INCR_CLAMP:   return D3D11_STENCIL_OP_INCR_SAT;
-        case SG_STENCILOP_DECR_CLAMP:   return D3D11_STENCIL_OP_DECR_SAT;
-        case SG_STENCILOP_INVERT:       return D3D11_STENCIL_OP_INVERT;
-        case SG_STENCILOP_INCR_WRAP:    return D3D11_STENCIL_OP_INCR;
-        case SG_STENCILOP_DECR_WRAP:    return D3D11_STENCIL_OP_DECR;
-        default: SOKOL_UNREACHABLE; return (D3D11_STENCIL_OP) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_BLEND _sg_d3d11_blend_factor(sg_blend_factor f) {
-    switch (f) {
-        case SG_BLENDFACTOR_ZERO:                   return D3D11_BLEND_ZERO;
-        case SG_BLENDFACTOR_ONE:                    return D3D11_BLEND_ONE;
-        case SG_BLENDFACTOR_SRC_COLOR:              return D3D11_BLEND_SRC_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_COLOR:    return D3D11_BLEND_INV_SRC_COLOR;
-        case SG_BLENDFACTOR_SRC_ALPHA:              return D3D11_BLEND_SRC_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA:    return D3D11_BLEND_INV_SRC_ALPHA;
-        case SG_BLENDFACTOR_DST_COLOR:              return D3D11_BLEND_DEST_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_COLOR:    return D3D11_BLEND_INV_DEST_COLOR;
-        case SG_BLENDFACTOR_DST_ALPHA:              return D3D11_BLEND_DEST_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_ALPHA:    return D3D11_BLEND_INV_DEST_ALPHA;
-        case SG_BLENDFACTOR_SRC_ALPHA_SATURATED:    return D3D11_BLEND_SRC_ALPHA_SAT;
-        case SG_BLENDFACTOR_BLEND_COLOR:            return D3D11_BLEND_BLEND_FACTOR;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_COLOR:  return D3D11_BLEND_INV_BLEND_FACTOR;
-        case SG_BLENDFACTOR_BLEND_ALPHA:            return D3D11_BLEND_BLEND_FACTOR;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_ALPHA:  return D3D11_BLEND_INV_BLEND_FACTOR;
-        case SG_BLENDFACTOR_SRC1_COLOR:             return D3D11_BLEND_SRC1_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_COLOR:   return D3D11_BLEND_INV_SRC1_COLOR;
-        case SG_BLENDFACTOR_SRC1_ALPHA:             return D3D11_BLEND_SRC1_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_ALPHA:   return D3D11_BLEND_INV_SRC1_ALPHA;
-        default: SOKOL_UNREACHABLE; return (D3D11_BLEND) 0;
-    }
-}
-
-_SOKOL_PRIVATE D3D11_BLEND_OP _sg_d3d11_blend_op(sg_blend_op op) {
-    switch (op) {
-        case SG_BLENDOP_ADD:                return D3D11_BLEND_OP_ADD;
-        case SG_BLENDOP_SUBTRACT:           return D3D11_BLEND_OP_SUBTRACT;
-        case SG_BLENDOP_REVERSE_SUBTRACT:   return D3D11_BLEND_OP_REV_SUBTRACT;
-        case SG_BLENDOP_MIN:                return D3D11_BLEND_OP_MIN;
-        case SG_BLENDOP_MAX:                return D3D11_BLEND_OP_MAX;
-        default: SOKOL_UNREACHABLE; return (D3D11_BLEND_OP) 0;
-    }
-}
-
-_SOKOL_PRIVATE UINT8 _sg_d3d11_color_write_mask(sg_color_mask m) {
-    UINT8 res = 0;
-    if (m & SG_COLORMASK_R) {
-        res |= D3D11_COLOR_WRITE_ENABLE_RED;
-    }
-    if (m & SG_COLORMASK_G) {
-        res |= D3D11_COLOR_WRITE_ENABLE_GREEN;
-    }
-    if (m & SG_COLORMASK_B) {
-        res |= D3D11_COLOR_WRITE_ENABLE_BLUE;
-    }
-    if (m & SG_COLORMASK_A) {
-        res |= D3D11_COLOR_WRITE_ENABLE_ALPHA;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE UINT _sg_d3d11_dxgi_fmt_caps(DXGI_FORMAT dxgi_fmt) {
-    UINT dxgi_fmt_caps = 0;
-    if (dxgi_fmt != DXGI_FORMAT_UNKNOWN) {
-        HRESULT hr = _sg_d3d11_CheckFormatSupport(_sg.d3d11.dev, dxgi_fmt, &dxgi_fmt_caps);
-        SOKOL_ASSERT(SUCCEEDED(hr) || (E_FAIL == hr));
-        if (!SUCCEEDED(hr)) {
-            dxgi_fmt_caps = 0;
-        }
-    }
-    return dxgi_fmt_caps;
-}
-
-// see: https://docs.microsoft.com/en-us/windows/win32/direct3d11/overviews-direct3d-11-resources-limits#resource-limits-for-feature-level-11-hardware
-_SOKOL_PRIVATE void _sg_d3d11_init_caps(void) {
-    _sg.backend = SG_BACKEND_D3D11;
-
-    _sg.features.origin_top_left = true;
-    _sg.features.image_clamp_to_border = true;
-    _sg.features.mrt_independent_blend_state = true;
-    _sg.features.mrt_independent_write_mask = true;
-    _sg.features.compute = true;
-    _sg.features.msaa_texture_bindings = true;
-    _sg.features.draw_base_vertex = true;
-    _sg.features.draw_base_instance = true;
-    _sg.features.dual_source_blending = true;
-    _sg.features.vertexformat_int10_n2 = false;
-
-    _sg.limits.max_image_size_2d = 16 * 1024;
-    _sg.limits.max_image_size_cube = 16 * 1024;
-    _sg.limits.max_image_size_3d = 2 * 1024;
-    _sg.limits.max_image_size_array = 16 * 1024;
-    _sg.limits.max_image_array_layers = _SG_D3D11_MAX_TEXTUREARRAY_LAYERS;
-    _sg.limits.max_vertex_attrs = SG_MAX_VERTEX_ATTRIBUTES;
-    _sg.limits.max_color_attachments = _sg_min(8, SG_MAX_COLOR_ATTACHMENTS);
-    _sg.limits.max_texture_bindings_per_stage = _sg_min(128, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.max_storage_buffer_bindings_per_stage = _sg_min(64, SG_MAX_VIEW_BINDSLOTS);
-    if (_sg_d3d11_GetFeatureLevel(_sg.d3d11.dev) >= D3D_FEATURE_LEVEL_11_1) {
-        _sg.limits.d3d11_max_unordered_access_views = _sg_min(64, SG_MAX_VIEW_BINDSLOTS);
-    } else {
-        _sg.limits.d3d11_max_unordered_access_views = _sg_min(8, SG_MAX_VIEW_BINDSLOTS);
-    }
-    _sg.limits.max_storage_image_bindings_per_stage = _sg.limits.d3d11_max_unordered_access_views;
-
-    // see: https://docs.microsoft.com/en-us/windows/win32/api/d3d11/ne-d3d11-d3d11_format_support
-    for (int fmt = (SG_PIXELFORMAT_NONE+1); fmt < _SG_PIXELFORMAT_NUM; fmt++) {
-        const UINT srv_dxgi_fmt_caps = _sg_d3d11_dxgi_fmt_caps(_sg_d3d11_srv_pixel_format((sg_pixel_format)fmt));
-        const UINT rtv_uav_dxgi_fmt_caps = _sg_d3d11_dxgi_fmt_caps(_sg_d3d11_rtv_uav_pixel_format((sg_pixel_format)fmt));
-        const UINT dsv_dxgi_fmt_caps = _sg_d3d11_dxgi_fmt_caps(_sg_d3d11_dsv_pixel_format((sg_pixel_format)fmt));
-        _sg_pixelformat_info_t* info = &_sg.formats[fmt];
-        const bool render = 0 != (rtv_uav_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_RENDER_TARGET);
-        const bool depth  = 0 != (dsv_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_DEPTH_STENCIL);
-        info->sample = 0 != (srv_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_TEXTURE2D);
-        info->filter = 0 != (srv_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_SHADER_SAMPLE);
-        info->render = render || depth;
-        if (depth) {
-            info->blend = 0 != (dsv_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_BLENDABLE);
-            info->msaa  = 0 != (dsv_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET);
-        } else {
-            info->blend = 0 != (rtv_uav_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_BLENDABLE);
-            info->msaa  = 0 != (rtv_uav_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_MULTISAMPLE_RENDERTARGET);
-        }
-        info->depth = depth;
-        info->read = info->write = 0 != (rtv_uav_dxgi_fmt_caps & D3D11_FORMAT_SUPPORT_TYPED_UNORDERED_ACCESS_VIEW);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_setup_backend(const sg_desc* desc) {
-    // assume _sg.d3d11 already is zero-initialized
-    SOKOL_ASSERT(desc);
-    SOKOL_ASSERT(desc->environment.d3d11.device);
-    SOKOL_ASSERT(desc->environment.d3d11.device_context);
-    _sg.d3d11.valid = true;
-    _sg.d3d11.dev = (ID3D11Device*) desc->environment.d3d11.device;
-    _sg.d3d11.ctx = (ID3D11DeviceContext*) desc->environment.d3d11.device_context;
-    _sg_d3d11_init_caps();
-    if (_sg_d3d11_GetFeatureLevel(_sg.d3d11.dev) == D3D_FEATURE_LEVEL_11_0) {
-        _SG_WARN(D3D11_FEATURE_LEVEL_0_DETECTED);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_backend(void) {
-    SOKOL_ASSERT(_sg.d3d11.valid);
-    _sg.d3d11.valid = false;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_clear_state(void) {
-    // clear all the device context state, so that resource refs don't keep stuck in the d3d device context
-    _sg_d3d11_ClearState(_sg.d3d11.ctx);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_reset_state_cache(void) {
-    // there's currently no state cache in the D3D11 backend, so this is a no-op
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_buffer(_sg_buffer_t* buf, const sg_buffer_desc* desc) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(!buf->d3d11.buf);
-    const bool injected = (0 != desc->d3d11_buffer);
-    if (injected) {
-        buf->d3d11.buf = (ID3D11Buffer*) desc->d3d11_buffer;
-        _sg_d3d11_AddRef(buf->d3d11.buf);
-    } else {
-        _SG_STRUCT(D3D11_BUFFER_DESC, d3d11_buf_desc);
-        d3d11_buf_desc.ByteWidth = (UINT)buf->cmn.size;
-        d3d11_buf_desc.Usage = _sg_d3d11_buffer_usage(&buf->cmn.usage);
-        d3d11_buf_desc.BindFlags = _sg_d3d11_buffer_bind_flags(&buf->cmn.usage);
-        d3d11_buf_desc.CPUAccessFlags = _sg_d3d11_buffer_cpu_access_flags(&buf->cmn.usage);
-        d3d11_buf_desc.MiscFlags = _sg_d3d11_buffer_misc_flags(&buf->cmn.usage);
-        D3D11_SUBRESOURCE_DATA* init_data_ptr = 0;
-        _SG_STRUCT(D3D11_SUBRESOURCE_DATA, init_data);
-        if (desc->data.ptr) {
-            init_data.pSysMem = desc->data.ptr;
-            init_data_ptr = &init_data;
-        }
-        HRESULT hr = _sg_d3d11_CreateBuffer(_sg.d3d11.dev, &d3d11_buf_desc, init_data_ptr, &buf->d3d11.buf);
-        if (!(SUCCEEDED(hr) && buf->d3d11.buf)) {
-            _SG_ERROR(D3D11_CREATE_BUFFER_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        _sg_d3d11_setlabel(buf->d3d11.buf, desc->label);
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    if (buf->d3d11.buf) {
-        _sg_d3d11_Release(buf->d3d11.buf);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_seal_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    // nothing to do here
-    _SOKOL_UNUSED(buf);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_fill_subres_data(const _sg_image_t* img, const sg_image_data* data) {
-    const int num_slices = (img->cmn.type == SG_IMAGETYPE_3D) ? 1 : img->cmn.num_slices;
-    int subres_index = 0;
-    for (int slice_index = 0; slice_index < num_slices; slice_index++) {
-        for (int mip_index = 0; mip_index < img->cmn.num_mipmaps; mip_index++, subres_index++) {
-            SOKOL_ASSERT(subres_index < _SG_D3D11_MAX_TEXTURE_SUBRESOURCES);
-            D3D11_SUBRESOURCE_DATA* subres_data = &_sg.d3d11.subres_data[subres_index];
-            const int mip_width = _sg_miplevel_dim(img->cmn.width, mip_index);
-            const int mip_height = _sg_miplevel_dim(img->cmn.height, mip_index);
-            const sg_range* miplevel_data = &(data->mip_levels[mip_index]);
-            const size_t slice_size = miplevel_data->size / (size_t)num_slices;
-            const size_t slice_offset = slice_size * (size_t)slice_index;
-            const uint8_t* ptr = (const uint8_t*) miplevel_data->ptr;
-            subres_data->pSysMem = ptr + slice_offset;
-            subres_data->SysMemPitch = (UINT)_sg_row_pitch(img->cmn.pixel_format, mip_width, 1);
-            if (img->cmn.type == SG_IMAGETYPE_3D) {
-                subres_data->SysMemSlicePitch = (UINT)_sg_surface_pitch(img->cmn.pixel_format, mip_width, mip_height, 1);
-            } else {
-                subres_data->SysMemSlicePitch = 0;
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_image(_sg_image_t* img, const sg_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT((0 == img->d3d11.tex2d) && (0 == img->d3d11.tex3d) && (0 == img->d3d11.res));
-    HRESULT hr;
-
-    const bool injected = (0 != desc->d3d11_texture);
-    const bool msaa = (img->cmn.sample_count > 1);
-    SOKOL_ASSERT(!(msaa && (img->cmn.type == SG_IMAGETYPE_CUBE)));
-    img->d3d11.format = _sg_d3d11_texture_pixel_format(img->cmn.pixel_format);
-    if (img->d3d11.format == DXGI_FORMAT_UNKNOWN) {
-        _SG_ERROR(D3D11_CREATE_2D_TEXTURE_UNSUPPORTED_PIXEL_FORMAT);
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // prepare initial content pointers
-    D3D11_SUBRESOURCE_DATA* init_data = 0;
-    if (!injected && desc->data.mip_levels[0].ptr) {
-        _sg_d3d11_fill_subres_data(img, &desc->data);
-        init_data = _sg.d3d11.subres_data;
-    }
-    if (img->cmn.type != SG_IMAGETYPE_3D) {
-        // 2D-, cube- or array-texture
-        // first check for injected texture and/or resource view
-        if (injected) {
-            img->d3d11.tex2d = (ID3D11Texture2D*) desc->d3d11_texture;
-            _sg_d3d11_AddRef(img->d3d11.tex2d);
-        } else {
-            // if not injected, create 2D texture
-            _SG_STRUCT(D3D11_TEXTURE2D_DESC, d3d11_tex_desc);
-            d3d11_tex_desc.Width = (UINT)img->cmn.width;
-            d3d11_tex_desc.Height = (UINT)img->cmn.height;
-            d3d11_tex_desc.MipLevels = (UINT)img->cmn.num_mipmaps;
-            d3d11_tex_desc.ArraySize = (UINT)img->cmn.num_slices;
-            d3d11_tex_desc.Format = img->d3d11.format;
-            d3d11_tex_desc.BindFlags = _sg_d3d11_image_bind_flags(&img->cmn.usage);
-            d3d11_tex_desc.Usage = _sg_d3d11_image_usage(&img->cmn.usage);
-            d3d11_tex_desc.CPUAccessFlags = _sg_d3d11_image_cpu_access_flags(&img->cmn.usage);
-            d3d11_tex_desc.SampleDesc.Count = (UINT)img->cmn.sample_count;
-            d3d11_tex_desc.SampleDesc.Quality = (UINT) (msaa ? D3D11_STANDARD_MULTISAMPLE_PATTERN : 0);
-            d3d11_tex_desc.MiscFlags = (img->cmn.type == SG_IMAGETYPE_CUBE) ? D3D11_RESOURCE_MISC_TEXTURECUBE : 0;
-            hr = _sg_d3d11_CreateTexture2D(_sg.d3d11.dev, &d3d11_tex_desc, init_data, &img->d3d11.tex2d);
-            if (!(SUCCEEDED(hr) && img->d3d11.tex2d)) {
-                _SG_ERROR(D3D11_CREATE_2D_TEXTURE_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(img->d3d11.tex2d, desc->label);
-        }
-        SOKOL_ASSERT(img->d3d11.tex2d);
-        img->d3d11.res = (ID3D11Resource*)img->d3d11.tex2d;
-        _sg_d3d11_AddRef(img->d3d11.res);
-    } else {
-        // 3D texture - same procedure, first check if injected, than create non-injected
-        if (injected) {
-            img->d3d11.tex3d = (ID3D11Texture3D*) desc->d3d11_texture;
-            _sg_d3d11_AddRef(img->d3d11.tex3d);
-        } else {
-            // not injected, create 3d texture
-            _SG_STRUCT(D3D11_TEXTURE3D_DESC, d3d11_tex_desc);
-            d3d11_tex_desc.Width = (UINT)img->cmn.width;
-            d3d11_tex_desc.Height = (UINT)img->cmn.height;
-            d3d11_tex_desc.Depth = (UINT)img->cmn.num_slices;
-            d3d11_tex_desc.MipLevels = (UINT)img->cmn.num_mipmaps;
-            d3d11_tex_desc.Format = img->d3d11.format;
-            d3d11_tex_desc.BindFlags = _sg_d3d11_image_bind_flags(&img->cmn.usage);
-            d3d11_tex_desc.Usage = _sg_d3d11_image_usage(&img->cmn.usage);
-            d3d11_tex_desc.CPUAccessFlags = _sg_d3d11_image_cpu_access_flags(&img->cmn.usage);
-            if (img->d3d11.format == DXGI_FORMAT_UNKNOWN) {
-                _SG_ERROR(D3D11_CREATE_3D_TEXTURE_UNSUPPORTED_PIXEL_FORMAT);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            hr = _sg_d3d11_CreateTexture3D(_sg.d3d11.dev, &d3d11_tex_desc, init_data, &img->d3d11.tex3d);
-            if (!(SUCCEEDED(hr) && img->d3d11.tex3d)) {
-                _SG_ERROR(D3D11_CREATE_3D_TEXTURE_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(img->d3d11.tex3d, desc->label);
-        }
-        SOKOL_ASSERT(img->d3d11.tex3d);
-        img->d3d11.res = (ID3D11Resource*)img->d3d11.tex3d;
-        _sg_d3d11_AddRef(img->d3d11.res);
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    if (img->d3d11.tex2d) {
-        _sg_d3d11_Release(img->d3d11.tex2d);
-    }
-    if (img->d3d11.tex3d) {
-        _sg_d3d11_Release(img->d3d11.tex3d);
-    }
-    if (img->d3d11.res) {
-        _sg_d3d11_Release(img->d3d11.res);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_seal_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    // nothing to do here
-    _SOKOL_UNUSED(img);
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_sampler(_sg_sampler_t* smp, const sg_sampler_desc* desc) {
-    SOKOL_ASSERT(smp && desc);
-    SOKOL_ASSERT(0 == smp->d3d11.smp);
-    const bool injected = (0 != desc->d3d11_sampler);
-    if (injected) {
-        smp->d3d11.smp = (ID3D11SamplerState*)desc->d3d11_sampler;
-        _sg_d3d11_AddRef(smp->d3d11.smp);
-    } else {
-        _SG_STRUCT(D3D11_SAMPLER_DESC, d3d11_smp_desc);
-        d3d11_smp_desc.Filter = _sg_d3d11_filter(desc->min_filter, desc->mag_filter, desc->mipmap_filter, desc->compare != SG_COMPAREFUNC_NEVER, desc->max_anisotropy);
-        d3d11_smp_desc.AddressU = _sg_d3d11_address_mode(desc->wrap_u);
-        d3d11_smp_desc.AddressV = _sg_d3d11_address_mode(desc->wrap_v);
-        d3d11_smp_desc.AddressW = _sg_d3d11_address_mode(desc->wrap_w);
-        d3d11_smp_desc.MipLODBias = 0.0f; // FIXME?
-        switch (desc->border_color) {
-            case SG_BORDERCOLOR_TRANSPARENT_BLACK:
-                // all 0.0f
-                break;
-            case SG_BORDERCOLOR_OPAQUE_WHITE:
-                for (int i = 0; i < 4; i++) {
-                    d3d11_smp_desc.BorderColor[i] = 1.0f;
-                }
-                break;
-            default:
-                // opaque black
-                d3d11_smp_desc.BorderColor[3] = 1.0f;
-                break;
-        }
-        d3d11_smp_desc.MaxAnisotropy = desc->max_anisotropy;
-        d3d11_smp_desc.ComparisonFunc = _sg_d3d11_compare_func(desc->compare);
-        d3d11_smp_desc.MinLOD = desc->min_lod;
-        d3d11_smp_desc.MaxLOD = desc->max_lod;
-        HRESULT hr = _sg_d3d11_CreateSamplerState(_sg.d3d11.dev, &d3d11_smp_desc, &smp->d3d11.smp);
-        if (!(SUCCEEDED(hr) && smp->d3d11.smp)) {
-            _SG_ERROR(D3D11_CREATE_SAMPLER_STATE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        _sg_d3d11_setlabel(smp->d3d11.smp, desc->label);
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_sampler(_sg_sampler_t* smp) {
-    SOKOL_ASSERT(smp);
-    if (smp->d3d11.smp) {
-        _sg_d3d11_Release(smp->d3d11.smp);
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_d3d11_load_d3dcompiler_dll(void) {
-    if ((0 == _sg.d3d11.d3dcompiler_dll) && !_sg.d3d11.d3dcompiler_dll_load_failed) {
-        _sg.d3d11.d3dcompiler_dll = LoadLibraryA("d3dcompiler_47.dll");
-        if (0 == _sg.d3d11.d3dcompiler_dll) {
-            // don't attempt to load missing DLL in the future
-            _SG_ERROR(D3D11_LOAD_D3DCOMPILER_47_DLL_FAILED);
-            _sg.d3d11.d3dcompiler_dll_load_failed = true;
-            return false;
-        }
-        // look up function pointers
-        _sg.d3d11.D3DCompile_func = (pD3DCompile)(void*) GetProcAddress(_sg.d3d11.d3dcompiler_dll, "D3DCompile");
-        SOKOL_ASSERT(_sg.d3d11.D3DCompile_func);
-    }
-    return 0 != _sg.d3d11.d3dcompiler_dll;
-}
-
-_SOKOL_PRIVATE ID3DBlob* _sg_d3d11_compile_shader(const sg_shader_function* shd_func) {
-    if (!_sg_d3d11_load_d3dcompiler_dll()) {
-        return NULL;
-    }
-    SOKOL_ASSERT(shd_func->d3d11_target);
-    UINT flags1 = D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR;
-    if (_sg.desc.d3d11.shader_debugging) {
-        flags1 |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
-    } else {
-        flags1 |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
-    }
-    ID3DBlob* output = NULL;
-    ID3DBlob* errors_or_warnings = NULL;
-    HRESULT hr = _sg.d3d11.D3DCompile_func(
-        shd_func->source,                  // pSrcData
-        strlen(shd_func->source),          // SrcDataSize
-        shd_func->d3d11_filepath,          // pSourceName
-        NULL,                              // pDefines
-        D3D_COMPILE_STANDARD_FILE_INCLUDE, // pInclude
-        shd_func->entry ? shd_func->entry : "main", // pEntryPoint
-        shd_func->d3d11_target,            // pTarget
-        flags1,     // Flags1
-        0,          // Flags2
-        &output,    // ppCode
-        &errors_or_warnings);   // ppErrorMsgs
-    if (FAILED(hr)) {
-        _SG_ERROR(D3D11_SHADER_COMPILATION_FAILED);
-    }
-    if (errors_or_warnings) {
-        _SG_WARN(D3D11_SHADER_COMPILATION_OUTPUT);
-        _SG_LOGMSG(D3D11_SHADER_COMPILATION_OUTPUT, (LPCSTR)_sg_d3d11_GetBufferPointer(errors_or_warnings));
-        _sg_d3d11_Release(errors_or_warnings); errors_or_warnings = NULL;
-    }
-    if (FAILED(hr)) {
-        // just in case, usually output is NULL here
-        if (output) {
-            _sg_d3d11_Release(output);
-            output = NULL;
-        }
-    }
-    return output;
-}
-
-// NOTE: this is an out-of-range check for HLSL bindslots that's also active in release mode
-_SOKOL_PRIVATE bool _sg_d3d11_ensure_hlsl_bindslot_ranges(const sg_shader_desc* desc) {
-    SOKOL_ASSERT(desc);
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        const sg_shader_uniform_block* ub = &desc->uniform_blocks[i];
-        if (ub->stage != SG_SHADERSTAGE_NONE) {
-            if (ub->hlsl_register_b_n >= _SG_D3D11_MAX_STAGE_UB_BINDINGS) {
-                _SG_ERROR(D3D11_UNIFORMBLOCK_HLSL_REGISTER_B_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        const sg_shader_view* view = &desc->views[i];
-        if (view->texture.stage != SG_SHADERSTAGE_NONE) {
-            if (view->texture.hlsl_register_t_n >= _SG_D3D11_MAX_STAGE_SRV_BINDINGS) {
-                _SG_ERROR(D3D11_IMAGE_HLSL_REGISTER_T_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_buffer.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_buffer.hlsl_register_t_n >= _SG_D3D11_MAX_STAGE_SRV_BINDINGS) {
-                _SG_ERROR(D3D11_STORAGEBUFFER_HLSL_REGISTER_T_OUT_OF_RANGE);
-                return false;
-            }
-            if (view->storage_buffer.hlsl_register_u_n >= _SG_D3D11_MAX_STAGE_UAV_BINDINGS) {
-                _SG_ERROR(D3D11_STORAGEBUFFER_HLSL_REGISTER_U_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_image.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_image.hlsl_register_u_n >= _SG_D3D11_MAX_STAGE_UAV_BINDINGS) {
-                _SG_ERROR(D3D11_STORAGEIMAGE_HLSL_REGISTER_U_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        const sg_shader_sampler* smp = &desc->samplers[i];
-        if (smp->stage != SG_SHADERSTAGE_NONE) {
-            if (smp->hlsl_register_s_n >= _SG_D3D11_MAX_STAGE_SMP_BINDINGS) {
-                _SG_ERROR(D3D11_SAMPLER_HLSL_REGISTER_S_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_shader(_sg_shader_t* shd, const sg_shader_desc* desc) {
-    SOKOL_ASSERT(shd && desc);
-    SOKOL_ASSERT(!shd->d3d11.vs && !shd->d3d11.fs && !shd->d3d11.cs && !shd->d3d11.vs_blob);
-    HRESULT hr;
-
-    // perform a range-check on HLSL bindslots that's also active in release
-    // mode to avoid potential out-of-bounds array accesses
-    if (!_sg_d3d11_ensure_hlsl_bindslot_ranges(desc)) {
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // copy vertex attribute semantic names and indices
-    for (size_t i = 0; i < SG_MAX_VERTEX_ATTRIBUTES; i++) {
-        _sg_strcpy(&shd->d3d11.attrs[i].sem_name, desc->attrs[i].hlsl_sem_name);
-        shd->d3d11.attrs[i].sem_index = desc->attrs[i].hlsl_sem_index;
-    }
-
-    // copy HLSL bind slots
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        SOKOL_ASSERT(0 == shd->d3d11.ub_register_b_n[i]);
-        shd->d3d11.ub_register_b_n[i] = desc->uniform_blocks[i].hlsl_register_b_n;
-    }
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        const sg_shader_view* view = &desc->views[i];
-        SOKOL_ASSERT((0 == shd->d3d11.view_register_t_n[i]) && (0 == shd->d3d11.view_register_u_n[i]));
-        if (view->storage_buffer.stage != SG_SHADERSTAGE_NONE) {
-            shd->d3d11.view_register_t_n[i] = view->storage_buffer.hlsl_register_t_n;
-            shd->d3d11.view_register_u_n[i] = view->storage_buffer.hlsl_register_u_n;
-        } else if (view->texture.stage != SG_SHADERSTAGE_NONE) {
-            shd->d3d11.view_register_t_n[i] = view->texture.hlsl_register_t_n;
-        } else if (view->storage_image.stage != SG_SHADERSTAGE_NONE) {
-            shd->d3d11.view_register_u_n[i] = view->storage_image.hlsl_register_u_n;
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        SOKOL_ASSERT(0 == shd->d3d11.smp_register_s_n[i]);
-        shd->d3d11.smp_register_s_n[i] = desc->samplers[i].hlsl_register_s_n;
-    }
-
-    // create a D3D constant buffer for each uniform block
-    for (size_t ub_index = 0; ub_index < SG_MAX_UNIFORMBLOCK_BINDSLOTS; ub_index++) {
-        const sg_shader_stage stage = desc->uniform_blocks[ub_index].stage;
-        if (stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const _sg_shader_uniform_block_t* ub = &shd->cmn.uniform_blocks[ub_index];
-        ID3D11Buffer* cbuf = 0;
-        _SG_STRUCT(D3D11_BUFFER_DESC, cb_desc);
-        cb_desc.ByteWidth = (UINT)_sg_roundup_pow2((int)ub->size, 16);
-        cb_desc.Usage = D3D11_USAGE_DEFAULT;
-        cb_desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-        hr = _sg_d3d11_CreateBuffer(_sg.d3d11.dev, &cb_desc, NULL, &cbuf);
-        if (!(SUCCEEDED(hr) && cbuf)) {
-            _SG_ERROR(D3D11_CREATE_CONSTANT_BUFFER_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        _sg_d3d11_setlabel(cbuf, desc->label);
-        shd->d3d11.all_cbufs[ub_index] = cbuf;
-
-        const uint8_t d3d11_slot = shd->d3d11.ub_register_b_n[ub_index];
-        SOKOL_ASSERT(d3d11_slot < _SG_D3D11_MAX_STAGE_UB_BINDINGS);
-        if (stage == SG_SHADERSTAGE_VERTEX) {
-            SOKOL_ASSERT(0 == shd->d3d11.vs_cbufs[d3d11_slot]);
-            shd->d3d11.vs_cbufs[d3d11_slot] = cbuf;
-        } else if (stage == SG_SHADERSTAGE_FRAGMENT) {
-            SOKOL_ASSERT(0 == shd->d3d11.fs_cbufs[d3d11_slot]);
-            shd->d3d11.fs_cbufs[d3d11_slot] = cbuf;
-        } else if (stage == SG_SHADERSTAGE_COMPUTE) {
-            SOKOL_ASSERT(0 == shd->d3d11.cs_cbufs[d3d11_slot]);
-            shd->d3d11.cs_cbufs[d3d11_slot] = cbuf;
-        } else {
-            SOKOL_UNREACHABLE;
-        }
-    }
-
-    // create shader functions
-    const bool has_vs = desc->vertex_func.bytecode.ptr || desc->vertex_func.source;
-    const bool has_fs = desc->fragment_func.bytecode.ptr || desc->fragment_func.source;
-    const bool has_cs = desc->compute_func.bytecode.ptr || desc->compute_func.source;
-    bool vs_valid = false; bool fs_valid = false; bool cs_valid = false;
-    if (has_vs) {
-        const void* vs_ptr = 0; SIZE_T vs_length = 0;
-        ID3DBlob* vs_blob = 0;
-        if (desc->vertex_func.bytecode.ptr) {
-            SOKOL_ASSERT(desc->vertex_func.bytecode.size > 0);
-            vs_ptr = desc->vertex_func.bytecode.ptr;
-            vs_length = desc->vertex_func.bytecode.size;
-        } else {
-            SOKOL_ASSERT(desc->vertex_func.source);
-            vs_blob = _sg_d3d11_compile_shader(&desc->vertex_func);
-            if (vs_blob) {
-                vs_ptr = _sg_d3d11_GetBufferPointer(vs_blob);
-                vs_length = _sg_d3d11_GetBufferSize(vs_blob);
-            }
-        }
-        if (vs_ptr && (vs_length > 0)) {
-            hr = _sg_d3d11_CreateVertexShader(_sg.d3d11.dev, vs_ptr, vs_length, NULL, &shd->d3d11.vs);
-            vs_valid = SUCCEEDED(hr) && shd->d3d11.vs;
-        }
-        // set label, and need to store a copy of the vertex shader blob for the pipeline creation
-        if (vs_valid) {
-            _sg_d3d11_setlabel(shd->d3d11.vs, desc->label);
-            shd->d3d11.vs_blob_length = vs_length;
-            shd->d3d11.vs_blob = _sg_malloc((size_t)vs_length);
-            SOKOL_ASSERT(shd->d3d11.vs_blob);
-            memcpy(shd->d3d11.vs_blob, vs_ptr, vs_length);
-        }
-        if (vs_blob) {
-            _sg_d3d11_Release(vs_blob);
-        }
-    }
-    if (has_fs) {
-        const void* fs_ptr = 0; SIZE_T fs_length = 0;
-        ID3DBlob* fs_blob = 0;
-        if (desc->fragment_func.bytecode.ptr) {
-            SOKOL_ASSERT(desc->fragment_func.bytecode.size > 0);
-            fs_ptr = desc->fragment_func.bytecode.ptr;
-            fs_length = desc->fragment_func.bytecode.size;
-        } else {
-            SOKOL_ASSERT(desc->fragment_func.source);
-            fs_blob = _sg_d3d11_compile_shader(&desc->fragment_func);
-            if (fs_blob) {
-                fs_ptr = _sg_d3d11_GetBufferPointer(fs_blob);
-                fs_length = _sg_d3d11_GetBufferSize(fs_blob);
-            }
-        }
-        if (fs_ptr && (fs_length > 0)) {
-            hr = _sg_d3d11_CreatePixelShader(_sg.d3d11.dev, fs_ptr, fs_length, NULL, &shd->d3d11.fs);
-            fs_valid = SUCCEEDED(hr) && shd->d3d11.fs;
-        }
-        if (fs_valid) {
-            _sg_d3d11_setlabel(shd->d3d11.fs, desc->label);
-        }
-        if (fs_blob) {
-            _sg_d3d11_Release(fs_blob);
-        }
-    }
-    if (has_cs) {
-        const void* cs_ptr = 0; SIZE_T cs_length = 0;
-        ID3DBlob* cs_blob = 0;
-        if (desc->compute_func.bytecode.ptr) {
-            SOKOL_ASSERT(desc->compute_func.bytecode.size > 0);
-            cs_ptr = desc->compute_func.bytecode.ptr;
-            cs_length = desc->compute_func.bytecode.size;
-        } else {
-            SOKOL_ASSERT(desc->compute_func.source);
-            cs_blob = _sg_d3d11_compile_shader(&desc->compute_func);
-            if (cs_blob) {
-                cs_ptr = _sg_d3d11_GetBufferPointer(cs_blob);
-                cs_length = _sg_d3d11_GetBufferSize(cs_blob);
-            }
-        }
-        if (cs_ptr && (cs_length > 0)) {
-            hr = _sg_d3d11_CreateComputeShader(_sg.d3d11.dev, cs_ptr, cs_length, NULL, &shd->d3d11.cs);
-            cs_valid = SUCCEEDED(hr) && shd->d3d11.cs;
-        }
-        if (cs_blob) {
-            _sg_d3d11_Release(cs_blob);
-        }
-    }
-    if ((vs_valid && fs_valid) || cs_valid) {
-        return SG_RESOURCESTATE_VALID;
-    } else {
-        return SG_RESOURCESTATE_FAILED;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_shader(_sg_shader_t* shd) {
-    SOKOL_ASSERT(shd);
-    if (shd->d3d11.vs) {
-        _sg_d3d11_Release(shd->d3d11.vs);
-    }
-    if (shd->d3d11.fs) {
-        _sg_d3d11_Release(shd->d3d11.fs);
-    }
-    if (shd->d3d11.cs) {
-        _sg_d3d11_Release(shd->d3d11.cs);
-    }
-    if (shd->d3d11.vs_blob) {
-        _sg_free(shd->d3d11.vs_blob);
-    }
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        if (shd->d3d11.all_cbufs[i]) {
-            _sg_d3d11_Release(shd->d3d11.all_cbufs[i]);
-        }
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_pipeline(_sg_pipeline_t* pip, const sg_pipeline_desc* desc) {
-    SOKOL_ASSERT(pip && desc);
-    _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-
-    // if this is a compute pipeline, we're done here
-    if (pip->cmn.is_compute) {
-        return SG_RESOURCESTATE_VALID;
-    }
-
-    // a render pipeline...
-    SOKOL_ASSERT(shd->d3d11.vs_blob && shd->d3d11.vs_blob_length > 0);
-    SOKOL_ASSERT(!pip->d3d11.il && !pip->d3d11.rs && !pip->d3d11.dss && !pip->d3d11.bs);
-
-    pip->d3d11.index_format = _sg_d3d11_index_format(pip->cmn.index_type);
-    pip->d3d11.topology = _sg_d3d11_primitive_topology(desc->primitive_type);
-    pip->d3d11.stencil_ref = desc->stencil.ref;
-
-    // create input layout object
-    HRESULT hr;
-    _SG_STRUCT(D3D11_INPUT_ELEMENT_DESC, d3d11_comps[SG_MAX_VERTEX_ATTRIBUTES]);
-    size_t attr_index = 0;
-    for (; attr_index < SG_MAX_VERTEX_ATTRIBUTES; attr_index++) {
-        const sg_vertex_attr_state* a_state = &desc->layout.attrs[attr_index];
-        if (a_state->format == SG_VERTEXFORMAT_INVALID) {
-            break;
-        }
-        SOKOL_ASSERT(a_state->buffer_index < SG_MAX_VERTEXBUFFER_BINDSLOTS);
-        SOKOL_ASSERT(pip->cmn.vertex_buffer_layout_active[a_state->buffer_index]);
-        const sg_vertex_buffer_layout_state* l_state = &desc->layout.buffers[a_state->buffer_index];
-        const sg_vertex_step step_func = l_state->step_func;
-        const int step_rate = l_state->step_rate;
-        D3D11_INPUT_ELEMENT_DESC* d3d11_comp = &d3d11_comps[attr_index];
-        d3d11_comp->SemanticName = _sg_strptr(&shd->d3d11.attrs[attr_index].sem_name);
-        d3d11_comp->SemanticIndex = (UINT)shd->d3d11.attrs[attr_index].sem_index;
-        d3d11_comp->Format = _sg_d3d11_vertex_format(a_state->format);
-        d3d11_comp->InputSlot = (UINT)a_state->buffer_index;
-        d3d11_comp->AlignedByteOffset = (UINT)a_state->offset;
-        d3d11_comp->InputSlotClass = _sg_d3d11_input_classification(step_func);
-        if (SG_VERTEXSTEP_PER_INSTANCE == step_func) {
-            d3d11_comp->InstanceDataStepRate = (UINT)step_rate;
-        }
-    }
-    for (size_t layout_index = 0; layout_index < SG_MAX_VERTEXBUFFER_BINDSLOTS; layout_index++) {
-        if (pip->cmn.vertex_buffer_layout_active[layout_index]) {
-            const sg_vertex_buffer_layout_state* l_state = &desc->layout.buffers[layout_index];
-            SOKOL_ASSERT(l_state->stride > 0);
-            pip->d3d11.vb_strides[layout_index] = (UINT)l_state->stride;
-        } else {
-            pip->d3d11.vb_strides[layout_index] = 0;
-        }
-    }
-    if (attr_index > 0) {
-        hr = _sg_d3d11_CreateInputLayout(_sg.d3d11.dev,
-            d3d11_comps,                // pInputElementDesc
-            (UINT)attr_index,           // NumElements
-            shd->d3d11.vs_blob,         // pShaderByteCodeWithInputSignature
-            shd->d3d11.vs_blob_length,  // BytecodeLength
-            &pip->d3d11.il);
-        if (!(SUCCEEDED(hr) && pip->d3d11.il)) {
-            _SG_ERROR(D3D11_CREATE_INPUT_LAYOUT_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        _sg_d3d11_setlabel(pip->d3d11.il, desc->label);
-    }
-
-    // create rasterizer state
-    _SG_STRUCT(D3D11_RASTERIZER_DESC, rs_desc);
-    rs_desc.FillMode = D3D11_FILL_SOLID;
-    rs_desc.CullMode = _sg_d3d11_cull_mode(desc->cull_mode);
-    rs_desc.FrontCounterClockwise = desc->face_winding == SG_FACEWINDING_CCW;
-    rs_desc.DepthBias = (INT) pip->cmn.depth.bias;
-    rs_desc.DepthBiasClamp = pip->cmn.depth.bias_clamp;
-    rs_desc.SlopeScaledDepthBias = pip->cmn.depth.bias_slope_scale;
-    rs_desc.DepthClipEnable = TRUE;
-    rs_desc.ScissorEnable = TRUE;
-    rs_desc.MultisampleEnable = desc->sample_count > 1;
-    rs_desc.AntialiasedLineEnable = FALSE;
-    hr = _sg_d3d11_CreateRasterizerState(_sg.d3d11.dev, &rs_desc, &pip->d3d11.rs);
-    if (!(SUCCEEDED(hr) && pip->d3d11.rs)) {
-        _SG_ERROR(D3D11_CREATE_RASTERIZER_STATE_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    _sg_d3d11_setlabel(pip->d3d11.rs, desc->label);
-
-    // create depth-stencil state
-    _SG_STRUCT(D3D11_DEPTH_STENCIL_DESC, dss_desc);
-    dss_desc.DepthEnable = TRUE;
-    dss_desc.DepthWriteMask = desc->depth.write_enabled ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-    dss_desc.DepthFunc = _sg_d3d11_compare_func(desc->depth.compare);
-    dss_desc.StencilEnable = desc->stencil.enabled;
-    dss_desc.StencilReadMask = desc->stencil.read_mask;
-    dss_desc.StencilWriteMask = desc->stencil.write_mask;
-    const sg_stencil_face_state* sf = &desc->stencil.front;
-    dss_desc.FrontFace.StencilFailOp = _sg_d3d11_stencil_op(sf->fail_op);
-    dss_desc.FrontFace.StencilDepthFailOp = _sg_d3d11_stencil_op(sf->depth_fail_op);
-    dss_desc.FrontFace.StencilPassOp = _sg_d3d11_stencil_op(sf->pass_op);
-    dss_desc.FrontFace.StencilFunc = _sg_d3d11_compare_func(sf->compare);
-    const sg_stencil_face_state* sb = &desc->stencil.back;
-    dss_desc.BackFace.StencilFailOp = _sg_d3d11_stencil_op(sb->fail_op);
-    dss_desc.BackFace.StencilDepthFailOp = _sg_d3d11_stencil_op(sb->depth_fail_op);
-    dss_desc.BackFace.StencilPassOp = _sg_d3d11_stencil_op(sb->pass_op);
-    dss_desc.BackFace.StencilFunc = _sg_d3d11_compare_func(sb->compare);
-    hr = _sg_d3d11_CreateDepthStencilState(_sg.d3d11.dev, &dss_desc, &pip->d3d11.dss);
-    if (!(SUCCEEDED(hr) && pip->d3d11.dss)) {
-        _SG_ERROR(D3D11_CREATE_DEPTH_STENCIL_STATE_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    _sg_d3d11_setlabel(pip->d3d11.dss, desc->label);
-
-    // create blend state
-    _SG_STRUCT(D3D11_BLEND_DESC, bs_desc);
-    bs_desc.AlphaToCoverageEnable = desc->alpha_to_coverage_enabled;
-    bs_desc.IndependentBlendEnable = TRUE;
-    {
-        size_t i = 0;
-        for (i = 0; i < (size_t)desc->color_count; i++) {
-            const sg_blend_state* src = &desc->colors[i].blend;
-            D3D11_RENDER_TARGET_BLEND_DESC* dst = &bs_desc.RenderTarget[i];
-            dst->BlendEnable = src->enabled;
-            dst->SrcBlend = _sg_d3d11_blend_factor(src->src_factor_rgb);
-            dst->DestBlend = _sg_d3d11_blend_factor(src->dst_factor_rgb);
-            dst->BlendOp = _sg_d3d11_blend_op(src->op_rgb);
-            dst->SrcBlendAlpha = _sg_d3d11_blend_factor(src->src_factor_alpha);
-            dst->DestBlendAlpha = _sg_d3d11_blend_factor(src->dst_factor_alpha);
-            dst->BlendOpAlpha = _sg_d3d11_blend_op(src->op_alpha);
-            dst->RenderTargetWriteMask = _sg_d3d11_color_write_mask(desc->colors[i].write_mask);
-        }
-        for (; i < 8; i++) {
-            D3D11_RENDER_TARGET_BLEND_DESC* dst = &bs_desc.RenderTarget[i];
-            dst->BlendEnable = FALSE;
-            dst->SrcBlend = dst->SrcBlendAlpha = D3D11_BLEND_ONE;
-            dst->DestBlend = dst->DestBlendAlpha = D3D11_BLEND_ZERO;
-            dst->BlendOp = dst->BlendOpAlpha = D3D11_BLEND_OP_ADD;
-            dst->RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-        }
-    }
-    hr = _sg_d3d11_CreateBlendState(_sg.d3d11.dev, &bs_desc, &pip->d3d11.bs);
-    if (!(SUCCEEDED(hr) && pip->d3d11.bs)) {
-        _SG_ERROR(D3D11_CREATE_BLEND_STATE_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    _sg_d3d11_setlabel(pip->d3d11.bs, desc->label);
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    if (pip->d3d11.il) {
-        _sg_d3d11_Release(pip->d3d11.il);
-    }
-    if (pip->d3d11.rs) {
-        _sg_d3d11_Release(pip->d3d11.rs);
-    }
-    if (pip->d3d11.dss) {
-        _sg_d3d11_Release(pip->d3d11.dss);
-    }
-    if (pip->d3d11.bs) {
-        _sg_d3d11_Release(pip->d3d11.bs);
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_d3d11_create_view(_sg_view_t* view, const sg_view_desc* desc) {
-    SOKOL_ASSERT(view && desc);
-    _SOKOL_UNUSED(desc);
-    HRESULT hr;
-    if (view->cmn.type == SG_VIEWTYPE_STORAGEBUFFER) {
-        const _sg_buffer_t* buf = _sg_buffer_ref_ptr(&view->cmn.buf.ref);
-        SOKOL_ASSERT(buf->d3d11.buf);
-        const UINT size = (UINT) buf->cmn.size;
-        SOKOL_ASSERT(_sg_multiple_u64(size, 4));
-        const UINT offset = (UINT) view->cmn.buf.offset;
-        SOKOL_ASSERT(_sg_multiple_u64(offset, 4));
-        SOKOL_ASSERT(offset < size);
-        const UINT first_element = offset / 4;
-        const UINT num_elements = (size - offset) / 4;
-        _SG_STRUCT(D3D11_SHADER_RESOURCE_VIEW_DESC, d3d11_srv_desc);
-        d3d11_srv_desc.Format = DXGI_FORMAT_R32_TYPELESS;
-        d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
-        d3d11_srv_desc.BufferEx.FirstElement = first_element;
-        d3d11_srv_desc.BufferEx.NumElements = num_elements;
-        d3d11_srv_desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
-        SOKOL_ASSERT(!view->d3d11.srv);
-        hr = _sg_d3d11_CreateShaderResourceView(_sg.d3d11.dev, (ID3D11Resource*)buf->d3d11.buf, &d3d11_srv_desc, &view->d3d11.srv);
-        if (!(SUCCEEDED(hr) && view->d3d11.srv)) {
-            _SG_ERROR(D3D11_CREATE_BUFFER_SRV_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        _sg_d3d11_setlabel(view->d3d11.srv, desc->label);
-        if (buf->cmn.usage.immutable) {
-            _SG_STRUCT(D3D11_UNORDERED_ACCESS_VIEW_DESC, d3d11_uav_desc);
-            d3d11_uav_desc.Format = DXGI_FORMAT_R32_TYPELESS;
-            d3d11_uav_desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
-            d3d11_uav_desc.Buffer.FirstElement = first_element;
-            d3d11_uav_desc.Buffer.NumElements = num_elements;
-            d3d11_uav_desc.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
-            SOKOL_ASSERT(!view->d3d11.uav);
-            hr = _sg_d3d11_CreateUnorderedAccessView(_sg.d3d11.dev, (ID3D11Resource*)buf->d3d11.buf, &d3d11_uav_desc, &view->d3d11.uav);
-            if (!(SUCCEEDED(hr) && view->d3d11.uav)) {
-                _SG_ERROR(D3D11_CREATE_BUFFER_UAV_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(view->d3d11.uav, desc->label);
-        }
-    } else {
-        // it's an image view
-        const _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-        SOKOL_ASSERT(img->d3d11.res);
-        const bool msaa = img->cmn.sample_count > 1;
-        SOKOL_ASSERT(view->cmn.img.mip_level_count >= 1);
-        SOKOL_ASSERT(view->cmn.img.slice_count >= 1);
-        const UINT mip_level = (UINT)view->cmn.img.mip_level;
-        const UINT mip_count = (UINT)view->cmn.img.mip_level_count;
-        const UINT slice = (UINT)view->cmn.img.slice;
-        const UINT slice_count = (UINT)view->cmn.img.slice_count;
-
-        if (view->cmn.type == SG_VIEWTYPE_STORAGEIMAGE) {
-            SOKOL_ASSERT(!msaa);
-            _SG_STRUCT(D3D11_UNORDERED_ACCESS_VIEW_DESC, d3d11_uav_desc);
-            d3d11_uav_desc.Format = _sg_d3d11_rtv_uav_pixel_format(img->cmn.pixel_format);
-            switch (img->cmn.type) {
-                case SG_IMAGETYPE_2D:
-                    d3d11_uav_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
-                    d3d11_uav_desc.Texture2D.MipSlice = mip_level;
-                    break;
-                case SG_IMAGETYPE_CUBE:
-                case SG_IMAGETYPE_ARRAY:
-                    d3d11_uav_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2DARRAY;
-                    d3d11_uav_desc.Texture2DArray.MipSlice = mip_level;
-                    d3d11_uav_desc.Texture2DArray.FirstArraySlice = slice;
-                    d3d11_uav_desc.Texture2DArray.ArraySize = 1;
-                    break;
-                case SG_IMAGETYPE_3D:
-                    d3d11_uav_desc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE3D;
-                    d3d11_uav_desc.Texture3D.MipSlice = mip_level;
-                    d3d11_uav_desc.Texture3D.FirstWSlice = slice;
-                    d3d11_uav_desc.Texture3D.WSize = 1;
-                    break;
-                default: SOKOL_UNREACHABLE; break;
-            }
-            hr = _sg_d3d11_CreateUnorderedAccessView(_sg.d3d11.dev, img->d3d11.res, &d3d11_uav_desc, &view->d3d11.uav);
-            if (!(SUCCEEDED(hr) && view->d3d11.uav)) {
-                _SG_ERROR(D3D11_CREATE_UAV_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(view->d3d11.uav, desc->label);
-
-        } else if (view->cmn.type == SG_VIEWTYPE_TEXTURE) {
-
-            _SG_STRUCT(D3D11_SHADER_RESOURCE_VIEW_DESC, d3d11_srv_desc);
-            d3d11_srv_desc.Format = _sg_d3d11_srv_pixel_format(img->cmn.pixel_format);
-            switch (img->cmn.type) {
-                case SG_IMAGETYPE_2D:
-                    if (msaa) {
-                        d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMS;
-                    } else {
-                        d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
-                        d3d11_srv_desc.Texture2D.MostDetailedMip = mip_level;
-                        d3d11_srv_desc.Texture2D.MipLevels = mip_count;
-                    }
-                    break;
-                case SG_IMAGETYPE_CUBE:
-                    SOKOL_ASSERT(!msaa);
-                    d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURECUBE;
-                    d3d11_srv_desc.TextureCube.MostDetailedMip = mip_level;
-                    d3d11_srv_desc.TextureCube.MipLevels = mip_count;
-                    break;
-                case SG_IMAGETYPE_ARRAY:
-                    if (msaa) {
-                        // NOTE: _sg_validate_image_desc() currently disallows MSAA array textures
-                        d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DMSARRAY;
-                        d3d11_srv_desc.Texture2DMSArray.FirstArraySlice = slice;
-                        d3d11_srv_desc.Texture2DMSArray.ArraySize = slice_count;
-                    } else {
-                        d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
-                        d3d11_srv_desc.Texture2DArray.MostDetailedMip = mip_level;
-                        d3d11_srv_desc.Texture2DArray.MipLevels = mip_count;
-                        d3d11_srv_desc.Texture2DArray.FirstArraySlice = slice;
-                        d3d11_srv_desc.Texture2DArray.ArraySize = slice_count;
-                    }
-                    break;
-                case SG_IMAGETYPE_3D:
-                    SOKOL_ASSERT(!msaa);
-                    d3d11_srv_desc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE3D;
-                    d3d11_srv_desc.Texture3D.MostDetailedMip = mip_level;
-                    d3d11_srv_desc.Texture3D.MipLevels = mip_count;
-                    break;
-                default:
-                    SOKOL_UNREACHABLE; break;
-            }
-            hr = _sg_d3d11_CreateShaderResourceView(_sg.d3d11.dev, img->d3d11.res, &d3d11_srv_desc, &view->d3d11.srv);
-            if (!(SUCCEEDED(hr) && view->d3d11.srv)) {
-                _SG_ERROR(D3D11_CREATE_2D_SRV_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(view->d3d11.srv, desc->label);
-
-        } else if (view->cmn.type == SG_VIEWTYPE_COLORATTACHMENT) {
-
-            _SG_STRUCT(D3D11_RENDER_TARGET_VIEW_DESC, d3d11_rtv_desc);
-            d3d11_rtv_desc.Format = _sg_d3d11_rtv_uav_pixel_format(img->cmn.pixel_format);
-            switch (img->cmn.type) {
-                case SG_IMAGETYPE_2D:
-                    if (msaa) {
-                        d3d11_rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMS;
-                    } else {
-                        d3d11_rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
-                        d3d11_rtv_desc.Texture2D.MipSlice = mip_level;
-                    }
-                    break;
-                case SG_IMAGETYPE_CUBE:
-                case SG_IMAGETYPE_ARRAY:
-                    if (msaa) {
-                        d3d11_rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DMSARRAY;
-                        d3d11_rtv_desc.Texture2DMSArray.FirstArraySlice = slice;
-                        d3d11_rtv_desc.Texture2DMSArray.ArraySize = 1;
-                    } else {
-                        d3d11_rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
-                        d3d11_rtv_desc.Texture2DArray.MipSlice = mip_level;
-                        d3d11_rtv_desc.Texture2DArray.FirstArraySlice = slice;
-                        d3d11_rtv_desc.Texture2DArray.ArraySize = 1;
-                    }
-                    break;
-                case SG_IMAGETYPE_3D:
-                    SOKOL_ASSERT(!msaa);
-                    d3d11_rtv_desc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE3D;
-                    d3d11_rtv_desc.Texture3D.MipSlice = mip_level;
-                    d3d11_rtv_desc.Texture3D.FirstWSlice = slice;
-                    d3d11_rtv_desc.Texture3D.WSize = 1;
-                    break;
-                default: SOKOL_UNREACHABLE; break;
-            }
-            hr = _sg_d3d11_CreateRenderTargetView(_sg.d3d11.dev, img->d3d11.res, &d3d11_rtv_desc, &view->d3d11.rtv);
-            if (!(SUCCEEDED(hr) && view->d3d11.rtv)) {
-                _SG_ERROR(D3D11_CREATE_RTV_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(view->d3d11.rtv, desc->label);
-
-        } else if (view->cmn.type == SG_VIEWTYPE_DEPTHSTENCILATTACHMENT) {
-
-            SOKOL_ASSERT(img->cmn.type != SG_IMAGETYPE_3D);
-            _SG_STRUCT(D3D11_DEPTH_STENCIL_VIEW_DESC, d3d11_dsv_desc);
-            d3d11_dsv_desc.Format = _sg_d3d11_dsv_pixel_format(img->cmn.pixel_format);
-            switch (img->cmn.type) {
-                case SG_IMAGETYPE_2D:
-                    if (msaa) {
-                        d3d11_dsv_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMS;
-                    } else {
-                        d3d11_dsv_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
-                        d3d11_dsv_desc.Texture2D.MipSlice = mip_level;
-                    }
-                    break;
-                case SG_IMAGETYPE_CUBE:
-                case SG_IMAGETYPE_ARRAY:
-                    if (msaa) {
-                        d3d11_dsv_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DMSARRAY;
-                        d3d11_dsv_desc.Texture2DMSArray.FirstArraySlice = slice;
-                        d3d11_dsv_desc.Texture2DMSArray.ArraySize = 1;
-                    } else {
-                        d3d11_dsv_desc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2DARRAY;
-                        d3d11_dsv_desc.Texture2DArray.MipSlice = mip_level;
-                        d3d11_dsv_desc.Texture2DArray.FirstArraySlice = slice;
-                        d3d11_dsv_desc.Texture2DArray.ArraySize = 1;
-                    }
-                    break;
-                default: SOKOL_UNREACHABLE; break;
-            }
-            hr = _sg_d3d11_CreateDepthStencilView(_sg.d3d11.dev, img->d3d11.res, &d3d11_dsv_desc, &view->d3d11.dsv);
-            if (!(SUCCEEDED(hr) && view->d3d11.dsv)) {
-                _SG_ERROR(D3D11_CREATE_DSV_FAILED);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg_d3d11_setlabel(view->d3d11.dsv, desc->label);
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_discard_view(_sg_view_t* view) {
-    SOKOL_ASSERT(view);
-    if (view->d3d11.srv) {
-        _sg_d3d11_Release(view->d3d11.srv);
-    }
-    if (view->d3d11.uav) {
-        _sg_d3d11_Release(view->d3d11.uav);
-    }
-    if (view->d3d11.rtv) {
-        _sg_d3d11_Release(view->d3d11.rtv);
-    }
-    if (view->d3d11.dsv) {
-        _sg_d3d11_Release(view->d3d11.dsv);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_begin_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
-    SOKOL_ASSERT(_sg.d3d11.ctx && pass && atts);
-    if (_sg.cur_pass.is_compute) {
-        // nothing to do in compute passes
-        return;
-    }
-    int num_rtvs = 0;
-    ID3D11RenderTargetView* rtvs[SG_MAX_COLOR_ATTACHMENTS] = { 0 };
-    ID3D11DepthStencilView* dsv = 0;
-    _sg.d3d11.cur_swapchain.render_view = 0;
-    _sg.d3d11.cur_swapchain.resolve_view = 0;
-    if (!atts->empty) {
-        SOKOL_ASSERT(atts->num_color_views <= SG_MAX_COLOR_ATTACHMENTS);
-        num_rtvs = atts->num_color_views;
-        for (int i = 0; i < num_rtvs; i++) {
-            SOKOL_ASSERT(atts->color_views[i]);
-            SOKOL_ASSERT(atts->color_views[i]->d3d11.rtv);
-            rtvs[i] = atts->color_views[i]->d3d11.rtv;
-        }
-        if (atts->ds_view) {
-            SOKOL_ASSERT(atts->ds_view->d3d11.dsv);
-            dsv = atts->ds_view->d3d11.dsv;
-        }
-    } else {
-        // NOTE: swapchain depth-stencil-view is optional
-        const sg_swapchain* swapchain = &pass->swapchain;
-        SOKOL_ASSERT(swapchain->d3d11.render_view);
-        num_rtvs = 1;
-        rtvs[0] = (ID3D11RenderTargetView*) swapchain->d3d11.render_view;
-        dsv = (ID3D11DepthStencilView*) swapchain->d3d11.depth_stencil_view;
-        _sg.d3d11.cur_swapchain.render_view = (ID3D11RenderTargetView*) swapchain->d3d11.render_view;
-        _sg.d3d11.cur_swapchain.resolve_view = (ID3D11RenderTargetView*) swapchain->d3d11.resolve_view;
-    }
-    // apply the render-target- and depth-stencil-views
-    _sg_d3d11_OMSetRenderTargets(_sg.d3d11.ctx, SG_MAX_COLOR_ATTACHMENTS, rtvs, dsv);
-    _sg_stats_inc(d3d11.pass.num_om_set_render_targets);
-
-    // set viewport and scissor rect to cover whole screen
-    _SG_STRUCT(D3D11_VIEWPORT, vp);
-    vp.Width = (FLOAT) _sg.cur_pass.dim.width;
-    vp.Height = (FLOAT) _sg.cur_pass.dim.height;
-    vp.MaxDepth = 1.0f;
-    _sg_d3d11_RSSetViewports(_sg.d3d11.ctx, 1, &vp);
-    D3D11_RECT rect;
-    rect.left = 0;
-    rect.top = 0;
-    rect.right = _sg.cur_pass.dim.width;
-    rect.bottom = _sg.cur_pass.dim.height;
-    _sg_d3d11_RSSetScissorRects(_sg.d3d11.ctx, 1, &rect);
-
-    // perform clear action
-    const sg_pass_action* action = &pass->action;
-    for (size_t i = 0; i < (size_t)num_rtvs; i++) {
-        if (action->colors[i].load_action == SG_LOADACTION_CLEAR) {
-            _sg_d3d11_ClearRenderTargetView(_sg.d3d11.ctx, rtvs[i], (float*)&action->colors[i].clear_value);
-            _sg_stats_inc(d3d11.pass.num_clear_render_target_view);
-        }
-    }
-    UINT ds_flags = 0;
-    if (action->depth.load_action == SG_LOADACTION_CLEAR) {
-        ds_flags |= D3D11_CLEAR_DEPTH;
-    }
-    if (action->stencil.load_action == SG_LOADACTION_CLEAR) {
-        ds_flags |= D3D11_CLEAR_STENCIL;
-    }
-    if ((0 != ds_flags) && dsv) {
-        _sg_d3d11_ClearDepthStencilView(_sg.d3d11.ctx, dsv, ds_flags, action->depth.clear_value, action->stencil.clear_value);
-        _sg_stats_inc(d3d11.pass.num_clear_depth_stencil_view);
-    }
-}
-
-// D3D11CalcSubresource only exists for C++
-_SOKOL_PRIVATE UINT _sg_d3d11_calcsubresource(UINT mip_slice, UINT array_slice, UINT mip_levels) {
-    return mip_slice + array_slice * mip_levels;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_end_pass(const _sg_attachments_ptrs_t* atts) {
-    SOKOL_ASSERT(_sg.d3d11.ctx && atts);
-
-    if (!_sg.cur_pass.is_compute) {
-        // need to resolve MSAA render attachments into texture?
-        if (!atts->empty) {
-            // ...for offscreen pass...
-            for (int i = 0; i < atts->num_color_views; i++) {
-                const _sg_view_t* resolve_view = atts->resolve_views[i];
-                if (resolve_view) {
-                    const _sg_image_t* resolve_img = _sg_image_ref_ptr(&resolve_view->cmn.img.ref);
-                    const _sg_view_t* color_view = atts->color_views[i];
-                    SOKOL_ASSERT(color_view);
-                    const _sg_image_t* color_img = _sg_image_ref_ptr(&color_view->cmn.img.ref);
-                    SOKOL_ASSERT(color_img->cmn.sample_count > 1);
-                    SOKOL_ASSERT(resolve_img->cmn.sample_count == 1);
-                    const UINT src_subres = _sg_d3d11_calcsubresource(
-                        (UINT)color_view->cmn.img.mip_level,
-                        (UINT)color_view->cmn.img.slice,
-                        (UINT)color_img->cmn.num_mipmaps);
-                    const UINT dst_subres = _sg_d3d11_calcsubresource(
-                        (UINT)resolve_view->cmn.img.mip_level,
-                        (UINT)resolve_view->cmn.img.slice,
-                        (UINT)resolve_img->cmn.num_mipmaps);
-                    _sg_d3d11_ResolveSubresource(_sg.d3d11.ctx,
-                        resolve_img->d3d11.res,
-                        dst_subres,
-                        color_img->d3d11.res,
-                        src_subres,
-                        _sg_d3d11_rtv_uav_pixel_format(color_img->cmn.pixel_format));
-                    _sg_stats_inc(d3d11.pass.num_resolve_subresource);
-                }
-            }
-        } else {
-            // ...for swapchain pass...
-            if (_sg.d3d11.cur_swapchain.resolve_view) {
-                SOKOL_ASSERT(_sg.d3d11.cur_swapchain.render_view);
-                SOKOL_ASSERT(_sg.cur_pass.swapchain.sample_count > 1);
-                SOKOL_ASSERT(_sg.cur_pass.swapchain.color_fmt > SG_PIXELFORMAT_NONE);
-                ID3D11Resource* d3d11_render_res = 0;
-                ID3D11Resource* d3d11_resolve_res = 0;
-                _sg_d3d11_GetResource((ID3D11View*)_sg.d3d11.cur_swapchain.render_view, &d3d11_render_res);
-                _sg_d3d11_GetResource((ID3D11View*)_sg.d3d11.cur_swapchain.resolve_view, &d3d11_resolve_res);
-                SOKOL_ASSERT(d3d11_render_res);
-                SOKOL_ASSERT(d3d11_resolve_res);
-                const sg_pixel_format color_fmt = _sg.cur_pass.swapchain.color_fmt;
-                _sg_d3d11_ResolveSubresource(_sg.d3d11.ctx, d3d11_resolve_res, 0, d3d11_render_res, 0, _sg_d3d11_rtv_uav_pixel_format(color_fmt));
-                _sg_d3d11_Release(d3d11_render_res);
-                _sg_d3d11_Release(d3d11_resolve_res);
-                _sg_stats_inc(d3d11.pass.num_resolve_subresource);
-            }
-        }
-    }
-    _sg.d3d11.cur_swapchain.render_view = 0;
-    _sg.d3d11.cur_swapchain.resolve_view = 0;
-    _sg_d3d11_clear_state();
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_apply_viewport(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    D3D11_VIEWPORT vp;
-    vp.TopLeftX = (FLOAT) x;
-    vp.TopLeftY = (FLOAT) (origin_top_left ? y : (_sg.cur_pass.dim.height - (y + h)));
-    vp.Width = (FLOAT) w;
-    vp.Height = (FLOAT) h;
-    vp.MinDepth = 0.0f;
-    vp.MaxDepth = 1.0f;
-    _sg_d3d11_RSSetViewports(_sg.d3d11.ctx, 1, &vp);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_apply_scissor_rect(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    D3D11_RECT rect;
-    rect.left = x;
-    rect.top = (origin_top_left ? y : (_sg.cur_pass.dim.height - (y + h)));
-    rect.right = x + w;
-    rect.bottom = origin_top_left ? (y + h) : (_sg.cur_pass.dim.height - y);
-    _sg_d3d11_RSSetScissorRects(_sg.d3d11.ctx, 1, &rect);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_apply_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    if (pip->cmn.is_compute) {
-        // a compute pipeline
-        SOKOL_ASSERT(shd->d3d11.cs);
-        _sg_d3d11_CSSetShader(_sg.d3d11.ctx, shd->d3d11.cs, NULL, 0);
-        _sg_d3d11_CSSetConstantBuffers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_UB_BINDINGS, shd->d3d11.cs_cbufs);
-        _sg_stats_inc(d3d11.pipeline.num_cs_set_shader);
-        _sg_stats_inc(d3d11.pipeline.num_cs_set_constant_buffers);
-    } else {
-        // a render pipeline
-        SOKOL_ASSERT(pip->d3d11.rs && pip->d3d11.bs && pip->d3d11.dss);
-        SOKOL_ASSERT(shd->d3d11.vs);
-        SOKOL_ASSERT(shd->d3d11.fs);
-
-        _sg_d3d11_RSSetState(_sg.d3d11.ctx, pip->d3d11.rs);
-        _sg_d3d11_OMSetDepthStencilState(_sg.d3d11.ctx, pip->d3d11.dss, pip->d3d11.stencil_ref);
-        _sg_d3d11_OMSetBlendState(_sg.d3d11.ctx, pip->d3d11.bs, (float*)&pip->cmn.blend_color, 0xFFFFFFFF);
-        _sg_d3d11_IASetPrimitiveTopology(_sg.d3d11.ctx, pip->d3d11.topology);
-        _sg_d3d11_IASetInputLayout(_sg.d3d11.ctx, pip->d3d11.il);
-        _sg_d3d11_VSSetShader(_sg.d3d11.ctx, shd->d3d11.vs, NULL, 0);
-        _sg_d3d11_VSSetConstantBuffers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_UB_BINDINGS, shd->d3d11.vs_cbufs);
-        _sg_d3d11_PSSetShader(_sg.d3d11.ctx, shd->d3d11.fs, NULL, 0);
-        _sg_d3d11_PSSetConstantBuffers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_UB_BINDINGS, shd->d3d11.fs_cbufs);
-        _sg_stats_inc(d3d11.pipeline.num_rs_set_state);
-        _sg_stats_inc(d3d11.pipeline.num_om_set_depth_stencil_state);
-        _sg_stats_inc(d3d11.pipeline.num_om_set_blend_state);
-        _sg_stats_inc(d3d11.pipeline.num_ia_set_primitive_topology);
-        _sg_stats_inc(d3d11.pipeline.num_ia_set_input_layout);
-        _sg_stats_inc(d3d11.pipeline.num_vs_set_shader);
-        _sg_stats_inc(d3d11.pipeline.num_vs_set_constant_buffers);
-        _sg_stats_inc(d3d11.pipeline.num_ps_set_shader);
-        _sg_stats_inc(d3d11.pipeline.num_ps_set_constant_buffers);
-    }
-}
-
-_SOKOL_PRIVATE void* _sg_d3d11_map_buffer(_sg_buffer_t* buf, D3D11_MAP d3d11_map_type) {
-    SOKOL_ASSERT(buf);
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT(buf->d3d11.buf);
-    D3D11_MAPPED_SUBRESOURCE d3d11_msr;
-    HRESULT hr = _sg_d3d11_Map(_sg.d3d11.ctx, (ID3D11Resource*)buf->d3d11.buf, 0, d3d11_map_type, 0, &d3d11_msr);
-    _sg_stats_inc(d3d11.num_map);
-    if (SUCCEEDED(hr)) {
-        SOKOL_ASSERT(d3d11_msr.pData);
-        return d3d11_msr.pData;
-    } else {
-        return 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_unmap_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT(buf->d3d11.buf);
-    _sg_d3d11_Unmap(_sg.d3d11.ctx, (ID3D11Resource*)buf->d3d11.buf, 0);
-    _sg_stats_inc(d3d11.num_unmap);
-}
-
-_SOKOL_PRIVATE bool _sg_d3d11_apply_bindings(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(bnd);
-    SOKOL_ASSERT(bnd->pip);
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&bnd->pip->cmn.shader);
-    const bool is_compute = bnd->pip->cmn.is_compute;
-
-    if (is_compute) {
-        _sg_clear(&_sg.d3d11.bnd.cs_srvs, sizeof(_sg.d3d11.bnd.cs_srvs));
-        _sg_clear(&_sg.d3d11.bnd.cs_uavs, sizeof(_sg.d3d11.bnd.cs_uavs));
-        _sg_clear(&_sg.d3d11.bnd.cs_smps, sizeof(_sg.d3d11.bnd.cs_smps));
-    } else {
-        _sg_clear(&_sg.d3d11.bnd.vbs, sizeof(_sg.d3d11.bnd.vbs));
-        _sg_clear(&_sg.d3d11.bnd.vb_offsets, sizeof(_sg.d3d11.bnd.vb_offsets));
-        _sg_clear(&_sg.d3d11.bnd.vs_srvs, sizeof(_sg.d3d11.bnd.vs_srvs));
-        _sg_clear(&_sg.d3d11.bnd.fs_srvs, sizeof(_sg.d3d11.bnd.fs_srvs));
-        _sg_clear(&_sg.d3d11.bnd.vs_smps, sizeof(_sg.d3d11.bnd.vs_smps));
-        _sg_clear(&_sg.d3d11.bnd.fs_smps, sizeof(_sg.d3d11.bnd.fs_smps));
-    }
-
-    // gather all the D3D11 resources into arrays
-    ID3D11Buffer* d3d11_ib = bnd->ib ? bnd->ib->d3d11.buf : 0;
-
-    if (is_compute) {
-        // on D3D11 we need to break a chicken-egg-situation where a resource
-        // may still be set as shader resource view, but is going to be set
-        // as unordered-access-view, so first clear all shader resource view bindings
-        _sg_d3d11_CSSetShaderResources(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SRV_BINDINGS, _sg.d3d11.bnd.cs_srvs);
-    } else {
-        for (size_t i = 0; i < SG_MAX_VERTEXBUFFER_BINDSLOTS; i++) {
-            const _sg_buffer_t* vb = bnd->vbs[i];
-            if (vb == 0) {
-                continue;
-            }
-            SOKOL_ASSERT(vb->d3d11.buf);
-            _sg.d3d11.bnd.vbs[i] = vb->d3d11.buf;
-            _sg.d3d11.bnd.vb_offsets[i] = (UINT)bnd->vb_offsets[i];
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        const _sg_view_t* view = bnd->views[i];
-        if (0 == view) {
-            continue;
-        }
-        const _sg_shader_view_t* shd_view = &shd->cmn.views[i];
-        const sg_shader_stage stage = shd_view->stage;
-        SOKOL_ASSERT((stage == SG_SHADERSTAGE_VERTEX)
-            || (stage == SG_SHADERSTAGE_FRAGMENT)
-            || (stage == SG_SHADERSTAGE_COMPUTE));
-        SOKOL_ASSERT((shd_view->view_type == SG_VIEWTYPE_TEXTURE)
-            || (shd_view->view_type == SG_VIEWTYPE_STORAGEBUFFER)
-            || (shd_view->view_type == SG_VIEWTYPE_STORAGEIMAGE));
-        if (shd_view->view_type == SG_VIEWTYPE_TEXTURE) {
-            const uint8_t d3d11_slot = shd->d3d11.view_register_t_n[i];
-            SOKOL_ASSERT(d3d11_slot < _SG_D3D11_MAX_STAGE_SRV_BINDINGS);
-            ID3D11ShaderResourceView* d3d11_srv = view->d3d11.srv;
-            SOKOL_ASSERT(d3d11_srv);
-            switch (stage) {
-                case SG_SHADERSTAGE_VERTEX: _sg.d3d11.bnd.vs_srvs[d3d11_slot] = d3d11_srv; break;
-                case SG_SHADERSTAGE_FRAGMENT: _sg.d3d11.bnd.fs_srvs[d3d11_slot] = d3d11_srv; break;
-                case SG_SHADERSTAGE_COMPUTE: _sg.d3d11.bnd.cs_srvs[d3d11_slot] = d3d11_srv; break;
-                default: SOKOL_UNREACHABLE;
-            }
-        } else if (shd_view->view_type == SG_VIEWTYPE_STORAGEBUFFER) {
-            if (shd->cmn.views[i].sbuf_readonly) {
-                const uint8_t d3d11_slot = shd->d3d11.view_register_t_n[i];
-                SOKOL_ASSERT(d3d11_slot < _SG_D3D11_MAX_STAGE_SRV_BINDINGS);
-                ID3D11ShaderResourceView* d3d11_srv = view->d3d11.srv;
-                SOKOL_ASSERT(d3d11_srv);
-                switch (stage) {
-                    case SG_SHADERSTAGE_VERTEX: _sg.d3d11.bnd.vs_srvs[d3d11_slot] = d3d11_srv; break;
-                    case SG_SHADERSTAGE_FRAGMENT: _sg.d3d11.bnd.fs_srvs[d3d11_slot] = d3d11_srv; break;
-                    case SG_SHADERSTAGE_COMPUTE: _sg.d3d11.bnd.cs_srvs[d3d11_slot] = d3d11_srv; break;
-                    default: SOKOL_UNREACHABLE;
-                }
-            } else {
-                SOKOL_ASSERT(stage == SG_SHADERSTAGE_COMPUTE);
-                const uint8_t d3d11_slot = shd->d3d11.view_register_u_n[i];
-                SOKOL_ASSERT(d3d11_slot < _sg.limits.d3d11_max_unordered_access_views);
-                ID3D11UnorderedAccessView* d3d11_uav = view->d3d11.uav;
-                SOKOL_ASSERT(d3d11_uav);
-                _sg.d3d11.bnd.cs_uavs[d3d11_slot] = d3d11_uav;
-            }
-        } else if (shd_view->view_type == SG_VIEWTYPE_STORAGEIMAGE) {
-            SOKOL_ASSERT(stage == SG_SHADERSTAGE_COMPUTE);
-            const uint8_t d3d11_slot = shd->d3d11.view_register_u_n[i];
-            SOKOL_ASSERT(d3d11_slot < _sg.limits.d3d11_max_unordered_access_views);
-            ID3D11UnorderedAccessView* d3d11_uav = view->d3d11.uav;
-            SOKOL_ASSERT(d3d11_uav);
-            _sg.d3d11.bnd.cs_uavs[d3d11_slot] = d3d11_uav;
-        } else SOKOL_UNREACHABLE;
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        const _sg_sampler_t* smp = bnd->smps[i];
-        if (smp == 0) {
-            continue;
-        }
-        const sg_shader_stage stage = shd->cmn.samplers[i].stage;
-        SOKOL_ASSERT(stage != SG_SHADERSTAGE_NONE);
-        const uint8_t d3d11_slot = shd->d3d11.smp_register_s_n[i];
-        SOKOL_ASSERT(d3d11_slot < _SG_D3D11_MAX_STAGE_SMP_BINDINGS);
-        SOKOL_ASSERT(smp->d3d11.smp);
-        ID3D11SamplerState* d3d11_smp = smp->d3d11.smp;
-        switch (stage) {
-            case SG_SHADERSTAGE_VERTEX: _sg.d3d11.bnd.vs_smps[d3d11_slot] = d3d11_smp; break;
-            case SG_SHADERSTAGE_FRAGMENT: _sg.d3d11.bnd.fs_smps[d3d11_slot] = d3d11_smp; break;
-            case SG_SHADERSTAGE_COMPUTE: _sg.d3d11.bnd.cs_smps[d3d11_slot] = d3d11_smp; break;
-            default: SOKOL_UNREACHABLE;
-        }
-    }
-    if (is_compute) {
-        SOKOL_ASSERT(_sg.limits.d3d11_max_unordered_access_views <= _SG_D3D11_MAX_STAGE_UAV_BINDINGS);
-        _sg_d3d11_CSSetUnorderedAccessViews(_sg.d3d11.ctx, 0, (UINT)_sg.limits.d3d11_max_unordered_access_views, _sg.d3d11.bnd.cs_uavs, NULL);
-        _sg_d3d11_CSSetShaderResources(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SRV_BINDINGS, _sg.d3d11.bnd.cs_srvs);
-        _sg_d3d11_CSSetSamplers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SMP_BINDINGS, _sg.d3d11.bnd.cs_smps);
-        _sg_stats_inc(d3d11.bindings.num_cs_set_shader_resources);
-        _sg_stats_inc(d3d11.bindings.num_cs_set_samplers);
-        _sg_stats_inc(d3d11.bindings.num_cs_set_unordered_access_views);
-    } else {
-        _sg_d3d11_IASetVertexBuffers(_sg.d3d11.ctx, 0, SG_MAX_VERTEXBUFFER_BINDSLOTS, _sg.d3d11.bnd.vbs, bnd->pip->d3d11.vb_strides, _sg.d3d11.bnd.vb_offsets);
-        _sg_d3d11_IASetIndexBuffer(_sg.d3d11.ctx, d3d11_ib, bnd->pip->d3d11.index_format, (UINT)bnd->ib_offset);
-        _sg_d3d11_VSSetShaderResources(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SRV_BINDINGS, _sg.d3d11.bnd.vs_srvs);
-        _sg_d3d11_PSSetShaderResources(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SRV_BINDINGS, _sg.d3d11.bnd.fs_srvs);
-        _sg_d3d11_VSSetSamplers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SMP_BINDINGS, _sg.d3d11.bnd.vs_smps);
-        _sg_d3d11_PSSetSamplers(_sg.d3d11.ctx, 0, _SG_D3D11_MAX_STAGE_SMP_BINDINGS, _sg.d3d11.bnd.fs_smps);
-        _sg_stats_inc(d3d11.bindings.num_ia_set_vertex_buffers);
-        _sg_stats_inc(d3d11.bindings.num_ia_set_index_buffer);
-        _sg_stats_inc(d3d11.bindings.num_vs_set_shader_resources);
-        _sg_stats_inc(d3d11.bindings.num_ps_set_shader_resources);
-        _sg_stats_inc(d3d11.bindings.num_vs_set_samplers);
-        _sg_stats_inc(d3d11.bindings.num_ps_set_samplers);
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_apply_uniforms(int ub_slot, const sg_range* data) {
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT((ub_slot >= 0) && (ub_slot < SG_MAX_UNIFORMBLOCK_BINDSLOTS));
-    const _sg_pipeline_t* pip = _sg_pipeline_ref_ptr(&_sg.cur_pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    SOKOL_ASSERT(data->size == shd->cmn.uniform_blocks[ub_slot].size);
-
-    ID3D11Buffer* cbuf = shd->d3d11.all_cbufs[ub_slot];
-    SOKOL_ASSERT(cbuf);
-    _sg_d3d11_UpdateSubresource(_sg.d3d11.ctx, (ID3D11Resource*)cbuf, 0, NULL, data->ptr, 0, 0);
-    _sg_stats_inc(d3d11.uniforms.num_update_subresource);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_draw(int base_element, int num_elements, int num_instances, int base_vertex, int base_instance) {
-    const bool use_instanced_draw = (num_instances > 1) || (_sg.use_instanced_draw);
-    if (_sg.use_indexed_draw) {
-        if (use_instanced_draw) {
-            _sg_d3d11_DrawIndexedInstanced(_sg.d3d11.ctx,
-                (UINT)num_elements,
-                (UINT)num_instances,
-                (UINT)base_element,
-                base_vertex,
-                (UINT)base_instance);
-            _sg_stats_inc(d3d11.draw.num_draw_indexed_instanced);
-        } else {
-            _sg_d3d11_DrawIndexed(_sg.d3d11.ctx, (UINT)num_elements, (UINT)base_element, base_vertex);
-            _sg_stats_inc(d3d11.draw.num_draw_indexed);
-        }
-    } else {
-        if (use_instanced_draw) {
-            _sg_d3d11_DrawInstanced(_sg.d3d11.ctx,
-                (UINT)num_elements,
-                (UINT)num_instances,
-                (UINT)base_element,
-                (UINT)base_instance);
-            _sg_stats_inc(d3d11.draw.num_draw_instanced);
-        } else {
-            _sg_d3d11_Draw(_sg.d3d11.ctx, (UINT)num_elements, (UINT)base_element);
-            _sg_stats_inc(d3d11.draw.num_draw);
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_dispatch(int num_groups_x, int num_groups_y, int num_groups_z) {
-    _sg_d3d11_Dispatch(_sg.d3d11.ctx, (UINT)num_groups_x, (UINT)num_groups_y, (UINT)num_groups_z);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_commit(void) {
-    // empty
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_update_buffer(_sg_buffer_t* buf, const sg_range* data) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    void* mapped_ptr = _sg_d3d11_map_buffer(buf, D3D11_MAP_WRITE_DISCARD);
-    if (mapped_ptr) {
-        memcpy(mapped_ptr, data->ptr, data->size);
-        _sg_d3d11_unmap_buffer(buf);
-    } else {
-        _SG_ERROR(D3D11_MAP_FOR_UPDATE_BUFFER_FAILED);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_append_buffer(_sg_buffer_t* buf, const sg_range* data, bool new_frame) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT(buf->d3d11.buf);
-    D3D11_MAP d3d11_map_type = new_frame ? D3D11_MAP_WRITE_DISCARD : D3D11_MAP_WRITE_NO_OVERWRITE;
-    void* mapped_ptr = _sg_d3d11_map_buffer(buf, d3d11_map_type);
-    if (mapped_ptr) {
-        uint8_t* dst_ptr = (uint8_t*)mapped_ptr + buf->cmn.append_pos;
-        memcpy(dst_ptr, data->ptr, data->size);
-        _sg_d3d11_unmap_buffer(buf);
-    } else {
-        _SG_ERROR(D3D11_MAP_FOR_APPEND_BUFFER_FAILED);
-    }
-}
-
-// see: https://learn.microsoft.com/en-us/windows/win32/direct3d11/overviews-direct3d-11-resources-subresources
-// also see: https://learn.microsoft.com/en-us/windows/win32/api/d3d11/nf-d3d11-d3d11calcsubresource
-_SOKOL_PRIVATE void _sg_d3d11_update_image(_sg_image_t* img, const sg_image_data* data) {
-    SOKOL_ASSERT(img && data);
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT(img->d3d11.res);
-    const int num_slices = (img->cmn.type == SG_IMAGETYPE_3D) ? 1 : img->cmn.num_slices;
-    const int num_depth_slices = (img->cmn.type == SG_IMAGETYPE_3D) ? img->cmn.num_slices : 1;
-    UINT subres_index = 0;
-    HRESULT hr;
-    D3D11_MAPPED_SUBRESOURCE d3d11_msr;
-    for (int slice_index = 0; slice_index < num_slices; slice_index++) {
-        for (int mip_index = 0; mip_index < img->cmn.num_mipmaps; mip_index++, subres_index++) {
-            SOKOL_ASSERT(subres_index < _SG_D3D11_MAX_TEXTURE_SUBRESOURCES);
-            const int mip_width = _sg_miplevel_dim(img->cmn.width, mip_index);
-            const int mip_height = _sg_miplevel_dim(img->cmn.height, mip_index);
-            const int src_row_pitch = _sg_row_pitch(img->cmn.pixel_format, mip_width, 1);
-            const int src_depth_pitch = _sg_surface_pitch(img->cmn.pixel_format, mip_width, mip_height, 1);
-            const sg_range* miplevel_data = &(data->mip_levels[mip_index]);
-            const size_t slice_size = miplevel_data->size / (size_t)num_slices;
-            SOKOL_ASSERT(slice_size == (size_t)(src_depth_pitch * num_depth_slices));
-            const size_t slice_offset = slice_size * (size_t)slice_index;
-            const uint8_t* slice_ptr = ((const uint8_t*)miplevel_data->ptr) + slice_offset;
-            hr = _sg_d3d11_Map(_sg.d3d11.ctx, img->d3d11.res, subres_index, D3D11_MAP_WRITE_DISCARD, 0, &d3d11_msr);
-            _sg_stats_inc(d3d11.num_map);
-            if (SUCCEEDED(hr)) {
-                const uint8_t* src_ptr = slice_ptr;
-                uint8_t* dst_ptr = (uint8_t*)d3d11_msr.pData;
-                for (int depth_index = 0; depth_index < num_depth_slices; depth_index++) {
-                    if (src_row_pitch == (int)d3d11_msr.RowPitch) {
-                        const size_t copy_size = slice_size / (size_t)num_depth_slices;
-                        SOKOL_ASSERT((copy_size * (size_t)num_depth_slices) == slice_size);
-                        memcpy(dst_ptr, src_ptr, copy_size);
-                    } else {
-                        SOKOL_ASSERT(src_row_pitch < (int)d3d11_msr.RowPitch);
-                        const uint8_t* src_row_ptr = src_ptr;
-                        uint8_t* dst_row_ptr = dst_ptr;
-                        for (int row_index = 0; row_index < mip_height; row_index++) {
-                            memcpy(dst_row_ptr, src_row_ptr, (size_t)src_row_pitch);
-                            src_row_ptr += src_row_pitch;
-                            dst_row_ptr += d3d11_msr.RowPitch;
-                        }
-                    }
-                    src_ptr += src_depth_pitch;
-                    dst_ptr += d3d11_msr.DepthPitch;
-                }
-                _sg_d3d11_Unmap(_sg.d3d11.ctx, img->d3d11.res, subres_index);
-                _sg_stats_inc(d3d11.num_unmap);
-            } else {
-                _SG_ERROR(D3D11_MAP_FOR_UPDATE_IMAGE_FAILED);
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_write_miplevel_data(const _sg_image_t* img,
-    ID3D11Resource* d3d11_res,
-    const uint8_t* src_ptr,
-    size_t src_size,
-    size_t src_offset,
-    int src_bytes_per_row,
-    int src_bytes_per_slice,
-    int mip_level,
-    int x,
-    int y,
-    int slice,
-    int width,
-    int height,
-    int num_slices)
-{
-    SOKOL_ASSERT(img);
-    SOKOL_ASSERT(d3d11_res);
-    SOKOL_ASSERT(src_ptr);
-    SOKOL_ASSERT(src_size > 0);
-    SOKOL_ASSERT(src_bytes_per_row > 0);
-    SOKOL_ASSERT(src_bytes_per_slice > 0);
-    SOKOL_ASSERT((mip_level >= 0) && (mip_level < img->cmn.num_mipmaps));
-    SOKOL_ASSERT((x >= 0) && (x < _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((y >= 0) && (y < _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((slice >= 0) && (slice < img->cmn.num_slices));
-    SOKOL_ASSERT((width > 0) && (x + width <= _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((height > 0) && (y + height <= _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((num_slices > 0) && (slice + num_slices <= img->cmn.num_slices));
-    SOKOL_ASSERT((src_offset + (size_t)src_bytes_per_slice * (size_t)num_slices) <= src_size);
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_row, _sg_block_bytesize(img->cmn.pixel_format)));
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_slice, src_bytes_per_row));
-    _SOKOL_UNUSED(src_size);
-
-    const UINT d3d11_src_row_pitch = (UINT)src_bytes_per_row;
-    UINT d3d11_src_depth_pitch = 0;
-    int d3d11_slice = 0;
-    int d3d11_num_slices = 0;
-    _SG_STRUCT(D3D11_BOX, d3d11_dst_box);
-    d3d11_dst_box.left = (UINT)x;
-    d3d11_dst_box.right = (UINT)(x + width);
-    d3d11_dst_box.top = (UINT)y;
-    d3d11_dst_box.bottom = (UINT)(y + height);
-    if (img->cmn.type == SG_IMAGETYPE_3D) {
-        d3d11_slice = 0;
-        d3d11_num_slices = 1;
-        d3d11_dst_box.front = (UINT)slice;
-        d3d11_dst_box.back = (UINT)(slice + num_slices);
-        d3d11_src_depth_pitch = (UINT)src_bytes_per_slice;
-    } else {
-        d3d11_slice = slice;
-        d3d11_num_slices = num_slices;
-        d3d11_dst_box.front = 0;
-        d3d11_dst_box.back = 1;
-        d3d11_src_depth_pitch = 0;
-    }
-    for (int i = 0; i < d3d11_num_slices; i++) {
-        const void* d3d11_src_ptr = (void*)(src_ptr + src_offset + i * src_bytes_per_slice);
-        const UINT d3d11_subres = _sg_d3d11_calcsubresource((UINT)mip_level, (UINT)(d3d11_slice + i), (UINT)img->cmn.num_mipmaps);
-        _sg_d3d11_UpdateSubresource(_sg.d3d11.ctx,
-            d3d11_res,
-            d3d11_subres,
-            &d3d11_dst_box,
-            d3d11_src_ptr,
-            d3d11_src_row_pitch,
-            d3d11_src_depth_pitch);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_write_buffer_transient(_sg_buffer_t* buf, const sg_write_buffer_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_transient);
-    SOKOL_ASSERT(desc->src.data.ptr && (desc->src.data.size > 0));
-    SOKOL_ASSERT((desc->dst.offset + desc->size) <= (size_t)buf->cmn.size);
-    SOKOL_ASSERT((desc->src.offset + desc->size) <= desc->src.data.size);
-    const D3D11_MAP d3d11_map_type = first_time_in_frame ? D3D11_MAP_WRITE_DISCARD : D3D11_MAP_WRITE_NO_OVERWRITE;
-    void* mapped_ptr = _sg_d3d11_map_buffer(buf, d3d11_map_type);
-    if (mapped_ptr) {
-        uint8_t* dst_ptr = (uint8_t*)mapped_ptr + desc->dst.offset;
-        const uint8_t* src_ptr = (uint8_t*)desc->src.data.ptr + desc->src.offset;
-        memcpy(dst_ptr, src_ptr, desc->size);
-        _sg_d3d11_unmap_buffer(buf);
-    } else {
-        _SG_ERROR(D3D11_MAP_FOR_WRITE_BUFFER_TRANSIENT_FAILED);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_write_buffer_unsealed(_sg_buffer_t* buf, const sg_write_buffer_desc* desc) {
-    SOKOL_ASSERT(_sg.d3d11.ctx);
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_unsealed);
-    SOKOL_ASSERT(desc->src.data.ptr && (desc->src.data.size > 0));
-    SOKOL_ASSERT((desc->dst.offset + desc->size) <= (size_t)buf->cmn.size);
-    SOKOL_ASSERT((desc->src.offset + desc->size) <= desc->src.data.size);
-    ID3D11Resource* d3d11_buf = (ID3D11Resource*)buf->d3d11.buf;
-    SOKOL_ASSERT(d3d11_buf);
-    _SG_STRUCT(D3D11_BOX, d3d11_dst_box);
-    d3d11_dst_box.left = (UINT)desc->dst.offset;
-    d3d11_dst_box.right = d3d11_dst_box.left + (UINT)desc->size;
-    d3d11_dst_box.back = 1;
-    d3d11_dst_box.bottom = 1;
-    const void* d3d11_src_ptr = (void*)(((uint8_t*)desc->src.data.ptr) + desc->src.offset);
-    _sg_d3d11_UpdateSubresource(_sg.d3d11.ctx, d3d11_buf, 0, &d3d11_dst_box, d3d11_src_ptr, 0, 0);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_write_image_transient(_sg_image_t* img, const sg_write_image_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_transient);
-    _SOKOL_UNUSED(first_time_in_frame);
-    // NOTE: not using map/unmap but copy-sub-resource for write-transient textures is intended!
-    ID3D11Resource* d3d11_res = img->d3d11.res;
-    _sg_d3d11_write_miplevel_data(img, d3d11_res,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices);
-}
-
-_SOKOL_PRIVATE void _sg_d3d11_write_image_unsealed(_sg_image_t* img, const sg_write_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_unsealed);
-    ID3D11Resource* d3d11_res = img->d3d11.res;
-    _sg_d3d11_write_miplevel_data(img, d3d11_res,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices);
-}
-
-// ███    ███ ███████ ████████  █████  ██          ██████   █████   ██████ ██   ██ ███████ ███    ██ ██████
-// ████  ████ ██         ██    ██   ██ ██          ██   ██ ██   ██ ██      ██  ██  ██      ████   ██ ██   ██
-// ██ ████ ██ █████      ██    ███████ ██          ██████  ███████ ██      █████   █████   ██ ██  ██ ██   ██
-// ██  ██  ██ ██         ██    ██   ██ ██          ██   ██ ██   ██ ██      ██  ██  ██      ██  ██ ██ ██   ██
-// ██      ██ ███████    ██    ██   ██ ███████     ██████  ██   ██  ██████ ██   ██ ███████ ██   ████ ██████
-//
-// >>metal backend
 #elif defined(SOKOL_METAL)
 #pragma clang diagnostic push
 // silence Intel Mac deprecations for now
@@ -15498,10 +12420,10 @@ _SOKOL_PRIVATE MTLResourceOptions _sg_mtl_resource_options_storage_mode_managed_
     } else {
         return MTLResourceStorageModeManaged;
     }
-    #else
+#else
         // MTLResourceStorageModeManaged is not even defined on iOS SDK
         return MTLResourceStorageModeShared;
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE MTLResourceOptions _sg_mtl_buffer_resource_options(const sg_buffer_usage* usage) {
@@ -15624,7 +12546,7 @@ _SOKOL_PRIVATE MTLPixelFormat _sg_mtl_pixel_format(sg_pixel_format fmt) {
         case SG_PIXELFORMAT_BC6H_RGBUF:             return MTLPixelFormatBC6H_RGBUfloat;
         case SG_PIXELFORMAT_BC7_RGBA:               return MTLPixelFormatBC7_RGBAUnorm;
         case SG_PIXELFORMAT_BC7_SRGBA:              return MTLPixelFormatBC7_RGBAUnorm_sRGB;
-        #else
+#else
         case SG_PIXELFORMAT_ETC2_RGB8:              return MTLPixelFormatETC2_RGB8;
         case SG_PIXELFORMAT_ETC2_SRGB8:             return MTLPixelFormatETC2_RGB8_sRGB;
         case SG_PIXELFORMAT_ETC2_RGB8A1:            return MTLPixelFormatETC2_RGB8A1;
@@ -15636,7 +12558,7 @@ _SOKOL_PRIVATE MTLPixelFormat _sg_mtl_pixel_format(sg_pixel_format fmt) {
         case SG_PIXELFORMAT_EAC_RG11SN:             return MTLPixelFormatEAC_RG11Snorm;
         case SG_PIXELFORMAT_ASTC_4x4_RGBA:          return MTLPixelFormatASTC_4x4_LDR;
         case SG_PIXELFORMAT_ASTC_4x4_SRGBA:         return MTLPixelFormatASTC_4x4_sRGB;
-        #endif
+#endif
         default: return MTLPixelFormatInvalid;
     }
 }
@@ -15963,10 +12885,10 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
     #elif defined(_SG_TARGET_IOS)
         #if defined(_SG_TARGET_IOS_SIMULATOR)
             _sg.backend = SG_BACKEND_METAL_SIMULATOR;
-        #else
+#else
             _sg.backend = SG_BACKEND_METAL_IOS;
-        #endif
-    #endif
+#endif
+#endif
     _sg.features.origin_top_left = true;
     _sg.features.mrt_independent_blend_state = true;
     _sg.features.mrt_independent_write_mask = true;
@@ -15988,9 +12910,9 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
                 _sg.features.image_clamp_to_border = [_sg.mtl.device supportsFamily:MTLGPUFamilyMetal3];
             }
         }
-        #endif
+#endif
     }
-    #endif
+#endif
 
     #if defined(_SG_TARGET_MACOS)
         _sg.limits.max_image_size_2d = 16 * 1024;
@@ -15999,7 +12921,7 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg.limits.max_image_size_array = 16 * 1024;
         _sg.limits.max_image_array_layers = 2 * 1024;
         _sg.limits.max_texture_bindings_per_stage = _sg_min(128, SG_MAX_VIEW_BINDSLOTS);
-    #else
+#else
         // FIXME: newer iOS devices support 16k textures
         _sg.limits.max_image_size_2d = 8 * 1024;
         _sg.limits.max_image_size_cube = 8 * 1024;
@@ -16007,7 +12929,7 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg.limits.max_image_size_array = 8 * 1024;
         _sg.limits.max_image_array_layers = 2 * 1024;
         _sg.limits.max_texture_bindings_per_stage = _sg_min(96, SG_MAX_VIEW_BINDSLOTS); // since iPhone8
-    #endif
+#endif
     _sg.limits.max_storage_image_bindings_per_stage = _sg.limits.max_texture_bindings_per_stage;    // shared with texture bindings
     _sg.limits.max_storage_buffer_bindings_per_stage = _sg_min(_SG_MTL_MAX_STAGE_BUFFER_BINDINGS - (SG_MAX_VERTEXBUFFER_BINDSLOTS + SG_MAX_UNIFORMBLOCK_BINDSLOTS), SG_MAX_VIEW_BINDSLOTS);
     _sg.limits.max_color_attachments = _sg_min(8, SG_MAX_COLOR_ATTACHMENTS);
@@ -16020,10 +12942,10 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
     #if defined(_SG_TARGET_MACOS)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16SN]);
-    #else
+#else
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_R16]);
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_R16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_R16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_R16SI]);
     _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16F]);
@@ -16035,16 +12957,16 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
     _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R32SI]);
     #if defined(_SG_TARGET_MACOS)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R32F]);
-    #else
+#else
         _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_R32F]);
-    #endif
+#endif
     #if defined(_SG_TARGET_MACOS)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16SN]);
-    #else
+#else
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_RG16]);
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_RG16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG16SI]);
     _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16F]);
@@ -16061,23 +12983,23 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_RGB9E5]);
         _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG32UI]);
         _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RG32SI]);
-    #else
+#else
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGB9E5]);
         _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG32UI]);
         _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG32SI]);
-    #endif
+#endif
     #if defined(_SG_TARGET_MACOS)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG32F]);
-    #else
+#else
         _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RG32F]);
-    #endif
+#endif
     #if defined(_SG_TARGET_MACOS)
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16SN]);
-    #else
+#else
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_RGBA16]);
         _sg_pixelformat_sfbr(&_sg.formats[SG_PIXELFORMAT_RGBA16SN]);
-    #endif
+#endif
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA16UI]);
     _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA16SI]);
     _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16F]);
@@ -16085,11 +13007,11 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA32UI]);
         _sg_pixelformat_srm(&_sg.formats[SG_PIXELFORMAT_RGBA32SI]);
         _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA32F]);
-    #else
+#else
         _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32UI]);
         _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32SI]);
         _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32F]);
-    #endif
+#endif
     _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH]);
     _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH_STENCIL]);
     #if defined(_SG_TARGET_MACOS)
@@ -16105,7 +13027,7 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC6H_RGBUF]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC7_RGBA]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC7_SRGBA]);
-    #else
+#else
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_RGB8]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_SRGB8]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_RGB8A1]);
@@ -16117,7 +13039,7 @@ _SOKOL_PRIVATE void _sg_mtl_init_caps(void) {
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_EAC_RG11SN]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ASTC_4x4_RGBA]);
         _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ASTC_4x4_SRGBA]);
-    #endif
+#endif
 
     // compute shader access
     _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R8]);
@@ -16182,7 +13104,7 @@ _SOKOL_PRIVATE void _sg_mtl_setup_backend(const sg_desc* desc) {
         ];
         #if defined(SOKOL_DEBUG)
             _sg.mtl.uniform_buffers[i].label = [NSString stringWithFormat:@"sg-uniform-buffer.%d", i];
-        #endif
+#endif
     }
 
     if (desc->metal.force_managed_storage_mode) {
@@ -16199,9 +13121,9 @@ _SOKOL_PRIVATE void _sg_mtl_setup_backend(const sg_desc* desc) {
     } else {
         #if defined(_SG_TARGET_MACOS)
             _sg.mtl.use_shared_storage_mode = false;
-        #else
+#else
             _sg.mtl.use_shared_storage_mode = true;
-        #endif
+#endif
     }
     _sg_mtl_init_caps();
 }
@@ -16262,7 +13184,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_buffer(_sg_buffer_t* buf, const 
             if (desc->label) {
                 mtl_buf.label = [NSString stringWithFormat:@"%s.%d", desc->label, slot];
             }
-        #endif
+#endif
         buf->mtl.buf[slot] = _sg_mtl_add_resource(mtl_buf);
         _SG_OBJC_RELEASE(mtl_buf);
     }
@@ -16289,9 +13211,9 @@ _SOKOL_PRIVATE void _sg_mtl_commit_write_range(_sg_buffer_t* buf) {
             [mtl_buf didModifyRange:ns_range];
         }
     }
-    #else
+#else
     _SOKOL_UNUSED(buf);
-    #endif
+#endif
     // NOTE: write_range is not reset here, but instead in _sg_mtl_write_buffer_transient().
     // This is because the _sg_mtl_commit_write_range may never actually be called in
     // a frame (either because the buffer isn't used, or because the frame's swapchain is invalid)
@@ -16467,7 +13389,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_image(_sg_image_t* img, const sg
             if (desc->label) {
                 mtl_tex.label = [NSString stringWithFormat:@"%s.%d", desc->label, slot];
             }
-        #endif
+#endif
         img->mtl.tex[slot] = _sg_mtl_add_resource(mtl_tex);
         _SG_OBJC_RELEASE(mtl_tex);
     }
@@ -16519,7 +13441,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_sampler(_sg_sampler_t* smp, cons
             if (desc->label) {
                 mtl_desc.label = [NSString stringWithUTF8String:desc->label];
             }
-        #endif
+#endif
         mtl_smp = [_sg.mtl.device newSamplerStateWithDescriptor:mtl_desc];
         _SG_OBJC_RELEASE(mtl_desc);
         if (nil == mtl_smp) {
@@ -16582,10 +13504,10 @@ _SOKOL_PRIVATE bool _sg_mtl_create_shader_func(const sg_shader_function* func, c
         SOKOL_ASSERT(label_ext);
         mtl_lib.label = [NSString stringWithFormat:@"%s.%s", label, label_ext];
     }
-    #else
+#else
     _SOKOL_UNUSED(label);
     _SOKOL_UNUSED(label_ext);
-    #endif
+#endif
     SOKOL_ASSERT(func->entry);
     id<MTLFunction> mtl_func = [mtl_lib newFunctionWithName:[NSString stringWithUTF8String:func->entry]];
     if (mtl_func == nil) {
@@ -16737,7 +13659,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_pipeline(_sg_pipeline_t* pip, co
             if (desc->label) {
                 cp_desc.label = [NSString stringWithFormat:@"%s", desc->label];
             }
-        #endif
+#endif
         id<MTLComputePipelineState> mtl_cps = [_sg.mtl.device
             newComputePipelineStateWithDescriptor:cp_desc
             options:MTLPipelineOptionNone
@@ -16848,7 +13770,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_pipeline(_sg_pipeline_t* pip, co
             if (desc->label) {
                 rp_desc.label = [NSString stringWithFormat:@"%s", desc->label];
             }
-        #endif
+#endif
         NSError* err = NULL;
         id<MTLRenderPipelineState> mtl_rps = [_sg.mtl.device newRenderPipelineStateWithDescriptor:rp_desc error:&err];
         _SG_OBJC_RELEASE(rp_desc);
@@ -16887,7 +13809,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_pipeline(_sg_pipeline_t* pip, co
             if (desc->label) {
                 ds_desc.label = [NSString stringWithFormat:@"%s.dss", desc->label];
             }
-        #endif
+#endif
         id<MTLDepthStencilState> mtl_dss = [_sg.mtl.device newDepthStencilStateWithDescriptor:ds_desc];
         _SG_OBJC_RELEASE(ds_desc);
         if (nil == mtl_dss) {
@@ -16927,7 +13849,7 @@ _SOKOL_PRIVATE sg_resource_state _sg_mtl_create_view(_sg_view_t* view, const sg_
                 if (desc->label) {
                     mtl_tex_view.label = [NSString stringWithFormat:@"%s.%d", desc->label, slot];
                 }
-            #endif
+#endif
             view->mtl.tex_view[slot] = _sg_mtl_add_resource(mtl_tex_view);
             _SG_OBJC_RELEASE(mtl_tex_view);
         }
@@ -16986,7 +13908,7 @@ _SOKOL_PRIVATE void _sg_mtl_begin_compute_pass(const sg_pass* pass) {
     if (pass->label) {
         _sg.mtl.compute_cmd_encoder.label = [NSString stringWithUTF8String:pass->label];
     }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_mtl_begin_render_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
@@ -17146,7 +14068,7 @@ _SOKOL_PRIVATE void _sg_mtl_begin_render_pass(const sg_pass* pass, const _sg_att
     if (pass->label) {
         _sg.mtl.render_cmd_encoder.label = [NSString stringWithUTF8String:pass->label];
     }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_mtl_begin_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
@@ -17663,7 +14585,7 @@ _SOKOL_PRIVATE void _sg_mtl_update_buffer(_sg_buffer_t* buf, const sg_range* dat
     if (_sg_mtl_resource_options_storage_mode_managed_or_shared() == MTLResourceStorageModeManaged) {
         [mtl_buf didModifyRange:NSMakeRange(0, data->size)];
     }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_mtl_append_buffer(_sg_buffer_t* buf, const sg_range* data, bool new_frame) {
@@ -17681,7 +14603,7 @@ _SOKOL_PRIVATE void _sg_mtl_append_buffer(_sg_buffer_t* buf, const sg_range* dat
     if (_sg_mtl_resource_options_storage_mode_managed_or_shared() == MTLResourceStorageModeManaged) {
         [mtl_buf didModifyRange:NSMakeRange((NSUInteger)buf->cmn.append_pos, (NSUInteger)data->size)];
     }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_mtl_update_image(_sg_image_t* img, const sg_image_data* data) {
@@ -17808,5493 +14730,6 @@ _SOKOL_PRIVATE void _sg_mtl_pop_debug_group(void) {
 //
 // >>webgpu
 // >>wgpu
-#elif defined(SOKOL_WGPU)
-
-_SOKOL_PRIVATE WGPUStringView _sg_wgpu_stringview(const char* str) {
-    WGPUStringView res;
-    if (str) {
-        res.data = str;
-        res.length = strlen(str);
-    } else {
-        res.data = 0;
-        res.length = 0;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE WGPUOptionalBool _sg_wgpu_optional_bool(bool b) {
-    return b ? WGPUOptionalBool_True : WGPUOptionalBool_False;
-}
-
-_SOKOL_PRIVATE WGPUBufferUsage _sg_wgpu_buffer_usage(const sg_buffer_usage* usg) {
-    int res = 0;
-    if (usg->vertex_buffer) {
-        res |= (int)WGPUBufferUsage_Vertex;
-    }
-    if (usg->index_buffer) {
-        res |= (int)WGPUBufferUsage_Index;
-    }
-    if (usg->storage_buffer) {
-        res |= (int)WGPUBufferUsage_Storage;
-    }
-    if (!usg->immutable) {
-        res |= (int)WGPUBufferUsage_CopyDst;
-    }
-    return (WGPUBufferUsage)res;
-}
-
-_SOKOL_PRIVATE WGPULoadOp _sg_wgpu_load_op(WGPUTextureView view, sg_load_action a) {
-    if (0 == view) {
-        return WGPULoadOp_Undefined;
-    } else switch (a) {
-        case SG_LOADACTION_CLEAR:
-        case SG_LOADACTION_DONTCARE:
-            return WGPULoadOp_Clear;
-        case SG_LOADACTION_LOAD:
-            return WGPULoadOp_Load;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPULoadOp_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUStoreOp _sg_wgpu_store_op(WGPUTextureView view, sg_store_action a) {
-    if (0 == view) {
-        return WGPUStoreOp_Undefined;
-    } else switch (a) {
-        case SG_STOREACTION_STORE:
-            return WGPUStoreOp_Store;
-        case SG_STOREACTION_DONTCARE:
-            return WGPUStoreOp_Discard;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUStoreOp_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUTextureViewDimension _sg_wgpu_texture_view_dimension(sg_image_type t) {
-    switch (t) {
-        case SG_IMAGETYPE_2D:       return WGPUTextureViewDimension_2D;
-        case SG_IMAGETYPE_CUBE:     return WGPUTextureViewDimension_Cube;
-        case SG_IMAGETYPE_3D:       return WGPUTextureViewDimension_3D;
-        case SG_IMAGETYPE_ARRAY:    return WGPUTextureViewDimension_2DArray;
-        default: SOKOL_UNREACHABLE; return WGPUTextureViewDimension_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUTextureViewDimension _sg_wgpu_attachment_view_dimension(sg_image_type t) {
-    switch (t) {
-        case SG_IMAGETYPE_2D:       return WGPUTextureViewDimension_2D;
-        case SG_IMAGETYPE_CUBE:     return WGPUTextureViewDimension_2DArray; // not a bug
-        case SG_IMAGETYPE_3D:       return WGPUTextureViewDimension_2D; // not a bug
-        case SG_IMAGETYPE_ARRAY:    return WGPUTextureViewDimension_2DArray;
-        default: SOKOL_UNREACHABLE; return WGPUTextureViewDimension_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUTextureDimension _sg_wgpu_texture_dimension(sg_image_type t) {
-    if (SG_IMAGETYPE_3D == t) {
-        return WGPUTextureDimension_3D;
-    } else {
-        return WGPUTextureDimension_2D;
-    }
-}
-
-_SOKOL_PRIVATE WGPUTextureSampleType _sg_wgpu_texture_sample_type(sg_image_sample_type t, bool msaa) {
-    switch (t) {
-        case SG_IMAGESAMPLETYPE_FLOAT:  return msaa ? WGPUTextureSampleType_UnfilterableFloat : WGPUTextureSampleType_Float;
-        case SG_IMAGESAMPLETYPE_DEPTH:  return WGPUTextureSampleType_Depth;
-        case SG_IMAGESAMPLETYPE_SINT:   return WGPUTextureSampleType_Sint;
-        case SG_IMAGESAMPLETYPE_UINT:   return WGPUTextureSampleType_Uint;
-        case SG_IMAGESAMPLETYPE_UNFILTERABLE_FLOAT: return WGPUTextureSampleType_UnfilterableFloat;
-        default: SOKOL_UNREACHABLE;     return WGPUTextureSampleType_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUSamplerBindingType _sg_wgpu_sampler_binding_type(sg_sampler_type t) {
-    switch (t) {
-        case SG_SAMPLERTYPE_FILTERING: return WGPUSamplerBindingType_Filtering;
-        case SG_SAMPLERTYPE_COMPARISON: return WGPUSamplerBindingType_Comparison;
-        case SG_SAMPLERTYPE_NONFILTERING: return WGPUSamplerBindingType_NonFiltering;
-        default: SOKOL_UNREACHABLE; return WGPUSamplerBindingType_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUAddressMode _sg_wgpu_sampler_address_mode(sg_wrap m) {
-    switch (m) {
-        case SG_WRAP_REPEAT:
-            return WGPUAddressMode_Repeat;
-        case SG_WRAP_CLAMP_TO_EDGE:
-        case SG_WRAP_CLAMP_TO_BORDER:
-            return WGPUAddressMode_ClampToEdge;
-        case SG_WRAP_MIRRORED_REPEAT:
-            return WGPUAddressMode_MirrorRepeat;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUAddressMode_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUFilterMode _sg_wgpu_sampler_minmag_filter(sg_filter f) {
-    switch (f) {
-        case SG_FILTER_NEAREST:
-            return WGPUFilterMode_Nearest;
-        case SG_FILTER_LINEAR:
-            return WGPUFilterMode_Linear;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUFilterMode_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUMipmapFilterMode _sg_wgpu_sampler_mipmap_filter(sg_filter f) {
-    switch (f) {
-        case SG_FILTER_NEAREST:
-            return WGPUMipmapFilterMode_Nearest;
-        case SG_FILTER_LINEAR:
-            return WGPUMipmapFilterMode_Linear;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUMipmapFilterMode_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUIndexFormat _sg_wgpu_indexformat(sg_index_type t) {
-    // NOTE: there's no WGPUIndexFormat_None
-    return (t == SG_INDEXTYPE_UINT16) ? WGPUIndexFormat_Uint16 : WGPUIndexFormat_Uint32;
-}
-
-_SOKOL_PRIVATE WGPUIndexFormat _sg_wgpu_stripindexformat(sg_primitive_type prim_type, sg_index_type idx_type) {
-    if (idx_type == SG_INDEXTYPE_NONE) {
-        return WGPUIndexFormat_Undefined;
-    } else if ((prim_type == SG_PRIMITIVETYPE_LINE_STRIP) || (prim_type == SG_PRIMITIVETYPE_TRIANGLE_STRIP)) {
-        return _sg_wgpu_indexformat(idx_type);
-    } else {
-        return WGPUIndexFormat_Undefined;
-    }
-}
-
-_SOKOL_PRIVATE WGPUVertexStepMode _sg_wgpu_stepmode(sg_vertex_step s) {
-    return (s == SG_VERTEXSTEP_PER_VERTEX) ? WGPUVertexStepMode_Vertex : WGPUVertexStepMode_Instance;
-}
-
-_SOKOL_PRIVATE WGPUVertexFormat _sg_wgpu_vertexformat(sg_vertex_format f) {
-    switch (f) {
-        case SG_VERTEXFORMAT_FLOAT:         return WGPUVertexFormat_Float32;
-        case SG_VERTEXFORMAT_FLOAT2:        return WGPUVertexFormat_Float32x2;
-        case SG_VERTEXFORMAT_FLOAT3:        return WGPUVertexFormat_Float32x3;
-        case SG_VERTEXFORMAT_FLOAT4:        return WGPUVertexFormat_Float32x4;
-        case SG_VERTEXFORMAT_INT:           return WGPUVertexFormat_Sint32;
-        case SG_VERTEXFORMAT_INT2:          return WGPUVertexFormat_Sint32x2;
-        case SG_VERTEXFORMAT_INT3:          return WGPUVertexFormat_Sint32x3;
-        case SG_VERTEXFORMAT_INT4:          return WGPUVertexFormat_Sint32x4;
-        case SG_VERTEXFORMAT_UINT:          return WGPUVertexFormat_Uint32;
-        case SG_VERTEXFORMAT_UINT2:         return WGPUVertexFormat_Uint32x2;
-        case SG_VERTEXFORMAT_UINT3:         return WGPUVertexFormat_Uint32x3;
-        case SG_VERTEXFORMAT_UINT4:         return WGPUVertexFormat_Uint32x4;
-        case SG_VERTEXFORMAT_BYTE4:         return WGPUVertexFormat_Sint8x4;
-        case SG_VERTEXFORMAT_BYTE4N:        return WGPUVertexFormat_Snorm8x4;
-        case SG_VERTEXFORMAT_UBYTE4:        return WGPUVertexFormat_Uint8x4;
-        case SG_VERTEXFORMAT_UBYTE4N:       return WGPUVertexFormat_Unorm8x4;
-        case SG_VERTEXFORMAT_SHORT2:        return WGPUVertexFormat_Sint16x2;
-        case SG_VERTEXFORMAT_SHORT2N:       return WGPUVertexFormat_Snorm16x2;
-        case SG_VERTEXFORMAT_USHORT2:       return WGPUVertexFormat_Uint16x2;
-        case SG_VERTEXFORMAT_USHORT2N:      return WGPUVertexFormat_Unorm16x2;
-        case SG_VERTEXFORMAT_SHORT4:        return WGPUVertexFormat_Sint16x4;
-        case SG_VERTEXFORMAT_SHORT4N:       return WGPUVertexFormat_Snorm16x4;
-        case SG_VERTEXFORMAT_USHORT4:       return WGPUVertexFormat_Uint16x4;
-        case SG_VERTEXFORMAT_USHORT4N:      return WGPUVertexFormat_Unorm16x4;
-        case SG_VERTEXFORMAT_UINT10_N2:     return WGPUVertexFormat_Unorm10_10_10_2;
-        case SG_VERTEXFORMAT_HALF2:         return WGPUVertexFormat_Float16x2;
-        case SG_VERTEXFORMAT_HALF4:         return WGPUVertexFormat_Float16x4;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUVertexFormat_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUPrimitiveTopology _sg_wgpu_topology(sg_primitive_type t) {
-    switch (t) {
-        case SG_PRIMITIVETYPE_POINTS:           return WGPUPrimitiveTopology_PointList;
-        case SG_PRIMITIVETYPE_LINES:            return WGPUPrimitiveTopology_LineList;
-        case SG_PRIMITIVETYPE_LINE_STRIP:       return WGPUPrimitiveTopology_LineStrip;
-        case SG_PRIMITIVETYPE_TRIANGLES:        return WGPUPrimitiveTopology_TriangleList;
-        case SG_PRIMITIVETYPE_TRIANGLE_STRIP:   return WGPUPrimitiveTopology_TriangleStrip;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUPrimitiveTopology_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUFrontFace _sg_wgpu_frontface(sg_face_winding fw) {
-    return (fw == SG_FACEWINDING_CCW) ? WGPUFrontFace_CCW : WGPUFrontFace_CW;
-}
-
-_SOKOL_PRIVATE WGPUCullMode _sg_wgpu_cullmode(sg_cull_mode cm) {
-    switch (cm) {
-        case SG_CULLMODE_NONE:      return WGPUCullMode_None;
-        case SG_CULLMODE_FRONT:     return WGPUCullMode_Front;
-        case SG_CULLMODE_BACK:      return WGPUCullMode_Back;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUCullMode_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUTextureFormat _sg_wgpu_textureformat(sg_pixel_format p) {
-    switch (p) {
-        case SG_PIXELFORMAT_NONE:           return WGPUTextureFormat_Undefined;
-        case SG_PIXELFORMAT_R8:             return WGPUTextureFormat_R8Unorm;
-        case SG_PIXELFORMAT_R8SN:           return WGPUTextureFormat_R8Snorm;
-        case SG_PIXELFORMAT_R8UI:           return WGPUTextureFormat_R8Uint;
-        case SG_PIXELFORMAT_R8SI:           return WGPUTextureFormat_R8Sint;
-        case SG_PIXELFORMAT_R16:            return WGPUTextureFormat_R16Unorm;
-        case SG_PIXELFORMAT_R16SN:          return WGPUTextureFormat_R16Snorm;
-        case SG_PIXELFORMAT_R16UI:          return WGPUTextureFormat_R16Uint;
-        case SG_PIXELFORMAT_R16SI:          return WGPUTextureFormat_R16Sint;
-        case SG_PIXELFORMAT_R16F:           return WGPUTextureFormat_R16Float;
-        case SG_PIXELFORMAT_RG8:            return WGPUTextureFormat_RG8Unorm;
-        case SG_PIXELFORMAT_RG8SN:          return WGPUTextureFormat_RG8Snorm;
-        case SG_PIXELFORMAT_RG8UI:          return WGPUTextureFormat_RG8Uint;
-        case SG_PIXELFORMAT_RG8SI:          return WGPUTextureFormat_RG8Sint;
-        case SG_PIXELFORMAT_R32UI:          return WGPUTextureFormat_R32Uint;
-        case SG_PIXELFORMAT_R32SI:          return WGPUTextureFormat_R32Sint;
-        case SG_PIXELFORMAT_R32F:           return WGPUTextureFormat_R32Float;
-        case SG_PIXELFORMAT_RG16:           return WGPUTextureFormat_RG16Unorm;
-        case SG_PIXELFORMAT_RG16SN:         return WGPUTextureFormat_RG16Snorm;
-        case SG_PIXELFORMAT_RG16UI:         return WGPUTextureFormat_RG16Uint;
-        case SG_PIXELFORMAT_RG16SI:         return WGPUTextureFormat_RG16Sint;
-        case SG_PIXELFORMAT_RG16F:          return WGPUTextureFormat_RG16Float;
-        case SG_PIXELFORMAT_RGBA8:          return WGPUTextureFormat_RGBA8Unorm;
-        case SG_PIXELFORMAT_SRGB8A8:        return WGPUTextureFormat_RGBA8UnormSrgb;
-        case SG_PIXELFORMAT_RGBA8SN:        return WGPUTextureFormat_RGBA8Snorm;
-        case SG_PIXELFORMAT_RGBA8UI:        return WGPUTextureFormat_RGBA8Uint;
-        case SG_PIXELFORMAT_RGBA8SI:        return WGPUTextureFormat_RGBA8Sint;
-        case SG_PIXELFORMAT_BGRA8:          return WGPUTextureFormat_BGRA8Unorm;
-        case SG_PIXELFORMAT_SBGR8A8:        return WGPUTextureFormat_BGRA8UnormSrgb;
-        case SG_PIXELFORMAT_RGB10A2:        return WGPUTextureFormat_RGB10A2Unorm;
-        case SG_PIXELFORMAT_RG11B10F:       return WGPUTextureFormat_RG11B10Ufloat;
-        case SG_PIXELFORMAT_RGB9E5:         return WGPUTextureFormat_RGB9E5Ufloat;
-        case SG_PIXELFORMAT_RG32UI:         return WGPUTextureFormat_RG32Uint;
-        case SG_PIXELFORMAT_RG32SI:         return WGPUTextureFormat_RG32Sint;
-        case SG_PIXELFORMAT_RG32F:          return WGPUTextureFormat_RG32Float;
-        case SG_PIXELFORMAT_RGBA16:         return WGPUTextureFormat_RGBA16Unorm;
-        case SG_PIXELFORMAT_RGBA16SN:       return WGPUTextureFormat_RGBA16Snorm;
-        case SG_PIXELFORMAT_RGBA16UI:       return WGPUTextureFormat_RGBA16Uint;
-        case SG_PIXELFORMAT_RGBA16SI:       return WGPUTextureFormat_RGBA16Sint;
-        case SG_PIXELFORMAT_RGBA16F:        return WGPUTextureFormat_RGBA16Float;
-        case SG_PIXELFORMAT_RGBA32UI:       return WGPUTextureFormat_RGBA32Uint;
-        case SG_PIXELFORMAT_RGBA32SI:       return WGPUTextureFormat_RGBA32Sint;
-        case SG_PIXELFORMAT_RGBA32F:        return WGPUTextureFormat_RGBA32Float;
-        case SG_PIXELFORMAT_DEPTH:          return WGPUTextureFormat_Depth32Float;
-        case SG_PIXELFORMAT_DEPTH_STENCIL:  return WGPUTextureFormat_Depth32FloatStencil8;
-        case SG_PIXELFORMAT_BC1_RGBA:       return WGPUTextureFormat_BC1RGBAUnorm;
-        case SG_PIXELFORMAT_BC2_RGBA:       return WGPUTextureFormat_BC2RGBAUnorm;
-        case SG_PIXELFORMAT_BC3_RGBA:       return WGPUTextureFormat_BC3RGBAUnorm;
-        case SG_PIXELFORMAT_BC3_SRGBA:      return WGPUTextureFormat_BC3RGBAUnormSrgb;
-        case SG_PIXELFORMAT_BC4_R:          return WGPUTextureFormat_BC4RUnorm;
-        case SG_PIXELFORMAT_BC4_RSN:        return WGPUTextureFormat_BC4RSnorm;
-        case SG_PIXELFORMAT_BC5_RG:         return WGPUTextureFormat_BC5RGUnorm;
-        case SG_PIXELFORMAT_BC5_RGSN:       return WGPUTextureFormat_BC5RGSnorm;
-        case SG_PIXELFORMAT_BC6H_RGBF:      return WGPUTextureFormat_BC6HRGBFloat;
-        case SG_PIXELFORMAT_BC6H_RGBUF:     return WGPUTextureFormat_BC6HRGBUfloat;
-        case SG_PIXELFORMAT_BC7_RGBA:       return WGPUTextureFormat_BC7RGBAUnorm;
-        case SG_PIXELFORMAT_BC7_SRGBA:      return WGPUTextureFormat_BC7RGBAUnormSrgb;
-        case SG_PIXELFORMAT_ETC2_RGB8:      return WGPUTextureFormat_ETC2RGB8Unorm;
-        case SG_PIXELFORMAT_ETC2_RGB8A1:    return WGPUTextureFormat_ETC2RGB8A1Unorm;
-        case SG_PIXELFORMAT_ETC2_RGBA8:     return WGPUTextureFormat_ETC2RGBA8Unorm;
-        case SG_PIXELFORMAT_ETC2_SRGB8:     return WGPUTextureFormat_ETC2RGB8UnormSrgb;
-        case SG_PIXELFORMAT_ETC2_SRGB8A8:   return WGPUTextureFormat_ETC2RGBA8UnormSrgb;
-        case SG_PIXELFORMAT_EAC_R11:        return WGPUTextureFormat_EACR11Unorm;
-        case SG_PIXELFORMAT_EAC_R11SN:      return WGPUTextureFormat_EACR11Snorm;
-        case SG_PIXELFORMAT_EAC_RG11:       return WGPUTextureFormat_EACRG11Unorm;
-        case SG_PIXELFORMAT_EAC_RG11SN:     return WGPUTextureFormat_EACRG11Snorm;
-        case SG_PIXELFORMAT_ASTC_4x4_RGBA:  return WGPUTextureFormat_ASTC4x4Unorm;
-        case SG_PIXELFORMAT_ASTC_4x4_SRGBA: return WGPUTextureFormat_ASTC4x4UnormSrgb;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUTextureFormat_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUCompareFunction _sg_wgpu_comparefunc(sg_compare_func f) {
-    switch (f) {
-        case SG_COMPAREFUNC_NEVER:          return WGPUCompareFunction_Never;
-        case SG_COMPAREFUNC_LESS:           return WGPUCompareFunction_Less;
-        case SG_COMPAREFUNC_EQUAL:          return WGPUCompareFunction_Equal;
-        case SG_COMPAREFUNC_LESS_EQUAL:     return WGPUCompareFunction_LessEqual;
-        case SG_COMPAREFUNC_GREATER:        return WGPUCompareFunction_Greater;
-        case SG_COMPAREFUNC_NOT_EQUAL:      return WGPUCompareFunction_NotEqual;
-        case SG_COMPAREFUNC_GREATER_EQUAL:  return WGPUCompareFunction_GreaterEqual;
-        case SG_COMPAREFUNC_ALWAYS:         return WGPUCompareFunction_Always;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUCompareFunction_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUStencilOperation _sg_wgpu_stencilop(sg_stencil_op op) {
-    switch (op) {
-        case SG_STENCILOP_KEEP:         return WGPUStencilOperation_Keep;
-        case SG_STENCILOP_ZERO:         return WGPUStencilOperation_Zero;
-        case SG_STENCILOP_REPLACE:      return WGPUStencilOperation_Replace;
-        case SG_STENCILOP_INCR_CLAMP:   return WGPUStencilOperation_IncrementClamp;
-        case SG_STENCILOP_DECR_CLAMP:   return WGPUStencilOperation_DecrementClamp;
-        case SG_STENCILOP_INVERT:       return WGPUStencilOperation_Invert;
-        case SG_STENCILOP_INCR_WRAP:    return WGPUStencilOperation_IncrementWrap;
-        case SG_STENCILOP_DECR_WRAP:    return WGPUStencilOperation_DecrementWrap;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUStencilOperation_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUBlendOperation _sg_wgpu_blendop(sg_blend_op op) {
-    switch (op) {
-        case SG_BLENDOP_ADD:                return WGPUBlendOperation_Add;
-        case SG_BLENDOP_SUBTRACT:           return WGPUBlendOperation_Subtract;
-        case SG_BLENDOP_REVERSE_SUBTRACT:   return WGPUBlendOperation_ReverseSubtract;
-        case SG_BLENDOP_MIN:                return WGPUBlendOperation_Min;
-        case SG_BLENDOP_MAX:                return WGPUBlendOperation_Max;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUBlendOperation_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUBlendFactor _sg_wgpu_blendfactor(sg_blend_factor f) {
-    switch (f) {
-        case SG_BLENDFACTOR_ZERO:                   return WGPUBlendFactor_Zero;
-        case SG_BLENDFACTOR_ONE:                    return WGPUBlendFactor_One;
-        case SG_BLENDFACTOR_SRC_COLOR:              return WGPUBlendFactor_Src;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_COLOR:    return WGPUBlendFactor_OneMinusSrc;
-        case SG_BLENDFACTOR_SRC_ALPHA:              return WGPUBlendFactor_SrcAlpha;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA:    return WGPUBlendFactor_OneMinusSrcAlpha;
-        case SG_BLENDFACTOR_DST_COLOR:              return WGPUBlendFactor_Dst;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_COLOR:    return WGPUBlendFactor_OneMinusDst;
-        case SG_BLENDFACTOR_DST_ALPHA:              return WGPUBlendFactor_DstAlpha;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_ALPHA:    return WGPUBlendFactor_OneMinusDstAlpha;
-        case SG_BLENDFACTOR_SRC_ALPHA_SATURATED:    return WGPUBlendFactor_SrcAlphaSaturated;
-        case SG_BLENDFACTOR_BLEND_COLOR:            return WGPUBlendFactor_Constant;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_COLOR:  return WGPUBlendFactor_OneMinusConstant;
-        // FIXME: separate blend alpha value not supported?
-        case SG_BLENDFACTOR_BLEND_ALPHA:            return WGPUBlendFactor_Constant;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_ALPHA:  return WGPUBlendFactor_OneMinusConstant;
-        case SG_BLENDFACTOR_SRC1_COLOR:             return WGPUBlendFactor_Src1 ;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_COLOR:   return WGPUBlendFactor_OneMinusSrc1;
-        case SG_BLENDFACTOR_SRC1_ALPHA:             return WGPUBlendFactor_Src1Alpha;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_ALPHA:   return WGPUBlendFactor_OneMinusSrc1Alpha;
-        default:
-            SOKOL_UNREACHABLE;
-            return WGPUBlendFactor_Force32;
-    }
-}
-
-_SOKOL_PRIVATE WGPUColorWriteMask _sg_wgpu_colorwritemask(sg_color_mask m) {
-    int res = 0;
-    if (0 != (m & SG_COLORMASK_R)) {
-        res |= (int)WGPUColorWriteMask_Red;
-    }
-    if (0 != (m & SG_COLORMASK_G)) {
-        res |= (int)WGPUColorWriteMask_Green;
-    }
-    if (0 != (m & SG_COLORMASK_B)) {
-        res |= (int)WGPUColorWriteMask_Blue;
-    }
-    if (0 != (m & SG_COLORMASK_A)) {
-        res |= (int)WGPUColorWriteMask_Alpha;
-    }
-    return (WGPUColorWriteMask)res;
-}
-
-_SOKOL_PRIVATE WGPUShaderStage _sg_wgpu_shader_stage(sg_shader_stage stage) {
-    switch (stage) {
-        case SG_SHADERSTAGE_VERTEX: return WGPUShaderStage_Vertex;
-        case SG_SHADERSTAGE_FRAGMENT: return WGPUShaderStage_Fragment;
-        case SG_SHADERSTAGE_COMPUTE: return WGPUShaderStage_Compute;
-        default: SOKOL_UNREACHABLE; return WGPUShaderStage_None;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_init_caps(void) {
-    _sg.backend = SG_BACKEND_WGPU;
-    _sg.features.origin_top_left = true;
-    _sg.features.image_clamp_to_border = false;
-    _sg.features.mrt_independent_blend_state = true;
-    _sg.features.mrt_independent_write_mask = true;
-    _sg.features.compute = true;
-    _sg.features.msaa_texture_bindings = true;
-    _sg.features.draw_base_vertex = true;
-    _sg.features.draw_base_instance = true;
-    _sg.features.dual_source_blending = wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_DualSourceBlending);
-    _sg.features.vertexformat_int10_n2 = false;
-
-    wgpuDeviceGetLimits(_sg.wgpu.dev, &_sg.wgpu.limits);
-
-    const WGPULimits* l = &_sg.wgpu.limits;
-    _sg.limits.max_image_size_2d = (int) l->maxTextureDimension2D;
-    _sg.limits.max_image_size_cube = (int) l->maxTextureDimension2D; // not a bug, see: https://github.com/gpuweb/gpuweb/issues/1327
-    _sg.limits.max_image_size_3d = (int) l->maxTextureDimension3D;
-    _sg.limits.max_image_size_array = (int) l->maxTextureDimension2D;
-    _sg.limits.max_image_array_layers = (int) l->maxTextureArrayLayers;
-    _sg.limits.max_vertex_attrs = SG_MAX_VERTEX_ATTRIBUTES;
-    _sg.limits.max_color_attachments = _sg_min((int)l->maxColorAttachments, SG_MAX_COLOR_ATTACHMENTS);
-    _sg.limits.max_texture_bindings_per_stage = _sg_min((int)l->maxSampledTexturesPerShaderStage, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.max_storage_buffer_bindings_per_stage = _sg_min((int)l->maxStorageBuffersPerShaderStage, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.max_storage_image_bindings_per_stage = _sg_min((int)l->maxStorageTexturesPerShaderStage, SG_MAX_VIEW_BINDSLOTS);
-
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R8]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG8]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA8]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_SRGB8A8]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_BGRA8]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_R16F]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RG16F]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGBA16F]);
-    _sg_pixelformat_all(&_sg.formats[SG_PIXELFORMAT_RGB10A2]);
-
-    _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_R8SN]);
-    _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_RG8SN]);
-    _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_RGBA8SN]);
-
-    // FIXME: can be made renderable via extension
-    _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_RG11B10F]);
-
-    // NOTE: msaa rendering is possible in WebGPU, but no resolve
-    // which is a combination that's not currently supported in sokol-gfx
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R8UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R8SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG8UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG8SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA8UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA8SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R16UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R16SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG16UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG16SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA16UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA16SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R32UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R32SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG32UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG32SI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32UI]);
-    _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32SI]);
-
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_Float32Filterable)) {
-        _sg_pixelformat_sfr(&_sg.formats[SG_PIXELFORMAT_R32F]);
-        _sg_pixelformat_sfr(&_sg.formats[SG_PIXELFORMAT_RG32F]);
-        _sg_pixelformat_sfr(&_sg.formats[SG_PIXELFORMAT_RGBA32F]);
-    } else {
-        _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_R32F]);
-        _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RG32F]);
-        _sg_pixelformat_sr(&_sg.formats[SG_PIXELFORMAT_RGBA32F]);
-    }
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_Float32Blendable)) {
-        _sg.formats[SG_PIXELFORMAT_R32F].blend = true;
-        _sg.formats[SG_PIXELFORMAT_RG32F].blend = true;
-        _sg.formats[SG_PIXELFORMAT_RGBA32F].blend = true;
-    }
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_TextureFormatsTier1)) {
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_R16]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_R16SN]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RG16]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RG16SN]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RGBA16]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RGBA16SN]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_R8SN]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RG8SN]);
-        _sg_pixelformat_sbr(&_sg.formats[SG_PIXELFORMAT_RGBA8SN]);
-    }
-
-    _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH]);
-    _sg_pixelformat_srmd(&_sg.formats[SG_PIXELFORMAT_DEPTH_STENCIL]);
-
-    _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_RGB9E5]);
-
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_TextureCompressionBC)) {
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC1_RGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC2_RGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC3_RGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC3_SRGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC4_R]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC4_RSN]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC5_RG]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC5_RGSN]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC6H_RGBF]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC6H_RGBUF]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC7_RGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_BC7_SRGBA]);
-    }
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_TextureCompressionETC2)) {
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_RGB8]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_SRGB8]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_RGB8A1]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_RGBA8]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ETC2_SRGB8A8]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_EAC_R11]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_EAC_R11SN]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_EAC_RG11]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_EAC_RG11SN]);
-    }
-
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_TextureCompressionASTC)) {
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ASTC_4x4_RGBA]);
-        _sg_pixelformat_sf(&_sg.formats[SG_PIXELFORMAT_ASTC_4x4_SRGBA]);
-    }
-
-    // see: https://github.com/gpuweb/gpuweb/issues/513
-    // NOTE: can't express read-only/write-only vs read-write in sokol-gfx
-    // e.g. some of the below formats are only read-write with texture-tier-2
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA8]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA8SN]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA8UI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA8SI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA16UI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA16SI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA16F]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R32UI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R32SI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R32F]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RG32UI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RG32SI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RG32F]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA32UI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA32SI]);
-    _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_RGBA32F]);
-    if (wgpuDeviceHasFeature(_sg.wgpu.dev, WGPUFeatureName_TextureFormatsTier2)) {
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R8]);
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R8UI]);
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R8SI]);
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R16UI]);
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R16SI]);
-        _sg_pixelformat_compute_all(&_sg.formats[SG_PIXELFORMAT_R16F]);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_uniform_system_init(const sg_desc* desc) {
-    SOKOL_ASSERT(0 == _sg.wgpu.uniform.staging);
-    SOKOL_ASSERT(0 == _sg.wgpu.uniform.buf);
-
-    // Add the max-uniform-update size (64 KB) to the requested buffer size,
-    // this is to prevent validation errors in the WebGPU implementation
-    // if the entire buffer size is used per frame. 64 KB is the allowed
-    // max uniform update size on NVIDIA
-    //
-    // FIXME: is this still needed?
-    _sg.wgpu.uniform.num_bytes = (uint32_t)(desc->uniform_buffer_size + _SG_WGPU_MAX_UNIFORM_UPDATE_SIZE);
-    _sg.wgpu.uniform.staging = (uint8_t*)_sg_malloc(_sg.wgpu.uniform.num_bytes);
-
-    _SG_STRUCT(WGPUBufferDescriptor, ub_desc);
-    ub_desc.size = _sg.wgpu.uniform.num_bytes;
-    ub_desc.usage = WGPUBufferUsage_Uniform|WGPUBufferUsage_CopyDst;
-    _sg.wgpu.uniform.buf = wgpuDeviceCreateBuffer(_sg.wgpu.dev, &ub_desc);
-    SOKOL_ASSERT(_sg.wgpu.uniform.buf);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_uniform_system_discard(void) {
-    if (_sg.wgpu.uniform.buf) {
-        wgpuBufferRelease(_sg.wgpu.uniform.buf);
-        _sg.wgpu.uniform.buf = 0;
-    }
-    if (_sg.wgpu.uniform.staging) {
-        _sg_free(_sg.wgpu.uniform.staging);
-        _sg.wgpu.uniform.staging = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_uniform_system_set_bindgroup(void) {
-    SOKOL_ASSERT(_sg.wgpu.uniform.dirty);
-    _sg.wgpu.uniform.dirty = false;
-    const _sg_pipeline_t* pip = _sg_pipeline_ref_ptr(&_sg.cur_pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    // NOTE: dynamic offsets must be in binding order, not in BindGroupEntry order
-    SOKOL_ASSERT(shd->wgpu.ub_num_dynoffsets < SG_MAX_UNIFORMBLOCK_BINDSLOTS);
-    _SG_STRUCT(uint32_t, dyn_offsets[SG_MAX_UNIFORMBLOCK_BINDSLOTS]);
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        if (shd->cmn.uniform_blocks[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        uint8_t dynoffset_index = shd->wgpu.ub_dynoffsets[i];
-        SOKOL_ASSERT(dynoffset_index < shd->wgpu.ub_num_dynoffsets);
-        dyn_offsets[dynoffset_index] = _sg.wgpu.uniform.bind_offsets[i];
-    }
-    if (_sg.cur_pass.is_compute) {
-        SOKOL_ASSERT(_sg.wgpu.cpass_enc);
-        wgpuComputePassEncoderSetBindGroup(_sg.wgpu.cpass_enc,
-            _SG_WGPU_UB_BINDGROUP_INDEX,
-            shd->wgpu.bg_ub,
-            shd->wgpu.ub_num_dynoffsets,
-            dyn_offsets);
-    } else {
-        SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-        wgpuRenderPassEncoderSetBindGroup(_sg.wgpu.rpass_enc,
-            _SG_WGPU_UB_BINDGROUP_INDEX,
-            shd->wgpu.bg_ub,
-            shd->wgpu.ub_num_dynoffsets,
-            dyn_offsets);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_uniform_system_on_apply_pipeline(void) {
-    _sg.wgpu.uniform.dirty = false;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_uniform_system_on_commit(void) {
-    wgpuQueueWriteBuffer(_sg.wgpu.queue, _sg.wgpu.uniform.buf, 0, _sg.wgpu.uniform.staging, _sg.wgpu.uniform.offset);
-    _sg_stats_add(wgpu.uniforms.size_write_buffer, _sg.wgpu.uniform.offset);
-    _sg.wgpu.uniform.offset = 0;
-    _sg_clear(_sg.wgpu.uniform.bind_offsets, sizeof(_sg.wgpu.uniform.bind_offsets));
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_pool_init(const sg_desc* desc) {
-    SOKOL_ASSERT((desc->wgpu.bindgroups_cache_size > 0) && (desc->wgpu.bindgroups_cache_size < _SG_MAX_POOL_SIZE));
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    SOKOL_ASSERT(0 == p->bindgroups);
-    const int pool_size = desc->wgpu.bindgroups_cache_size;
-    _sg_pool_init(&p->pool, pool_size);
-    size_t pool_byte_size = sizeof(_sg_wgpu_bindgroup_t) * (size_t)p->pool.size;
-    p->bindgroups = (_sg_wgpu_bindgroup_t*) _sg_malloc_clear(pool_byte_size);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_pool_discard(void) {
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    SOKOL_ASSERT(p->bindgroups);
-    _sg_free(p->bindgroups); p->bindgroups = 0;
-    _sg_pool_discard(&p->pool);
-}
-
-_SOKOL_PRIVATE _sg_wgpu_bindgroup_t* _sg_wgpu_bindgroup_at(uint32_t bg_id) {
-    SOKOL_ASSERT(SG_INVALID_ID != bg_id);
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    int slot_index = _sg_slot_index(bg_id);
-    SOKOL_ASSERT((slot_index > _SG_INVALID_SLOT_INDEX) && (slot_index < p->pool.size));
-    return &p->bindgroups[slot_index];
-}
-
-_SOKOL_PRIVATE _sg_wgpu_bindgroup_t* _sg_wgpu_lookup_bindgroup(uint32_t bg_id) {
-    if (SG_INVALID_ID != bg_id) {
-        _sg_wgpu_bindgroup_t* bg = _sg_wgpu_bindgroup_at(bg_id);
-        if (bg->slot.id == bg_id) {
-            return bg;
-        }
-    }
-    return 0;
-}
-
-_SOKOL_PRIVATE _sg_wgpu_bindgroup_handle_t _sg_wgpu_alloc_bindgroup(void) {
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    _sg_wgpu_bindgroup_handle_t res;
-    int slot_index = _sg_pool_alloc_index(&p->pool);
-    if (_SG_INVALID_SLOT_INDEX != slot_index) {
-        res.id = _sg_slot_alloc(&p->pool, &p->bindgroups[slot_index].slot, slot_index);
-    } else {
-        res.id = SG_INVALID_ID;
-        _SG_ERROR(WGPU_BINDGROUPS_POOL_EXHAUSTED);
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_dealloc_bindgroup(_sg_wgpu_bindgroup_t* bg) {
-    SOKOL_ASSERT(bg && (bg->slot.state == SG_RESOURCESTATE_ALLOC) && (bg->slot.id != SG_INVALID_ID));
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    _sg_pool_free_index(&p->pool, _sg_slot_index(bg->slot.id));
-    _sg_slot_reset(&bg->slot);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_reset_bindgroup_to_alloc_state(_sg_wgpu_bindgroup_t* bg) {
-    SOKOL_ASSERT(bg);
-    _sg_slot_t slot = bg->slot;
-    _sg_clear(bg, sizeof(_sg_wgpu_bindgroup_t));
-    bg->slot = slot;
-    bg->slot.state = SG_RESOURCESTATE_ALLOC;
-}
-
-// MurmurHash64B (see: https://github.com/aappleby/smhasher/blob/61a0530f28277f2e850bfc39600ce61d02b518de/src/MurmurHash2.cpp#L142)
-_SOKOL_PRIVATE uint64_t _sg_wgpu_hash(const void* key, int len, uint64_t seed) {
-    const uint32_t m = 0x5bd1e995;
-    const int r = 24;
-    uint32_t h1 = (uint32_t)seed ^ (uint32_t)len;
-    uint32_t h2 = (uint32_t)(seed >> 32);
-    const uint32_t * data = (const uint32_t *)key;
-    while (len >= 8) {
-        uint32_t k1 = *data++;
-        k1 *= m; k1 ^= k1 >> r; k1 *= m;
-        h1 *= m; h1 ^= k1;
-        len -= 4;
-        uint32_t k2 = *data++;
-        k2 *= m; k2 ^= k2 >> r; k2 *= m;
-        h2 *= m; h2 ^= k2;
-        len -= 4;
-    }
-    if (len >= 4) {
-        uint32_t k1 = *data++;
-        k1 *= m; k1 ^= k1 >> r; k1 *= m;
-        h1 *= m; h1 ^= k1;
-        len -= 4;
-    }
-    switch(len) {
-        case 3: h2 ^= (uint32_t)(((unsigned char*)data)[2] << 16);
-        // fall through
-        case 2: h2 ^= (uint32_t)(((unsigned char*)data)[1] << 8);
-        // fall through
-        case 1: h2 ^= ((unsigned char*)data)[0]; h2 *= m; break;
-    };
-    h1 ^= h2 >> 18; h1 *= m;
-    h2 ^= h1 >> 22; h2 *= m;
-    h1 ^= h2 >> 17; h1 *= m;
-    h2 ^= h1 >> 19; h2 *= m;
-    uint64_t h = h1;
-    h = (h << 32) | h2;
-    return h;
-}
-
-_SOKOL_PRIVATE uint64_t _sg_wgpu_bindgroups_cache_item(_sg_wgpu_bindgroups_cache_item_type_t type, uint8_t wgpu_binding, uint32_t id, uint32_t uninit_count) {
-    const uint64_t bb = wgpu_binding;
-    const uint64_t t = type & 3;
-    const uint64_t ccccc = uninit_count & ((1 << 22) - 1);
-    const uint64_t iiiiiiii = id;
-    return (bb << 56) | (t << 54) | (ccccc << 32) | iiiiiiii;
-}
-
-_SOKOL_PRIVATE uint64_t _sg_wgpu_bindgroups_cache_pip_item(const _sg_slot_t* slot) {
-    return _sg_wgpu_bindgroups_cache_item(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_PIPELINE, 0xFF, slot->id, slot->uninit_count);
-}
-
-_SOKOL_PRIVATE uint64_t _sg_wgpu_bindgroups_cache_view_item(uint8_t wgpu_binding, const _sg_slot_t* slot) {
-    return _sg_wgpu_bindgroups_cache_item(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_VIEW, wgpu_binding, slot->id, slot->uninit_count);
-}
-
-_SOKOL_PRIVATE uint64_t _sg_wgpu_bindgroups_cache_sampler_item(uint8_t wgpu_binding, const _sg_slot_t* slot) {
-    return _sg_wgpu_bindgroups_cache_item(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_SAMPLER, wgpu_binding, slot->id, slot->uninit_count);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_init_bindgroups_cache_key(_sg_wgpu_bindgroups_cache_key_t* key, const _sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(bnd);
-    SOKOL_ASSERT(bnd->pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&bnd->pip->cmn.shader);
-
-    _sg_clear(key->items, sizeof(key->items));
-    key->items[0] = _sg_wgpu_bindgroups_cache_pip_item(&bnd->pip->slot);
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        SOKOL_ASSERT(bnd->views[i]);
-        const size_t item_idx = i + 1;
-        SOKOL_ASSERT(item_idx < _SG_WGPU_BINDGROUPSCACHEKEY_NUM_ITEMS);
-        SOKOL_ASSERT(0 == key->items[item_idx]);
-        const uint8_t wgpu_binding = shd->wgpu.view_grp1_bnd_n[i];
-        key->items[item_idx] = _sg_wgpu_bindgroups_cache_view_item(wgpu_binding, &bnd->views[i]->slot);
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        SOKOL_ASSERT(bnd->smps[i]);
-        const size_t item_idx = i + 1 + SG_MAX_VIEW_BINDSLOTS;
-        SOKOL_ASSERT(item_idx < _SG_WGPU_BINDGROUPSCACHEKEY_NUM_ITEMS);
-        SOKOL_ASSERT(0 == key->items[item_idx]);
-        const uint8_t wgpu_binding = shd->wgpu.smp_grp1_bnd_n[i];
-        key->items[item_idx] = _sg_wgpu_bindgroups_cache_sampler_item(wgpu_binding, &bnd->smps[i]->slot);
-    }
-    key->hash = _sg_wgpu_hash(&key->items, (int)sizeof(key->items), 0x1234567887654321);
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_compare_bindgroups_cache_key(_sg_wgpu_bindgroups_cache_key_t* k0, _sg_wgpu_bindgroups_cache_key_t* k1) {
-    SOKOL_ASSERT(k0 && k1);
-    if (k0->hash != k1->hash) {
-        return false;
-    }
-    if (memcmp(&k0->items, &k1->items, sizeof(k0->items)) != 0) {
-        _sg_stats_inc(wgpu.bindings.num_bindgroup_cache_hash_vs_key_mismatch);
-        return false;
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE _sg_wgpu_bindgroup_t* _sg_wgpu_create_bindgroup(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(_sg.wgpu.dev);
-    SOKOL_ASSERT(bnd->pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&bnd->pip->cmn.shader);
-    _sg_stats_inc(wgpu.bindings.num_create_bindgroup);
-    _sg_wgpu_bindgroup_handle_t bg_id = _sg_wgpu_alloc_bindgroup();
-    if (bg_id.id == SG_INVALID_ID) {
-        return 0;
-    }
-    _sg_wgpu_bindgroup_t* bg = _sg_wgpu_bindgroup_at(bg_id.id);
-    SOKOL_ASSERT(bg && (bg->slot.state == SG_RESOURCESTATE_ALLOC));
-
-    // create wgpu bindgroup object (also see _sg_wgpu_create_shader())
-    WGPUBindGroupLayout bgl = shd->wgpu.bgl_view_smp;
-    SOKOL_ASSERT(bgl);
-    _SG_STRUCT(WGPUBindGroupEntry, bg_entries[_SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES]);
-    size_t bgl_index = 0;
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const _sg_view_t* view = bnd->views[i];
-        SOKOL_ASSERT(view);
-        SOKOL_ASSERT(bgl_index < _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES);
-        WGPUBindGroupEntry* bg_entry = &bg_entries[bgl_index];
-        bg_entry->binding = shd->wgpu.view_grp1_bnd_n[i];
-        if (view->cmn.type == SG_VIEWTYPE_STORAGEBUFFER) {
-            const _sg_buffer_t* buf = _sg_buffer_ref_ptr(&view->cmn.buf.ref);
-            SOKOL_ASSERT(buf->wgpu.buf);
-            SOKOL_ASSERT(view->cmn.buf.offset < buf->cmn.size);
-            bg_entry->buffer = buf->wgpu.buf;
-            bg_entry->offset = (uint64_t)view->cmn.buf.offset;
-            bg_entry->size = (uint64_t)(buf->cmn.size - view->cmn.buf.offset);
-        } else {
-            SOKOL_ASSERT(view->wgpu.view);
-            bg_entry->textureView = view->wgpu.view;
-        }
-        bgl_index += 1;
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        SOKOL_ASSERT(bnd->smps[i]);
-        SOKOL_ASSERT(bgl_index < _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES);
-        WGPUBindGroupEntry* bg_entry = &bg_entries[bgl_index];
-        bg_entry->binding = shd->wgpu.smp_grp1_bnd_n[i];
-        bg_entry->sampler = bnd->smps[i]->wgpu.smp;
-        bgl_index += 1;
-    }
-    _SG_STRUCT(WGPUBindGroupDescriptor, bg_desc);
-    bg_desc.layout = bgl;
-    bg_desc.entryCount = bgl_index;
-    bg_desc.entries = bg_entries;
-    bg->bindgroup = wgpuDeviceCreateBindGroup(_sg.wgpu.dev, &bg_desc);
-    if (bg->bindgroup == 0) {
-        _SG_ERROR(WGPU_CREATEBINDGROUP_FAILED);
-        bg->slot.state = SG_RESOURCESTATE_FAILED;
-        return bg;
-    }
-    _sg_wgpu_init_bindgroups_cache_key(&bg->key, bnd);
-    bg->slot.state = SG_RESOURCESTATE_VALID;
-    return bg;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_bindgroup(_sg_wgpu_bindgroup_t* bg) {
-    SOKOL_ASSERT(bg);
-    _sg_stats_inc(wgpu.bindings.num_discard_bindgroup);
-    if (bg->slot.state == SG_RESOURCESTATE_VALID) {
-        if (bg->bindgroup) {
-            wgpuBindGroupRelease(bg->bindgroup);
-            bg->bindgroup = 0;
-        }
-        _sg_wgpu_reset_bindgroup_to_alloc_state(bg);
-        SOKOL_ASSERT(bg->slot.state == SG_RESOURCESTATE_ALLOC);
-    }
-    if (bg->slot.state == SG_RESOURCESTATE_ALLOC) {
-        _sg_wgpu_dealloc_bindgroup(bg);
-        SOKOL_ASSERT(bg->slot.state == SG_RESOURCESTATE_INITIAL);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_all_bindgroups(void) {
-    _sg_wgpu_bindgroups_pool_t* p = &_sg.wgpu.bindgroups_pool;
-    for (int i = 0; i < p->pool.size; i++) {
-        sg_resource_state state = p->bindgroups[i].slot.state;
-        if (_sg_resource_state_valid_failed(state)) {
-            _sg_wgpu_discard_bindgroup(&p->bindgroups[i]);
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_cache_init(const sg_desc* desc) {
-    SOKOL_ASSERT(desc);
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.num == 0);
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.index_mask == 0);
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.items == 0);
-    const int num = desc->wgpu.bindgroups_cache_size;
-    if (num <= 1) {
-        _SG_PANIC(WGPU_BINDGROUPSCACHE_SIZE_GREATER_ONE);
-    }
-    if (!_sg_ispow2(num)) {
-        _SG_PANIC(WGPU_BINDGROUPSCACHE_SIZE_POW2);
-    }
-    _sg.wgpu.bindgroups_cache.num = (uint32_t)desc->wgpu.bindgroups_cache_size;
-    _sg.wgpu.bindgroups_cache.index_mask = _sg.wgpu.bindgroups_cache.num - 1;
-    size_t size_in_bytes = sizeof(_sg_wgpu_bindgroup_handle_t) * (size_t)num;
-    _sg.wgpu.bindgroups_cache.items = (_sg_wgpu_bindgroup_handle_t*)_sg_malloc_clear(size_in_bytes);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_cache_discard(void) {
-    if (_sg.wgpu.bindgroups_cache.items) {
-        _sg_free(_sg.wgpu.bindgroups_cache.items);
-        _sg.wgpu.bindgroups_cache.items = 0;
-    }
-    _sg.wgpu.bindgroups_cache.num = 0;
-    _sg.wgpu.bindgroups_cache.index_mask = 0;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_cache_set(uint64_t hash, uint32_t bg_id) {
-    uint32_t index = hash & _sg.wgpu.bindgroups_cache.index_mask;
-    SOKOL_ASSERT(index < _sg.wgpu.bindgroups_cache.num);
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.items);
-    _sg.wgpu.bindgroups_cache.items[index].id = bg_id;
-}
-
-_SOKOL_PRIVATE uint32_t _sg_wgpu_bindgroups_cache_get(uint64_t hash) {
-    uint32_t index = hash & _sg.wgpu.bindgroups_cache.index_mask;
-    SOKOL_ASSERT(index < _sg.wgpu.bindgroups_cache.num);
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.items);
-    return _sg.wgpu.bindgroups_cache.items[index].id;
-}
-
-// called from wgpu resource destroy functions to also invalidate any
-// bindgroups cache slot and bindgroup referencing that resource
-_SOKOL_PRIVATE void _sg_wgpu_bindgroups_cache_invalidate(_sg_wgpu_bindgroups_cache_item_type_t type, const _sg_slot_t* slot) {
-    const uint64_t key_mask = _sg_wgpu_bindgroups_cache_item(type, 0xFF, 0xFFFFFFFF, 0xFFFFFFFF);
-    const uint64_t key_item = _sg_wgpu_bindgroups_cache_item(type, 0, slot->id, slot->uninit_count) & key_mask;
-    SOKOL_ASSERT(_sg.wgpu.bindgroups_cache.items);
-    for (uint32_t cache_item_idx = 0; cache_item_idx < _sg.wgpu.bindgroups_cache.num; cache_item_idx++) {
-        const uint32_t bg_id = _sg.wgpu.bindgroups_cache.items[cache_item_idx].id;
-        if (bg_id != SG_INVALID_ID) {
-            _sg_wgpu_bindgroup_t* bg = _sg_wgpu_lookup_bindgroup(bg_id);
-            SOKOL_ASSERT(bg && (bg->slot.state == SG_RESOURCESTATE_VALID));
-            // check if resource is in bindgroup, if yes discard bindgroup and invalidate cache slot
-            bool invalidate_cache_item = false;
-            for (int key_item_idx = 0; key_item_idx < _SG_WGPU_BINDGROUPSCACHEKEY_NUM_ITEMS; key_item_idx++) {
-                if ((bg->key.items[key_item_idx] & key_mask) == key_item) {
-                    invalidate_cache_item = true;
-                    break;
-                }
-            }
-            if (invalidate_cache_item) {
-                _sg_wgpu_discard_bindgroup(bg); bg = 0;
-                _sg_wgpu_bindgroups_cache_set(cache_item_idx, SG_INVALID_ID);
-                _sg_stats_inc(wgpu.bindings.num_bindgroup_cache_invalidates);
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindings_cache_clear(void) {
-    memset(&_sg.wgpu.bindings_cache, 0, sizeof(_sg.wgpu.bindings_cache));
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_bindings_cache_vb_dirty(size_t index, const _sg_buffer_t* vb, uint64_t offset) {
-    SOKOL_ASSERT(index < SG_MAX_VERTEXBUFFER_BINDSLOTS);
-    if (vb) {
-        return (_sg.wgpu.bindings_cache.vbs[index].buffer.id != vb->slot.id)
-            || (_sg.wgpu.bindings_cache.vbs[index].offset != offset);
-    } else {
-        return _sg.wgpu.bindings_cache.vbs[index].buffer.id != SG_INVALID_ID;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindings_cache_vb_update(size_t index, const _sg_buffer_t* vb, uint64_t offset) {
-    SOKOL_ASSERT(index < SG_MAX_VERTEXBUFFER_BINDSLOTS);
-    if (vb) {
-        _sg.wgpu.bindings_cache.vbs[index].buffer.id = vb->slot.id;
-        _sg.wgpu.bindings_cache.vbs[index].offset = offset;
-    } else {
-        _sg.wgpu.bindings_cache.vbs[index].buffer.id = SG_INVALID_ID;
-        _sg.wgpu.bindings_cache.vbs[index].offset = 0;
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_bindings_cache_ib_dirty(const _sg_buffer_t* ib, uint64_t offset, WGPUIndexFormat format) {
-    if (ib) {
-        return (_sg.wgpu.bindings_cache.ib.buffer.id != ib->slot.id)
-            || (_sg.wgpu.bindings_cache.ib.offset != offset)
-            || (_sg.wgpu.bindings_cache.ib.format != format);
-    } else {
-        return _sg.wgpu.bindings_cache.ib.buffer.id != SG_INVALID_ID;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindings_cache_ib_update(const _sg_buffer_t* ib, uint64_t offset, WGPUIndexFormat format) {
-    if (ib) {
-        _sg.wgpu.bindings_cache.ib.buffer.id = ib->slot.id;
-        _sg.wgpu.bindings_cache.ib.offset = offset;
-        _sg.wgpu.bindings_cache.ib.format = format;
-    } else {
-        _sg.wgpu.bindings_cache.ib.buffer.id = SG_INVALID_ID;
-        _sg.wgpu.bindings_cache.ib.offset = 0;
-        _sg.wgpu.bindings_cache.ib.format = WGPUIndexFormat_Undefined;
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_bindings_cache_bg_dirty(const _sg_wgpu_bindgroup_t* bg) {
-    if (bg) {
-        return _sg.wgpu.bindings_cache.bg.id != bg->slot.id;
-    } else {
-        return _sg.wgpu.bindings_cache.bg.id != SG_INVALID_ID;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_bindings_cache_bg_update(const _sg_wgpu_bindgroup_t* bg) {
-    if (bg) {
-        _sg.wgpu.bindings_cache.bg.id = bg->slot.id;
-    } else {
-        _sg.wgpu.bindings_cache.bg.id = SG_INVALID_ID;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_set_bindgroup(uint32_t bg_idx, _sg_wgpu_bindgroup_t* bg) {
-    if (_sg_wgpu_bindings_cache_bg_dirty(bg)) {
-        _sg_wgpu_bindings_cache_bg_update(bg);
-        _sg_stats_inc(wgpu.bindings.num_set_bindgroup);
-        if (_sg.cur_pass.is_compute) {
-            SOKOL_ASSERT(_sg.wgpu.cpass_enc);
-            if (bg) {
-                SOKOL_ASSERT(bg->slot.state == SG_RESOURCESTATE_VALID);
-                SOKOL_ASSERT(bg->bindgroup);
-                wgpuComputePassEncoderSetBindGroup(_sg.wgpu.cpass_enc, bg_idx, bg->bindgroup, 0, 0);
-            } else {
-                wgpuComputePassEncoderSetBindGroup(_sg.wgpu.cpass_enc, bg_idx, 0, 0, 0);
-            }
-        } else {
-            SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-            if (bg) {
-                SOKOL_ASSERT(bg->slot.state == SG_RESOURCESTATE_VALID);
-                SOKOL_ASSERT(bg->bindgroup);
-                wgpuRenderPassEncoderSetBindGroup(_sg.wgpu.rpass_enc, bg_idx, bg->bindgroup, 0, 0);
-            } else {
-                wgpuRenderPassEncoderSetBindGroup(_sg.wgpu.rpass_enc, bg_idx, 0, 0, 0);
-            }
-        }
-    } else {
-        _sg_stats_inc(wgpu.bindings.num_skip_redundant_bindgroup);
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_apply_bindings_bindgroup(_sg_bindings_ptrs_t* bnd) {
-    if (!_sg.desc.wgpu.disable_bindgroups_cache) {
-        _sg_wgpu_bindgroup_t* bg = 0;
-        _sg_wgpu_bindgroups_cache_key_t key;
-        _sg_wgpu_init_bindgroups_cache_key(&key, bnd);
-        uint32_t bg_id = _sg_wgpu_bindgroups_cache_get(key.hash);
-        if (bg_id != SG_INVALID_ID) {
-            // potential cache hit
-            bg = _sg_wgpu_lookup_bindgroup(bg_id);
-            SOKOL_ASSERT(bg && (bg->slot.state == SG_RESOURCESTATE_VALID));
-            if (!_sg_wgpu_compare_bindgroups_cache_key(&key, &bg->key)) {
-                // cache collision, need to delete cached bindgroup
-                _sg_stats_inc(wgpu.bindings.num_bindgroup_cache_collisions);
-                _sg_wgpu_discard_bindgroup(bg);
-                _sg_wgpu_bindgroups_cache_set(key.hash, SG_INVALID_ID);
-                bg = 0;
-            } else {
-                _sg_stats_inc(wgpu.bindings.num_bindgroup_cache_hits);
-            }
-        } else {
-            _sg_stats_inc(wgpu.bindings.num_bindgroup_cache_misses);
-        }
-        if (bg == 0) {
-            // either no cache entry yet, or cache collision, create new bindgroup and store in cache
-            bg = _sg_wgpu_create_bindgroup(bnd);
-            _sg_wgpu_bindgroups_cache_set(key.hash, bg->slot.id);
-        }
-        if (bg && bg->slot.state == SG_RESOURCESTATE_VALID) {
-            _sg_wgpu_set_bindgroup(_SG_WGPU_VIEW_SMP_BINDGROUP_INDEX, bg);
-        } else {
-            return false;
-        }
-    } else {
-        // bindgroups cache disabled, create and destroy bindgroup on the fly (expensive!)
-        _sg_wgpu_bindgroup_t* bg = _sg_wgpu_create_bindgroup(bnd);
-        if (bg) {
-            if (bg->slot.state == SG_RESOURCESTATE_VALID) {
-                _sg_wgpu_set_bindgroup(_SG_WGPU_VIEW_SMP_BINDGROUP_INDEX, bg);
-            }
-            _sg_wgpu_discard_bindgroup(bg);
-        } else {
-            return false;
-        }
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_apply_index_buffer(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-    const _sg_buffer_t* ib = bnd->ib;
-    uint64_t offset = (uint64_t)bnd->ib_offset;
-    const WGPUIndexFormat format = _sg_wgpu_indexformat(bnd->pip->cmn.index_type);
-    if (_sg_wgpu_bindings_cache_ib_dirty(ib, offset, format)) {
-        _sg_wgpu_bindings_cache_ib_update(ib, offset, format);
-        if (ib) {
-            const uint64_t buf_size = (uint64_t)ib->cmn.size;
-            SOKOL_ASSERT(buf_size > offset);
-            const uint64_t max_bytes = buf_size - offset;
-            wgpuRenderPassEncoderSetIndexBuffer(_sg.wgpu.rpass_enc, ib->wgpu.buf, format, offset, max_bytes);
-        /*
-            NOTE: as per webgpu spec setIndexBuffer does not accept a null pointer
-        } else {
-            wgpuRenderPassEncoderSetIndexBuffer(_sg.wgpu.rpass_enc, 0, WGPUIndexFormat_Undefined, 0, 0);
-        */
-        }
-        _sg_stats_inc(wgpu.bindings.num_set_index_buffer);
-    } else {
-        _sg_stats_inc(wgpu.bindings.num_skip_redundant_index_buffer);
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_apply_vertex_buffers(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-    for (uint32_t slot = 0; slot < SG_MAX_VERTEXBUFFER_BINDSLOTS; slot++) {
-        const _sg_buffer_t* vb = bnd->vbs[slot];
-        const uint64_t offset = (uint64_t)bnd->vb_offsets[slot];
-        if (_sg_wgpu_bindings_cache_vb_dirty(slot, vb, offset)) {
-            _sg_wgpu_bindings_cache_vb_update(slot, vb, offset);
-            if (vb) {
-                const uint64_t buf_size = (uint64_t)vb->cmn.size;
-                SOKOL_ASSERT(buf_size > offset);
-                const uint64_t max_bytes = buf_size - offset;
-                wgpuRenderPassEncoderSetVertexBuffer(_sg.wgpu.rpass_enc, slot, vb->wgpu.buf, offset, max_bytes);
-            } else {
-                wgpuRenderPassEncoderSetVertexBuffer(_sg.wgpu.rpass_enc, slot, 0, 0, 0);
-            }
-            _sg_stats_inc(wgpu.bindings.num_set_vertex_buffer);
-        } else {
-            _sg_stats_inc(wgpu.bindings.num_skip_redundant_vertex_buffer);
-        }
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_setup_backend(const sg_desc* desc) {
-    SOKOL_ASSERT(desc);
-    SOKOL_ASSERT(desc->environment.wgpu.device);
-    SOKOL_ASSERT(desc->uniform_buffer_size > 0);
-    _sg.wgpu.valid = true;
-    _sg.wgpu.dev = (WGPUDevice) desc->environment.wgpu.device;
-    _sg.wgpu.queue = wgpuDeviceGetQueue(_sg.wgpu.dev);
-    SOKOL_ASSERT(_sg.wgpu.queue);
-
-    _sg_wgpu_init_caps();
-    _sg_wgpu_uniform_system_init(desc);
-    _sg_wgpu_bindgroups_pool_init(desc);
-    _sg_wgpu_bindgroups_cache_init(desc);
-    _sg_wgpu_bindings_cache_clear();
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_backend(void) {
-    SOKOL_ASSERT(_sg.wgpu.valid);
-    _sg.wgpu.valid = false;
-    _sg_wgpu_discard_all_bindgroups();
-    _sg_wgpu_bindgroups_cache_discard();
-    _sg_wgpu_bindgroups_pool_discard();
-    _sg_wgpu_uniform_system_discard();
-    // the command encoder is usually released in sg_commit()
-    if (_sg.wgpu.cmd_enc) {
-        wgpuCommandEncoderRelease(_sg.wgpu.cmd_enc); _sg.wgpu.cmd_enc = 0;
-    }
-    wgpuQueueRelease(_sg.wgpu.queue); _sg.wgpu.queue = 0;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_reset_state_cache(void) {
-    _sg_wgpu_bindings_cache_clear();
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_buffer(_sg_buffer_t* buf, const sg_buffer_desc* desc) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(buf->cmn.size > 0);
-    const bool injected = (0 != desc->wgpu_buffer);
-    if (injected) {
-        buf->wgpu.buf = (WGPUBuffer) desc->wgpu_buffer;
-        wgpuBufferAddRef(buf->wgpu.buf);
-    } else {
-        // buffer mapping size must be multiple of 4, so round up buffer size (only a problem
-        // with index buffers containing odd number of indices)
-        const uint64_t wgpu_buf_size = _sg_roundup_pow2_u64((uint64_t)buf->cmn.size, 4);
-        const bool map_at_creation = buf->cmn.usage.immutable && (desc->data.ptr || buf->cmn.usage.write_unsealed);
-
-        _SG_STRUCT(WGPUBufferDescriptor, wgpu_buf_desc);
-        wgpu_buf_desc.usage = _sg_wgpu_buffer_usage(&buf->cmn.usage);
-        wgpu_buf_desc.size = wgpu_buf_size;
-        wgpu_buf_desc.mappedAtCreation = map_at_creation;
-        wgpu_buf_desc.label = _sg_wgpu_stringview(desc->label);
-        buf->wgpu.buf = wgpuDeviceCreateBuffer(_sg.wgpu.dev, &wgpu_buf_desc);
-        if (0 == buf->wgpu.buf) {
-            _SG_ERROR(WGPU_CREATE_BUFFER_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        if (map_at_creation) {
-            // FIXME: inefficient on WASM
-            buf->wgpu.mapped_ptr = (uint8_t*)wgpuBufferGetMappedRange(buf->wgpu.buf, 0, wgpu_buf_size);
-            SOKOL_ASSERT(buf->wgpu.mapped_ptr);
-            if (desc->data.ptr) {
-                SOKOL_ASSERT(desc->data.ptr && (desc->data.size > 0));
-                SOKOL_ASSERT(desc->data.size <= (size_t)buf->cmn.size);
-                memcpy(buf->wgpu.mapped_ptr, desc->data.ptr, desc->data.size);
-                wgpuBufferUnmap(buf->wgpu.buf);
-                buf->wgpu.mapped_ptr = 0;
-            }
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    SOKOL_ASSERT(buf->wgpu.buf);
-    if (buf->wgpu.mapped_ptr) {
-        wgpuBufferUnmap(buf->wgpu.buf);
-        buf->wgpu.mapped_ptr = 0;
-    }
-    wgpuBufferRelease(buf->wgpu.buf);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_seal_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    SOKOL_ASSERT(buf->wgpu.buf);
-    SOKOL_ASSERT(buf->wgpu.mapped_ptr);
-    wgpuBufferUnmap(buf->wgpu.buf);
-    buf->wgpu.mapped_ptr = 0;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_copy_buffer_data(const _sg_buffer_t* buf, uint64_t dst_offset, const sg_range* src_data, uint64_t src_offset, uint64_t size) {
-    SOKOL_ASSERT((dst_offset + size) <= (uint64_t)buf->cmn.size);
-    SOKOL_ASSERT((src_offset + size) <= src_data->size);
-    const uint8_t* src_ptr = (uint8_t*)src_data->ptr + src_offset;
-    // WebGPU's write-buffer requires the size to be a multiple of four, so we may need to split the copy
-    // operation into two writeBuffer calls
-    uint64_t clamped_size = size & ~3UL;
-    uint64_t extra_size = size & 3UL;
-    SOKOL_ASSERT(extra_size < 4);
-    wgpuQueueWriteBuffer(_sg.wgpu.queue, buf->wgpu.buf, dst_offset, src_ptr, clamped_size);
-    if (extra_size > 0) {
-        const uint64_t extra_src_offset = clamped_size;
-        const uint64_t extra_dst_offset = dst_offset + clamped_size;
-        uint8_t extra_data[4] = { 0 };
-        const uint8_t* extra_src_ptr = src_ptr + extra_src_offset;
-        for (size_t i = 0; i < extra_size; i++) {
-            extra_data[i] = extra_src_ptr[i];
-        }
-        wgpuQueueWriteBuffer(_sg.wgpu.queue, buf->wgpu.buf, extra_dst_offset, extra_data, 4);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_write_miplevel_data(const _sg_image_t* img,
-    const uint8_t* src_ptr,
-    size_t src_size,
-    size_t src_offset,
-    int src_bytes_per_row,
-    int src_bytes_per_slice,
-    int mip_level,
-    int x,
-    int y,
-    int slice,
-    int width,
-    int height,
-    int num_slices)
-{
-    SOKOL_ASSERT(img);
-    SOKOL_ASSERT(src_ptr);
-    SOKOL_ASSERT(src_size > 0);
-    SOKOL_ASSERT(src_bytes_per_row > 0);
-    SOKOL_ASSERT(src_bytes_per_slice > 0);
-    SOKOL_ASSERT((mip_level >= 0) && (mip_level < img->cmn.num_mipmaps));
-    SOKOL_ASSERT((x >= 0) && (x < _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((y >= 0) && (y < _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((slice >= 0) && (slice < img->cmn.num_slices));
-    SOKOL_ASSERT((width > 0) && (x + width <= _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((height > 0) && (y + height <= _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((num_slices > 0) && (slice + num_slices <= img->cmn.num_slices));
-    SOKOL_ASSERT((src_offset + (size_t)src_bytes_per_slice * (size_t)num_slices) <= src_size);
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_row, _sg_block_bytesize(img->cmn.pixel_format)));
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_slice, src_bytes_per_row));
-
-    const int block_dim = _sg_block_dim(img->cmn.pixel_format);
-    _SG_STRUCT(WGPUTexelCopyBufferLayout, wgpu_layout);
-    _SG_STRUCT(WGPUTexelCopyTextureInfo, wgpu_copy_tex);
-    _SG_STRUCT(WGPUExtent3D, wgpu_extent);
-    wgpu_layout.offset = src_offset;
-    wgpu_layout.bytesPerRow = (uint32_t)src_bytes_per_row;
-    wgpu_layout.rowsPerImage = (uint32_t)(src_bytes_per_slice / src_bytes_per_row);
-    wgpu_copy_tex.texture = img->wgpu.tex;
-    wgpu_copy_tex.mipLevel = (uint32_t)mip_level;
-    wgpu_copy_tex.origin.x = (uint32_t)x;
-    wgpu_copy_tex.origin.y = (uint32_t)y;
-    wgpu_copy_tex.origin.z = (uint32_t)slice;
-    wgpu_copy_tex.aspect = WGPUTextureAspect_All;
-    wgpu_extent.width = (uint32_t)_sg_roundup_pow2(width, block_dim);
-    wgpu_extent.height = (uint32_t)_sg_roundup_pow2(height, block_dim);
-    wgpu_extent.depthOrArrayLayers = (uint32_t)num_slices;
-    wgpuQueueWriteTexture(_sg.wgpu.queue, &wgpu_copy_tex, (const void*)src_ptr, src_size, &wgpu_layout, &wgpu_extent);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_copy_image_data(const _sg_image_t* img, const sg_image_data* data) {
-    for (int mip_level = 0; mip_level < img->cmn.num_mipmaps; mip_level++) {
-        const int mip_width = _sg_miplevel_dim(img->cmn.width, mip_level);
-        const int mip_height = _sg_miplevel_dim(img->cmn.height, mip_level);
-        const int mip_depth_or_slices = (img->cmn.type == SG_IMAGETYPE_3D) ? _sg_miplevel_dim(img->cmn.num_slices, mip_level) : img->cmn.num_slices;
-        const int bytes_per_row = _sg_row_pitch(img->cmn.pixel_format, mip_width, 1);
-        const int bytes_per_slice = _sg_surface_pitch(img->cmn.pixel_format, mip_width, mip_height, 1);
-        _sg_wgpu_write_miplevel_data(img,
-            (const uint8_t*)data->mip_levels[mip_level].ptr,
-            data->mip_levels[mip_level].size,
-            0,  // src_offset
-            bytes_per_row,
-            bytes_per_slice,
-            mip_level,
-            0,  // x
-            0,  // y
-            0,  // slice
-            mip_width,
-            mip_height,
-            mip_depth_or_slices);
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_image(_sg_image_t* img, const sg_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    const bool injected = (0 != desc->wgpu_texture);
-    if (injected) {
-        img->wgpu.tex = (WGPUTexture)desc->wgpu_texture;
-        wgpuTextureAddRef(img->wgpu.tex);
-    } else {
-        _SG_STRUCT(WGPUTextureDescriptor, wgpu_tex_desc);
-        wgpu_tex_desc.label = _sg_wgpu_stringview(desc->label);
-        wgpu_tex_desc.usage = WGPUTextureUsage_TextureBinding;
-        if (desc->usage.color_attachment || desc->usage.resolve_attachment || desc->usage.depth_stencil_attachment) {
-            wgpu_tex_desc.usage |= WGPUTextureUsage_RenderAttachment;
-        } else {
-            wgpu_tex_desc.usage |= WGPUTextureUsage_CopyDst;
-        }
-        if (desc->usage.storage_image) {
-            wgpu_tex_desc.usage |= WGPUTextureUsage_StorageBinding;
-        }
-        wgpu_tex_desc.dimension = _sg_wgpu_texture_dimension(img->cmn.type);
-        wgpu_tex_desc.size.width = (uint32_t) img->cmn.width;
-        wgpu_tex_desc.size.height = (uint32_t) img->cmn.height;
-        wgpu_tex_desc.size.depthOrArrayLayers = (uint32_t) img->cmn.num_slices;
-        wgpu_tex_desc.format = _sg_wgpu_textureformat(img->cmn.pixel_format);
-        wgpu_tex_desc.mipLevelCount = (uint32_t) img->cmn.num_mipmaps;
-        wgpu_tex_desc.sampleCount = (uint32_t) img->cmn.sample_count;
-        img->wgpu.tex = wgpuDeviceCreateTexture(_sg.wgpu.dev, &wgpu_tex_desc);
-        if (0 == img->wgpu.tex) {
-            _SG_ERROR(WGPU_CREATE_TEXTURE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        if (desc->data.mip_levels[0].ptr) {
-            _sg_wgpu_copy_image_data(img, &desc->data);
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    if (img->wgpu.tex) {
-        wgpuTextureRelease(img->wgpu.tex);
-        img->wgpu.tex = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_seal_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    // nothing to do here
-    _SOKOL_UNUSED(img);
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_sampler(_sg_sampler_t* smp, const sg_sampler_desc* desc) {
-    SOKOL_ASSERT(smp && desc);
-    SOKOL_ASSERT(_sg.wgpu.dev);
-    const bool injected = (0 != desc->wgpu_sampler);
-    if (injected) {
-        smp->wgpu.smp = (WGPUSampler) desc->wgpu_sampler;
-        wgpuSamplerAddRef(smp->wgpu.smp);
-    } else {
-        _SG_STRUCT(WGPUSamplerDescriptor, wgpu_desc);
-        wgpu_desc.label = _sg_wgpu_stringview(desc->label);
-        wgpu_desc.addressModeU = _sg_wgpu_sampler_address_mode(desc->wrap_u);
-        wgpu_desc.addressModeV = _sg_wgpu_sampler_address_mode(desc->wrap_v);
-        wgpu_desc.addressModeW = _sg_wgpu_sampler_address_mode(desc->wrap_w);
-        wgpu_desc.magFilter = _sg_wgpu_sampler_minmag_filter(desc->mag_filter);
-        wgpu_desc.minFilter = _sg_wgpu_sampler_minmag_filter(desc->min_filter);
-        wgpu_desc.mipmapFilter = _sg_wgpu_sampler_mipmap_filter(desc->mipmap_filter);
-        wgpu_desc.lodMinClamp = desc->min_lod;
-        wgpu_desc.lodMaxClamp = desc->max_lod;
-        wgpu_desc.compare = _sg_wgpu_comparefunc(desc->compare);
-        if (wgpu_desc.compare == WGPUCompareFunction_Never) {
-            wgpu_desc.compare = WGPUCompareFunction_Undefined;
-        }
-        wgpu_desc.maxAnisotropy = (uint16_t)desc->max_anisotropy;
-        smp->wgpu.smp = wgpuDeviceCreateSampler(_sg.wgpu.dev, &wgpu_desc);
-        if (0 == smp->wgpu.smp) {
-            _SG_ERROR(WGPU_CREATE_SAMPLER_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_sampler(_sg_sampler_t* smp) {
-    SOKOL_ASSERT(smp);
-    _sg_wgpu_bindgroups_cache_invalidate(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_SAMPLER, &smp->slot);
-    if (smp->wgpu.smp) {
-        wgpuSamplerRelease(smp->wgpu.smp);
-        smp->wgpu.smp = 0;
-    }
-}
-
-_SOKOL_PRIVATE _sg_wgpu_shader_func_t _sg_wgpu_create_shader_func(const sg_shader_function* func, const char* label) {
-    SOKOL_ASSERT(func);
-    SOKOL_ASSERT(func->source);
-    SOKOL_ASSERT(func->entry);
-
-    _SG_STRUCT(_sg_wgpu_shader_func_t, res);
-    _sg_strcpy(&res.entry, func->entry);
-
-    _SG_STRUCT(WGPUShaderSourceWGSL, wgpu_shdsrc_wgsl);
-    wgpu_shdsrc_wgsl.chain.sType = WGPUSType_ShaderSourceWGSL;
-    wgpu_shdsrc_wgsl.code = _sg_wgpu_stringview(func->source);
-
-    _SG_STRUCT(WGPUShaderModuleDescriptor, wgpu_shdmod_desc);
-    wgpu_shdmod_desc.nextInChain = &wgpu_shdsrc_wgsl.chain;
-    wgpu_shdmod_desc.label = _sg_wgpu_stringview(label);
-
-    // NOTE: if compilation fails we won't actually find out in this call since
-    // it always returns a valid module handle, and the GetCompilationInfo() call
-    // is asynchronous
-    res.module = wgpuDeviceCreateShaderModule(_sg.wgpu.dev, &wgpu_shdmod_desc);
-    if (0 == res.module) {
-        _SG_ERROR(WGPU_CREATE_SHADER_MODULE_FAILED);
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_shader_func(_sg_wgpu_shader_func_t* func) {
-    if (func->module) {
-        wgpuShaderModuleRelease(func->module);
-        func->module = 0;
-    }
-}
-
-typedef struct { uint8_t sokol_slot, wgpu_slot; } _sg_wgpu_dynoffset_mapping_t;
-
-_SOKOL_PRIVATE int _sg_wgpu_dynoffset_cmp(const void* a, const void* b) {
-    const _sg_wgpu_dynoffset_mapping_t* aa = (const _sg_wgpu_dynoffset_mapping_t*)a;
-    const _sg_wgpu_dynoffset_mapping_t* bb = (const _sg_wgpu_dynoffset_mapping_t*)b;
-    if (aa->wgpu_slot < bb->wgpu_slot) return -1;
-    else if (aa->wgpu_slot > bb->wgpu_slot) return 1;
-    return 0;
-}
-
-// NOTE: this is an out-of-range check for WGSL bindslots that's also active in release mode
-_SOKOL_PRIVATE bool _sg_wgpu_ensure_wgsl_bindslot_ranges(const sg_shader_desc* desc) {
-    SOKOL_ASSERT(desc);
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        const sg_shader_uniform_block* ub = &desc->uniform_blocks[i];
-        if (ub->stage != SG_SHADERSTAGE_NONE) {
-            if (ub->wgsl_group0_binding_n >= _SG_WGPU_MAX_UB_BINDGROUP_WGSL_SLOTS) {
-                _SG_ERROR(WGPU_UNIFORMBLOCK_WGSL_GROUP0_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        const sg_shader_view* view = &desc->views[i];
-        if (view->texture.stage != SG_SHADERSTAGE_NONE) {
-            if (view->texture.wgsl_group1_binding_n >= _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_WGSL_SLOTS) {
-                _SG_ERROR(WGPU_TEXTURE_WGSL_GROUP1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_buffer.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_buffer.wgsl_group1_binding_n >= _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_WGSL_SLOTS) {
-                _SG_ERROR(WGPU_STORAGEBUFFER_WGSL_GROUP1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_image.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_image.wgsl_group1_binding_n >= _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_WGSL_SLOTS) {
-                _SG_ERROR(WGPU_STORAGEIMAGE_WGSL_GROUP1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        const sg_shader_sampler* smp = &desc->samplers[i];
-        if (smp->stage != SG_SHADERSTAGE_NONE) {
-            if (smp->wgsl_group1_binding_n >= _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_WGSL_SLOTS) {
-                _SG_ERROR(WGPU_SAMPLER_WGSL_GROUP1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_shader(_sg_shader_t* shd, const sg_shader_desc* desc) {
-    SOKOL_ASSERT(shd && desc);
-    SOKOL_ASSERT(shd->wgpu.vertex_func.module == 0);
-    SOKOL_ASSERT(shd->wgpu.fragment_func.module == 0);
-    SOKOL_ASSERT(shd->wgpu.compute_func.module == 0);
-    SOKOL_ASSERT(shd->wgpu.bgl_ub == 0);
-    SOKOL_ASSERT(shd->wgpu.bg_ub == 0);
-    SOKOL_ASSERT(shd->wgpu.bgl_view_smp == 0);
-
-    // do a release-mode bounds-check on wgsl bindslots, even though out-of-range
-    // bindslots can't cause out-of-bounds accesses in the wgpu backend, this
-    // is done to be consistent with the other backends
-    if (!_sg_wgpu_ensure_wgsl_bindslot_ranges(desc)) {
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // build shader modules
-    bool shd_valid = true;
-    if (desc->vertex_func.source) {
-        shd->wgpu.vertex_func = _sg_wgpu_create_shader_func(&desc->vertex_func, desc->label);
-        shd_valid &= shd->wgpu.vertex_func.module != 0;
-    }
-    if (desc->fragment_func.source) {
-        shd->wgpu.fragment_func = _sg_wgpu_create_shader_func(&desc->fragment_func, desc->label);
-        shd_valid &= shd->wgpu.fragment_func.module != 0;
-    }
-    if (desc->compute_func.source) {
-        shd->wgpu.compute_func = _sg_wgpu_create_shader_func(&desc->compute_func, desc->label);
-        shd_valid &= shd->wgpu.compute_func.module != 0;
-    }
-    if (!shd_valid) {
-        _sg_wgpu_discard_shader_func(&shd->wgpu.vertex_func);
-        _sg_wgpu_discard_shader_func(&shd->wgpu.fragment_func);
-        _sg_wgpu_discard_shader_func(&shd->wgpu.compute_func);
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // create bind group layout and bind group for uniform blocks
-    // NOTE also need to create a mapping of sokol ub bind slots to array indices
-    // for the dynamic offsets array in the setBindGroup call
-    SOKOL_ASSERT(_SG_WGPU_MAX_UB_BINDGROUP_ENTRIES <= _SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES);
-    _SG_STRUCT(WGPUBindGroupLayoutEntry, bgl_entries[_SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES]);
-    _SG_STRUCT(WGPUBindGroupLayoutDescriptor, bgl_desc);
-    _SG_STRUCT(WGPUBindGroupEntry, bg_entries[_SG_WGPU_MAX_VIEW_SMP_BINDGROUP_ENTRIES]);
-    _SG_STRUCT(WGPUBindGroupDescriptor, bg_desc);
-    _SG_STRUCT(_sg_wgpu_dynoffset_mapping_t, dynoffset_map[SG_MAX_UNIFORMBLOCK_BINDSLOTS]);
-    size_t bgl_index = 0;
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        if (shd->cmn.uniform_blocks[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        shd->wgpu.ub_grp0_bnd_n[i] = desc->uniform_blocks[i].wgsl_group0_binding_n;
-        WGPUBindGroupEntry* bg_entry = &bg_entries[bgl_index];
-        WGPUBindGroupLayoutEntry* bgl_entry = &bgl_entries[bgl_index];
-        bgl_entry->binding = shd->wgpu.ub_grp0_bnd_n[i];
-        bgl_entry->visibility = _sg_wgpu_shader_stage(shd->cmn.uniform_blocks[i].stage);
-        bgl_entry->buffer.type = WGPUBufferBindingType_Uniform;
-        bgl_entry->buffer.hasDynamicOffset = true;
-        bg_entry->binding = bgl_entry->binding;
-        bg_entry->buffer = _sg.wgpu.uniform.buf;
-        bg_entry->size = _SG_WGPU_MAX_UNIFORM_UPDATE_SIZE;
-        dynoffset_map[bgl_index].sokol_slot = (uint8_t)i;
-        dynoffset_map[bgl_index].wgpu_slot = (uint8_t)bgl_entry->binding;
-        bgl_index += 1;
-    }
-    bgl_desc.entryCount = bgl_index;
-    bgl_desc.entries = bgl_entries;
-    shd->wgpu.bgl_ub = wgpuDeviceCreateBindGroupLayout(_sg.wgpu.dev, &bgl_desc);
-    SOKOL_ASSERT(shd->wgpu.bgl_ub);
-    bg_desc.layout = shd->wgpu.bgl_ub;
-    bg_desc.entryCount = bgl_index;
-    bg_desc.entries = bg_entries;
-    shd->wgpu.bg_ub = wgpuDeviceCreateBindGroup(_sg.wgpu.dev, &bg_desc);
-    SOKOL_ASSERT(shd->wgpu.bg_ub);
-
-    // sort the dynoffset_map by wgpu bindings, this is because the
-    // dynamic offsets of the WebGPU setBindGroup call must be in
-    // 'binding order', not 'bindgroup entry order'
-    qsort(dynoffset_map, bgl_index, sizeof(_sg_wgpu_dynoffset_mapping_t), _sg_wgpu_dynoffset_cmp);
-    shd->wgpu.ub_num_dynoffsets = (uint8_t)bgl_index;
-    for (uint8_t i = 0; i < bgl_index; i++) {
-        const uint8_t sokol_slot = dynoffset_map[i].sokol_slot;
-        shd->wgpu.ub_dynoffsets[sokol_slot] = i;
-    }
-
-    // create bind group layout for textures, storage buffers/images and samplers
-    _sg_clear(bgl_entries, sizeof(bgl_entries));
-    _sg_clear(&bgl_desc, sizeof(bgl_desc));
-    bgl_index = 0;
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        WGPUBindGroupLayoutEntry* bgl_entry = &bgl_entries[bgl_index];
-        bgl_entry->visibility = _sg_wgpu_shader_stage(shd->cmn.views[i].stage);
-        if (shd->cmn.views[i].view_type == SG_VIEWTYPE_TEXTURE) {
-            shd->wgpu.view_grp1_bnd_n[i] = desc->views[i].texture.wgsl_group1_binding_n;
-            const bool msaa = shd->cmn.views[i].multisampled;
-            bgl_entry->texture.viewDimension = _sg_wgpu_texture_view_dimension(shd->cmn.views[i].image_type);
-            bgl_entry->texture.sampleType = _sg_wgpu_texture_sample_type(shd->cmn.views[i].sample_type, msaa);
-            bgl_entry->texture.multisampled = msaa;
-        } else if (shd->cmn.views[i].view_type == SG_VIEWTYPE_STORAGEBUFFER) {
-            shd->wgpu.view_grp1_bnd_n[i] = desc->views[i].storage_buffer.wgsl_group1_binding_n;
-            if (shd->cmn.views[i].sbuf_readonly) {
-                bgl_entry->buffer.type = WGPUBufferBindingType_ReadOnlyStorage;
-            } else {
-                bgl_entry->buffer.type = WGPUBufferBindingType_Storage;
-            }
-        } else if (shd->cmn.views[i].view_type == SG_VIEWTYPE_STORAGEIMAGE) {
-            shd->wgpu.view_grp1_bnd_n[i] = desc->views[i].storage_image.wgsl_group1_binding_n;
-            if (shd->cmn.views[i].simg_writeonly) {
-                bgl_entry->storageTexture.access = WGPUStorageTextureAccess_WriteOnly;
-            } else {
-                bgl_entry->storageTexture.access = WGPUStorageTextureAccess_ReadWrite;
-            }
-            bgl_entry->storageTexture.format = _sg_wgpu_textureformat(shd->cmn.views[i].access_format);
-            bgl_entry->storageTexture.viewDimension = _sg_wgpu_texture_view_dimension(shd->cmn.views[i].image_type);
-        } else {
-            SOKOL_UNREACHABLE;
-        }
-        bgl_entry->binding = shd->wgpu.view_grp1_bnd_n[i];
-        bgl_index += 1;
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        shd->wgpu.smp_grp1_bnd_n[i] = desc->samplers[i].wgsl_group1_binding_n;
-        WGPUBindGroupLayoutEntry* bgl_entry = &bgl_entries[bgl_index];
-        bgl_entry->binding = shd->wgpu.smp_grp1_bnd_n[i];
-        bgl_entry->visibility = _sg_wgpu_shader_stage(shd->cmn.samplers[i].stage);
-        bgl_entry->sampler.type = _sg_wgpu_sampler_binding_type(shd->cmn.samplers[i].sampler_type);
-        bgl_index += 1;
-    }
-    bgl_desc.entryCount = bgl_index;
-    bgl_desc.entries = bgl_entries;
-    shd->wgpu.bgl_view_smp = wgpuDeviceCreateBindGroupLayout(_sg.wgpu.dev, &bgl_desc);
-    if (shd->wgpu.bgl_view_smp == 0) {
-        _SG_ERROR(WGPU_SHADER_CREATE_BINDGROUP_LAYOUT_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_shader(_sg_shader_t* shd) {
-    SOKOL_ASSERT(shd);
-    _sg_wgpu_discard_shader_func(&shd->wgpu.vertex_func);
-    _sg_wgpu_discard_shader_func(&shd->wgpu.fragment_func);
-    _sg_wgpu_discard_shader_func(&shd->wgpu.compute_func);
-    if (shd->wgpu.bgl_ub) {
-        wgpuBindGroupLayoutRelease(shd->wgpu.bgl_ub);
-        shd->wgpu.bgl_ub = 0;
-    }
-    if (shd->wgpu.bg_ub) {
-        wgpuBindGroupRelease(shd->wgpu.bg_ub);
-        shd->wgpu.bg_ub = 0;
-    }
-    if (shd->wgpu.bgl_view_smp) {
-        wgpuBindGroupLayoutRelease(shd->wgpu.bgl_view_smp);
-        shd->wgpu.bgl_view_smp = 0;
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_pipeline(_sg_pipeline_t* pip, const sg_pipeline_desc* desc) {
-    SOKOL_ASSERT(pip && desc);
-
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    SOKOL_ASSERT(shd->wgpu.bgl_ub);
-    SOKOL_ASSERT(shd->wgpu.bgl_view_smp);
-
-    pip->wgpu.blend_color.r = (double) desc->blend_color.r;
-    pip->wgpu.blend_color.g = (double) desc->blend_color.g;
-    pip->wgpu.blend_color.b = (double) desc->blend_color.b;
-    pip->wgpu.blend_color.a = (double) desc->blend_color.a;
-
-    // - @group(0) for uniform blocks
-    // - @group(1) for all image, sampler and storagebuffer resources
-    size_t num_bgls = 2;
-    _SG_STRUCT(WGPUBindGroupLayout, wgpu_bgl[_SG_WGPU_MAX_BINDGROUPS]);
-    wgpu_bgl[_SG_WGPU_UB_BINDGROUP_INDEX ] = shd->wgpu.bgl_ub;
-    wgpu_bgl[_SG_WGPU_VIEW_SMP_BINDGROUP_INDEX] = shd->wgpu.bgl_view_smp;
-    _SG_STRUCT(WGPUPipelineLayoutDescriptor, wgpu_pl_desc);
-    wgpu_pl_desc.bindGroupLayoutCount = num_bgls;
-    wgpu_pl_desc.bindGroupLayouts = &wgpu_bgl[0];
-    const WGPUPipelineLayout wgpu_pip_layout = wgpuDeviceCreatePipelineLayout(_sg.wgpu.dev, &wgpu_pl_desc);
-    if (0 == wgpu_pip_layout) {
-        _SG_ERROR(WGPU_CREATE_PIPELINE_LAYOUT_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(wgpu_pip_layout);
-
-    if (pip->cmn.is_compute) {
-        _SG_STRUCT(WGPUComputePipelineDescriptor, wgpu_pip_desc);
-        wgpu_pip_desc.label = _sg_wgpu_stringview(desc->label);
-        wgpu_pip_desc.layout = wgpu_pip_layout;
-        wgpu_pip_desc.compute.module = shd->wgpu.compute_func.module;
-        wgpu_pip_desc.compute.entryPoint = _sg_wgpu_stringview(shd->wgpu.compute_func.entry.buf);
-        pip->wgpu.cpip = wgpuDeviceCreateComputePipeline(_sg.wgpu.dev, &wgpu_pip_desc);
-        wgpuPipelineLayoutRelease(wgpu_pip_layout);
-        if (0 == pip->wgpu.cpip) {
-            _SG_ERROR(WGPU_CREATE_COMPUTE_PIPELINE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    } else {
-        _SG_STRUCT(WGPUVertexBufferLayout, wgpu_vb_layouts[SG_MAX_VERTEXBUFFER_BINDSLOTS]);
-        _SG_STRUCT(WGPUVertexAttribute, wgpu_vtx_attrs[SG_MAX_VERTEXBUFFER_BINDSLOTS][SG_MAX_VERTEX_ATTRIBUTES]);
-        int wgpu_vb_num = 0;
-        for (int vb_idx = 0; vb_idx < SG_MAX_VERTEXBUFFER_BINDSLOTS; vb_idx++, wgpu_vb_num++) {
-            const sg_vertex_buffer_layout_state* vbl_state = &desc->layout.buffers[vb_idx];
-            if (0 == vbl_state->stride) {
-                break;
-            }
-            wgpu_vb_layouts[vb_idx].arrayStride = (uint64_t)vbl_state->stride;
-            wgpu_vb_layouts[vb_idx].stepMode = _sg_wgpu_stepmode(vbl_state->step_func);
-            wgpu_vb_layouts[vb_idx].attributes = &wgpu_vtx_attrs[vb_idx][0];
-        }
-        for (int va_idx = 0; va_idx < SG_MAX_VERTEX_ATTRIBUTES; va_idx++) {
-            const sg_vertex_attr_state* va_state = &desc->layout.attrs[va_idx];
-            if (SG_VERTEXFORMAT_INVALID == va_state->format) {
-                break;
-            }
-            const int vb_idx = va_state->buffer_index;
-            SOKOL_ASSERT(vb_idx < SG_MAX_VERTEXBUFFER_BINDSLOTS);
-            SOKOL_ASSERT(pip->cmn.vertex_buffer_layout_active[vb_idx]);
-            const size_t wgpu_attr_idx = wgpu_vb_layouts[vb_idx].attributeCount;
-            wgpu_vb_layouts[vb_idx].attributeCount += 1;
-            wgpu_vtx_attrs[vb_idx][wgpu_attr_idx].format = _sg_wgpu_vertexformat(va_state->format);
-            wgpu_vtx_attrs[vb_idx][wgpu_attr_idx].offset = (uint64_t)va_state->offset;
-            wgpu_vtx_attrs[vb_idx][wgpu_attr_idx].shaderLocation = (uint32_t)va_idx;
-        }
-
-        _SG_STRUCT(WGPURenderPipelineDescriptor, wgpu_pip_desc);
-        _SG_STRUCT(WGPUDepthStencilState, wgpu_ds_state);
-        _SG_STRUCT(WGPUFragmentState, wgpu_frag_state);
-        _SG_STRUCT(WGPUColorTargetState, wgpu_ctgt_state[SG_MAX_COLOR_ATTACHMENTS]);
-        _SG_STRUCT(WGPUBlendState, wgpu_blend_state[SG_MAX_COLOR_ATTACHMENTS]);
-        wgpu_pip_desc.label = _sg_wgpu_stringview(desc->label);
-        wgpu_pip_desc.layout = wgpu_pip_layout;
-        wgpu_pip_desc.vertex.module = shd->wgpu.vertex_func.module;
-        wgpu_pip_desc.vertex.entryPoint = _sg_wgpu_stringview(shd->wgpu.vertex_func.entry.buf);
-        wgpu_pip_desc.vertex.bufferCount = (size_t)wgpu_vb_num;
-        wgpu_pip_desc.vertex.buffers = &wgpu_vb_layouts[0];
-        wgpu_pip_desc.primitive.topology = _sg_wgpu_topology(desc->primitive_type);
-        wgpu_pip_desc.primitive.stripIndexFormat = _sg_wgpu_stripindexformat(desc->primitive_type, desc->index_type);
-        wgpu_pip_desc.primitive.frontFace = _sg_wgpu_frontface(desc->face_winding);
-        wgpu_pip_desc.primitive.cullMode = _sg_wgpu_cullmode(desc->cull_mode);
-        if (SG_PIXELFORMAT_NONE != desc->depth.pixel_format) {
-            wgpu_ds_state.format = _sg_wgpu_textureformat(desc->depth.pixel_format);
-            wgpu_ds_state.depthWriteEnabled = _sg_wgpu_optional_bool(desc->depth.write_enabled);
-            wgpu_ds_state.depthCompare = _sg_wgpu_comparefunc(desc->depth.compare);
-            wgpu_ds_state.stencilFront.compare = _sg_wgpu_comparefunc(desc->stencil.front.compare);
-            wgpu_ds_state.stencilFront.failOp = _sg_wgpu_stencilop(desc->stencil.front.fail_op);
-            wgpu_ds_state.stencilFront.depthFailOp = _sg_wgpu_stencilop(desc->stencil.front.depth_fail_op);
-            wgpu_ds_state.stencilFront.passOp = _sg_wgpu_stencilop(desc->stencil.front.pass_op);
-            wgpu_ds_state.stencilBack.compare = _sg_wgpu_comparefunc(desc->stencil.back.compare);
-            wgpu_ds_state.stencilBack.failOp = _sg_wgpu_stencilop(desc->stencil.back.fail_op);
-            wgpu_ds_state.stencilBack.depthFailOp = _sg_wgpu_stencilop(desc->stencil.back.depth_fail_op);
-            wgpu_ds_state.stencilBack.passOp = _sg_wgpu_stencilop(desc->stencil.back.pass_op);
-            wgpu_ds_state.stencilReadMask = desc->stencil.read_mask;
-            wgpu_ds_state.stencilWriteMask = desc->stencil.write_mask;
-            wgpu_ds_state.depthBias = (int32_t)desc->depth.bias;
-            wgpu_ds_state.depthBiasSlopeScale = desc->depth.bias_slope_scale;
-            wgpu_ds_state.depthBiasClamp = desc->depth.bias_clamp;
-            wgpu_pip_desc.depthStencil = &wgpu_ds_state;
-        }
-        wgpu_pip_desc.multisample.count = (uint32_t)desc->sample_count;
-        wgpu_pip_desc.multisample.mask = 0xFFFFFFFF;
-        wgpu_pip_desc.multisample.alphaToCoverageEnabled = desc->alpha_to_coverage_enabled;
-        if (desc->color_count > 0) {
-            wgpu_frag_state.module = shd->wgpu.fragment_func.module;
-            wgpu_frag_state.entryPoint = _sg_wgpu_stringview(shd->wgpu.fragment_func.entry.buf);
-            wgpu_frag_state.targetCount = (size_t)desc->color_count;
-            wgpu_frag_state.targets = &wgpu_ctgt_state[0];
-            for (int i = 0; i < desc->color_count; i++) {
-                SOKOL_ASSERT(i < SG_MAX_COLOR_ATTACHMENTS);
-                wgpu_ctgt_state[i].format = _sg_wgpu_textureformat(desc->colors[i].pixel_format);
-                wgpu_ctgt_state[i].writeMask = _sg_wgpu_colorwritemask(desc->colors[i].write_mask);
-                if (desc->colors[i].blend.enabled) {
-                    wgpu_ctgt_state[i].blend = &wgpu_blend_state[i];
-                    wgpu_blend_state[i].color.operation = _sg_wgpu_blendop(desc->colors[i].blend.op_rgb);
-                    wgpu_blend_state[i].color.srcFactor = _sg_wgpu_blendfactor(desc->colors[i].blend.src_factor_rgb);
-                    wgpu_blend_state[i].color.dstFactor = _sg_wgpu_blendfactor(desc->colors[i].blend.dst_factor_rgb);
-                    wgpu_blend_state[i].alpha.operation = _sg_wgpu_blendop(desc->colors[i].blend.op_alpha);
-                    wgpu_blend_state[i].alpha.srcFactor = _sg_wgpu_blendfactor(desc->colors[i].blend.src_factor_alpha);
-                    wgpu_blend_state[i].alpha.dstFactor = _sg_wgpu_blendfactor(desc->colors[i].blend.dst_factor_alpha);
-                }
-            }
-            wgpu_pip_desc.fragment = &wgpu_frag_state;
-        }
-        pip->wgpu.rpip = wgpuDeviceCreateRenderPipeline(_sg.wgpu.dev, &wgpu_pip_desc);
-        wgpuPipelineLayoutRelease(wgpu_pip_layout);
-        if (0 == pip->wgpu.rpip) {
-            _SG_ERROR(WGPU_CREATE_RENDER_PIPELINE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    _sg_wgpu_bindgroups_cache_invalidate(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_PIPELINE, &pip->slot);
-    if (pip->wgpu.rpip) {
-        wgpuRenderPipelineRelease(pip->wgpu.rpip);
-        pip->wgpu.rpip = 0;
-    }
-    if (pip->wgpu.cpip) {
-        wgpuComputePipelineRelease(pip->wgpu.cpip);
-        pip->wgpu.cpip = 0;
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_wgpu_create_view(_sg_view_t* view, const sg_view_desc* desc) {
-    SOKOL_ASSERT(view && desc);
-    if (view->cmn.type != SG_VIEWTYPE_STORAGEBUFFER) {
-        const _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-        SOKOL_ASSERT(img->wgpu.tex);
-        SOKOL_ASSERT(view->cmn.img.mip_level_count >= 1);
-        SOKOL_ASSERT(view->cmn.img.slice_count >= 1);
-        _SG_STRUCT(WGPUTextureViewDescriptor, wgpu_texview_desc);
-        wgpu_texview_desc.label = _sg_wgpu_stringview(desc->label);
-        wgpu_texview_desc.baseMipLevel = (uint32_t)view->cmn.img.mip_level;
-        wgpu_texview_desc.mipLevelCount = (uint32_t)view->cmn.img.mip_level_count;
-        wgpu_texview_desc.baseArrayLayer = (uint32_t)view->cmn.img.slice;
-        wgpu_texview_desc.arrayLayerCount = (uint32_t)view->cmn.img.slice_count;
-        if (view->cmn.type == SG_VIEWTYPE_TEXTURE) {
-            wgpu_texview_desc.dimension = _sg_wgpu_texture_view_dimension(img->cmn.type);
-        } else {
-            wgpu_texview_desc.dimension = _sg_wgpu_attachment_view_dimension(img->cmn.type);
-        }
-        if (view->cmn.type == SG_VIEWTYPE_DEPTHSTENCILATTACHMENT) {
-            wgpu_texview_desc.aspect = WGPUTextureAspect_All;
-        } else if (_sg_is_depth_or_depth_stencil_format(img->cmn.pixel_format)) {
-                wgpu_texview_desc.aspect = WGPUTextureAspect_DepthOnly;
-        } else {
-            wgpu_texview_desc.aspect = WGPUTextureAspect_All;
-        }
-        view->wgpu.view = wgpuTextureCreateView(img->wgpu.tex, &wgpu_texview_desc);
-        if (0 == view->wgpu.view) {
-            _SG_ERROR(WGPU_CREATE_TEXTURE_VIEW_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_discard_view(_sg_view_t* view) {
-    SOKOL_ASSERT(view);
-    _sg_wgpu_bindgroups_cache_invalidate(_SG_WGPU_BINDGROUPSCACHEITEMTYPE_VIEW, &view->slot);
-    if (view->wgpu.view) {
-        wgpuTextureViewRelease(view->wgpu.view);
-        view->wgpu.view = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_init_color_att(WGPURenderPassColorAttachment* wgpu_att, const sg_color_attachment_action* action, WGPUTextureView color_view, WGPUTextureView resolve_view) {
-    wgpu_att->depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
-    wgpu_att->view = color_view;
-    wgpu_att->resolveTarget = resolve_view;
-    wgpu_att->loadOp = _sg_wgpu_load_op(color_view, action->load_action);
-    wgpu_att->storeOp = _sg_wgpu_store_op(color_view, action->store_action);
-    wgpu_att->clearValue.r = action->clear_value.r;
-    wgpu_att->clearValue.g = action->clear_value.g;
-    wgpu_att->clearValue.b = action->clear_value.b;
-    wgpu_att->clearValue.a = action->clear_value.a;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_init_ds_att(WGPURenderPassDepthStencilAttachment* wgpu_att, const sg_pass_action* action, sg_pixel_format fmt, WGPUTextureView view) {
-    wgpu_att->view = view;
-    wgpu_att->depthLoadOp = _sg_wgpu_load_op(view, action->depth.load_action);
-    wgpu_att->depthStoreOp = _sg_wgpu_store_op(view, action->depth.store_action);
-    wgpu_att->depthClearValue = action->depth.clear_value;
-    wgpu_att->depthReadOnly = false;
-    if (_sg_is_depth_stencil_format(fmt)) {
-        wgpu_att->stencilLoadOp = _sg_wgpu_load_op(view, action->stencil.load_action);
-        wgpu_att->stencilStoreOp = _sg_wgpu_store_op(view, action->stencil.store_action);
-    } else {
-        wgpu_att->stencilLoadOp = WGPULoadOp_Undefined;
-        wgpu_att->stencilStoreOp = WGPUStoreOp_Undefined;
-    }
-    wgpu_att->stencilClearValue = action->stencil.clear_value;
-    wgpu_att->stencilReadOnly = false;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_begin_compute_pass(const sg_pass* pass) {
-    _SG_STRUCT(WGPUComputePassDescriptor, wgpu_pass_desc);
-    wgpu_pass_desc.label = _sg_wgpu_stringview(pass->label);
-    _sg.wgpu.cpass_enc = wgpuCommandEncoderBeginComputePass(_sg.wgpu.cmd_enc, &wgpu_pass_desc);
-    SOKOL_ASSERT(_sg.wgpu.cpass_enc);
-    // clear initial bindings
-    wgpuComputePassEncoderSetBindGroup(_sg.wgpu.cpass_enc, _SG_WGPU_UB_BINDGROUP_INDEX, 0, 0, 0);
-    wgpuComputePassEncoderSetBindGroup(_sg.wgpu.cpass_enc, _SG_WGPU_VIEW_SMP_BINDGROUP_INDEX, 0, 0, 0);
-    _sg_stats_inc(wgpu.bindings.num_set_bindgroup);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_begin_render_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
-    const sg_swapchain* swapchain = &pass->swapchain;
-    const sg_pass_action* action = &pass->action;
-
-    _SG_STRUCT(WGPURenderPassDescriptor, wgpu_pass_desc);
-    _SG_STRUCT(WGPURenderPassColorAttachment, wgpu_color_att[SG_MAX_COLOR_ATTACHMENTS]);
-    _SG_STRUCT(WGPURenderPassDepthStencilAttachment, wgpu_ds_att);
-    wgpu_pass_desc.label = _sg_wgpu_stringview(pass->label);
-    if (!atts->empty) {
-        SOKOL_ASSERT(atts->num_color_views <= SG_MAX_COLOR_ATTACHMENTS);
-        for (int i = 0; i < atts->num_color_views; i++) {
-            SOKOL_ASSERT(atts->color_views[i]);
-            WGPUTextureView wgpu_color_view = atts->color_views[i]->wgpu.view;
-            WGPUTextureView wgpu_resolve_view = 0;
-            if (atts->resolve_views[i]) {
-                wgpu_resolve_view = atts->resolve_views[i]->wgpu.view;
-            }
-            _sg_wgpu_init_color_att(&wgpu_color_att[i], &action->colors[i], wgpu_color_view, wgpu_resolve_view);
-        }
-        wgpu_pass_desc.colorAttachmentCount = (size_t)atts->num_color_views;
-        wgpu_pass_desc.colorAttachments = &wgpu_color_att[0];
-        if (atts->ds_view) {
-            const _sg_image_t* img = _sg_image_ref_ptr(&atts->ds_view->cmn.img.ref);
-            WGPUTextureView wgpu_ds_view = atts->ds_view->wgpu.view;
-            SOKOL_ASSERT(wgpu_ds_view);
-            _sg_wgpu_init_ds_att(&wgpu_ds_att, action, img->cmn.pixel_format, wgpu_ds_view);
-            wgpu_pass_desc.depthStencilAttachment = &wgpu_ds_att;
-        }
-    } else {
-        WGPUTextureView wgpu_color_view = (WGPUTextureView) swapchain->wgpu.render_view;
-        WGPUTextureView wgpu_resolve_view = (WGPUTextureView) swapchain->wgpu.resolve_view;
-        WGPUTextureView wgpu_depth_stencil_view = (WGPUTextureView) swapchain->wgpu.depth_stencil_view;
-        _sg_wgpu_init_color_att(&wgpu_color_att[0], &action->colors[0], wgpu_color_view, wgpu_resolve_view);
-        wgpu_pass_desc.colorAttachmentCount = 1;
-        wgpu_pass_desc.colorAttachments = &wgpu_color_att[0];
-        if (wgpu_depth_stencil_view) {
-            SOKOL_ASSERT(swapchain->depth_format > SG_PIXELFORMAT_NONE);
-            _sg_wgpu_init_ds_att(&wgpu_ds_att, action, swapchain->depth_format, wgpu_depth_stencil_view);
-            wgpu_pass_desc.depthStencilAttachment = &wgpu_ds_att;
-        }
-    }
-    _sg.wgpu.rpass_enc = wgpuCommandEncoderBeginRenderPass(_sg.wgpu.cmd_enc, &wgpu_pass_desc);
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-
-    wgpuRenderPassEncoderSetBindGroup(_sg.wgpu.rpass_enc, _SG_WGPU_UB_BINDGROUP_INDEX, 0, 0, 0);
-    wgpuRenderPassEncoderSetBindGroup(_sg.wgpu.rpass_enc, _SG_WGPU_VIEW_SMP_BINDGROUP_INDEX, 0, 0, 0);
-    _sg_stats_inc(wgpu.bindings.num_set_bindgroup);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_begin_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
-    SOKOL_ASSERT(pass && atts);
-    SOKOL_ASSERT(_sg.wgpu.dev);
-    SOKOL_ASSERT(0 == _sg.wgpu.rpass_enc);
-    SOKOL_ASSERT(0 == _sg.wgpu.cpass_enc);
-
-    // first pass in the frame? create command encoder
-    if (0 == _sg.wgpu.cmd_enc) {
-        _SG_STRUCT(WGPUCommandEncoderDescriptor, cmd_enc_desc);
-        _sg.wgpu.cmd_enc = wgpuDeviceCreateCommandEncoder(_sg.wgpu.dev, &cmd_enc_desc);
-        SOKOL_ASSERT(_sg.wgpu.cmd_enc);
-    }
-
-    _sg_wgpu_bindings_cache_clear();
-    if (pass->compute) {
-        _sg_wgpu_begin_compute_pass(pass);
-    } else {
-        _sg_wgpu_begin_render_pass(pass, atts);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_end_pass(const _sg_attachments_ptrs_t* atts) {
-    _SOKOL_UNUSED(atts);
-    if (_sg.wgpu.rpass_enc) {
-        wgpuRenderPassEncoderEnd(_sg.wgpu.rpass_enc);
-        wgpuRenderPassEncoderRelease(_sg.wgpu.rpass_enc);
-        _sg.wgpu.rpass_enc = 0;
-    }
-    if (_sg.wgpu.cpass_enc) {
-        wgpuComputePassEncoderEnd(_sg.wgpu.cpass_enc);
-        wgpuComputePassEncoderRelease(_sg.wgpu.cpass_enc);
-        _sg.wgpu.cpass_enc = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_commit(void) {
-    if (!_sg.wgpu.cmd_enc) {
-        // no valid pass in this frame
-        return;
-    }
-    _sg_wgpu_uniform_system_on_commit();
-    _SG_STRUCT(WGPUCommandBufferDescriptor, cmd_buf_desc);
-    WGPUCommandBuffer wgpu_cmd_buf = wgpuCommandEncoderFinish(_sg.wgpu.cmd_enc, &cmd_buf_desc);
-    SOKOL_ASSERT(wgpu_cmd_buf);
-    wgpuCommandEncoderRelease(_sg.wgpu.cmd_enc);
-    _sg.wgpu.cmd_enc = 0;
-    wgpuQueueSubmit(_sg.wgpu.queue, 1, &wgpu_cmd_buf);
-    wgpuCommandBufferRelease(wgpu_cmd_buf);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_apply_viewport(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-    float xf = (float) x;
-    float yf = (float) (origin_top_left ? y : (_sg.cur_pass.dim.height - (y + h)));
-    float wf = (float) w;
-    float hf = (float) h;
-    wgpuRenderPassEncoderSetViewport(_sg.wgpu.rpass_enc, xf, yf, wf, hf, 0.0f, 1.0f);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_apply_scissor_rect(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-    const _sg_recti_t clip = _sg_clipi(x, y, w, h, _sg.cur_pass.dim.width, _sg.cur_pass.dim.height);
-    uint32_t sx = (uint32_t) clip.x;
-    uint32_t sy = (uint32_t) (origin_top_left ? clip.y : (_sg.cur_pass.dim.height - (clip.y + clip.h)));
-    uint32_t sw = (uint32_t) clip.w;
-    uint32_t sh = (uint32_t) clip.h;
-    wgpuRenderPassEncoderSetScissorRect(_sg.wgpu.rpass_enc, sx, sy, sw, sh);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_apply_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    _sg_wgpu_uniform_system_on_apply_pipeline();
-    if (pip->cmn.is_compute) {
-        SOKOL_ASSERT(_sg.cur_pass.is_compute);
-        SOKOL_ASSERT(pip->wgpu.cpip);
-        SOKOL_ASSERT(_sg.wgpu.cpass_enc);
-        wgpuComputePassEncoderSetPipeline(_sg.wgpu.cpass_enc, pip->wgpu.cpip);
-    } else {
-        SOKOL_ASSERT(!_sg.cur_pass.is_compute);
-        SOKOL_ASSERT(pip->wgpu.rpip);
-        SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-        wgpuRenderPassEncoderSetPipeline(_sg.wgpu.rpass_enc, pip->wgpu.rpip);
-        wgpuRenderPassEncoderSetBlendConstant(_sg.wgpu.rpass_enc, &pip->wgpu.blend_color);
-        wgpuRenderPassEncoderSetStencilReference(_sg.wgpu.rpass_enc, pip->cmn.stencil.ref);
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_wgpu_apply_bindings(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(bnd);
-    bool retval = true;
-    if (!_sg.cur_pass.is_compute) {
-        retval &= _sg_wgpu_apply_index_buffer(bnd);
-        retval &= _sg_wgpu_apply_vertex_buffers(bnd);
-    }
-    retval &= _sg_wgpu_apply_bindings_bindgroup(bnd);
-    return retval;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_apply_uniforms(int ub_slot, const sg_range* data) {
-    const uint32_t alignment = _sg.wgpu.limits.minUniformBufferOffsetAlignment;
-    SOKOL_ASSERT(_sg.wgpu.uniform.staging);
-    SOKOL_ASSERT((ub_slot >= 0) && (ub_slot < SG_MAX_UNIFORMBLOCK_BINDSLOTS));
-    SOKOL_ASSERT((_sg.wgpu.uniform.offset + data->size) <= _sg.wgpu.uniform.num_bytes);
-    SOKOL_ASSERT((_sg.wgpu.uniform.offset & (alignment - 1)) == 0);
-    SOKOL_ASSERT(data->size <= _SG_WGPU_MAX_UNIFORM_UPDATE_SIZE);
-
-    _sg_stats_inc(wgpu.uniforms.num_set_bindgroup);
-    memcpy(_sg.wgpu.uniform.staging + _sg.wgpu.uniform.offset, data->ptr, data->size);
-    _sg.wgpu.uniform.bind_offsets[ub_slot] = _sg.wgpu.uniform.offset;
-    _sg.wgpu.uniform.offset = _sg_roundup_pow2_u32(_sg.wgpu.uniform.offset + (uint32_t)data->size, alignment);
-    _sg.wgpu.uniform.dirty = true;
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_draw(int base_element, int num_elements, int num_instances, int base_vertex, int base_instance) {
-    SOKOL_ASSERT(_sg.wgpu.rpass_enc);
-    if (_sg.wgpu.uniform.dirty) {
-        _sg_wgpu_uniform_system_set_bindgroup();
-    }
-    if (_sg.use_indexed_draw) {
-        wgpuRenderPassEncoderDrawIndexed(_sg.wgpu.rpass_enc,
-            (uint32_t)num_elements,
-            (uint32_t)num_instances,
-            (uint32_t)base_element,
-            base_vertex,
-            (uint32_t)base_instance);
-    } else {
-        wgpuRenderPassEncoderDraw(_sg.wgpu.rpass_enc,
-            (uint32_t)num_elements,
-            (uint32_t)num_instances,
-            (uint32_t)base_element,
-            (uint32_t)base_instance);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_dispatch(int num_groups_x, int num_groups_y, int num_groups_z) {
-    SOKOL_ASSERT(_sg.wgpu.cpass_enc);
-    if (_sg.wgpu.uniform.dirty) {
-        _sg_wgpu_uniform_system_set_bindgroup();
-    }
-    wgpuComputePassEncoderDispatchWorkgroups(_sg.wgpu.cpass_enc,
-        (uint32_t)num_groups_x,
-        (uint32_t)num_groups_y,
-        (uint32_t)num_groups_z);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_update_buffer(_sg_buffer_t* buf, const sg_range* data) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    _sg_wgpu_copy_buffer_data(buf, 0, data, 0, data->size);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_append_buffer(_sg_buffer_t* buf, const sg_range* data, bool new_frame) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    _SOKOL_UNUSED(new_frame);
-    _sg_wgpu_copy_buffer_data(buf, (uint64_t)buf->cmn.append_pos, data, 0, data->size);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_update_image(_sg_image_t* img, const sg_image_data* data) {
-    SOKOL_ASSERT(img && data);
-    _sg_wgpu_copy_image_data(img, data);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_write_buffer_transient(_sg_buffer_t* buf, const sg_write_buffer_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_transient);
-    SOKOL_ASSERT(desc->src.data.ptr && (desc->src.data.size > 0));
-    _SOKOL_UNUSED(first_time_in_frame);
-    _sg_wgpu_copy_buffer_data(buf, desc->dst.offset, &desc->src.data, desc->src.offset, desc->size);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_write_buffer_unsealed(_sg_buffer_t* buf, const sg_write_buffer_desc* desc) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_unsealed);
-    SOKOL_ASSERT(buf->wgpu.mapped_ptr);
-    SOKOL_ASSERT(desc->src.data.ptr && (desc->src.data.size > 0));
-    SOKOL_ASSERT((desc->dst.offset + desc->size) <= (size_t)buf->cmn.size);
-    SOKOL_ASSERT((desc->src.offset + desc->size) <= desc->src.data.size);
-    uint8_t* dst_ptr = buf->wgpu.mapped_ptr + desc->dst.offset;
-    const uint8_t* src_ptr = ((uint8_t*)desc->src.data.ptr) + desc->src.offset;
-    memcpy(dst_ptr, src_ptr, desc->size);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_write_image_transient(_sg_image_t* img, const sg_write_image_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_transient);
-    _SOKOL_UNUSED(first_time_in_frame);
-    _sg_wgpu_write_miplevel_data(img,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices);
-}
-
-_SOKOL_PRIVATE void _sg_wgpu_write_image_unsealed(_sg_image_t* img, const sg_write_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_unsealed);
-    _sg_wgpu_write_miplevel_data(img,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices);
-}
-
-// ██    ██ ██    ██ ██      ██   ██  █████  ███    ██     ██████   █████   ██████ ██   ██ ███████ ███    ██ ██████
-// ██    ██ ██    ██ ██      ██  ██  ██   ██ ████   ██     ██   ██ ██   ██ ██      ██  ██  ██      ████   ██ ██   ██
-// ██    ██ ██    ██ ██      █████   ███████ ██ ██  ██     ██████  ███████ ██      █████   █████   ██ ██  ██ ██   ██
-//  ██  ██  ██    ██ ██      ██  ██  ██   ██ ██  ██ ██     ██   ██ ██   ██ ██      ██  ██  ██      ██  ██ ██ ██   ██
-//   ████    ██████  ███████ ██   ██ ██   ██ ██   ████     ██████  ██   ██  ██████ ██   ██ ███████ ██   ████ ██████
-//
-// >>vulkan
-// >>vk
-#elif defined(SOKOL_VULKAN)
-
-_SOKOL_PRIVATE _sg_vk_access_t _sg_vk_default_buffer_access_mask(const _sg_buffer_t* buf) {
-    _sg_vk_access_t res = 0;
-    if (buf->cmn.usage.vertex_buffer) {
-        res |= _SG_VK_ACCESS_VERTEXBUFFER;
-    }
-    if (buf->cmn.usage.index_buffer) {
-        res |= _SG_VK_ACCESS_INDEXBUFFER;
-    }
-    if (buf->cmn.usage.storage_buffer) {
-        res |= _SG_VK_ACCESS_STORAGEBUFFER_RO;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE _sg_vk_access_t _sg_vk_default_image_access_mask(const _sg_image_t* img) {
-    (void)img;
-    return _SG_VK_ACCESS_TEXTURE;
-}
-
-_SOKOL_PRIVATE void _sg_vk_set_object_label(VkObjectType obj_type, uint64_t obj_handle, const char* label) {
-    #if defined(SOKOL_DEBUG)
-        SOKOL_ASSERT(_sg.vk.dev);
-        SOKOL_ASSERT(_sg.vk.ext.set_debug_utils_object_name_ext);
-        SOKOL_ASSERT(obj_handle != 0);
-        if (label) {
-            _SG_STRUCT(VkDebugUtilsObjectNameInfoEXT, name_info);
-            name_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
-            name_info.objectType = obj_type;
-            name_info.objectHandle = obj_handle,
-            name_info.pObjectName = label;
-            VkResult res = _sg.vk.ext.set_debug_utils_object_name_ext(_sg.vk.dev, &name_info);
-            SOKOL_ASSERT(res == VK_SUCCESS);
-        }
-    #else
-        _SOKOL_UNUSED(obj_type);
-        _SOKOL_UNUSED(obj_handle);
-        _SOKOL_UNUSED(label);
-    #endif
-}
-
-_SOKOL_PRIVATE bool _sg_vk_is_read_access(_sg_vk_access_t access) {
-    _sg_vk_access_t read_bits =
-        _SG_VK_ACCESS_VERTEXBUFFER |
-        _SG_VK_ACCESS_INDEXBUFFER |
-        _SG_VK_ACCESS_STORAGEBUFFER_RO |
-        _SG_VK_ACCESS_TEXTURE |
-        _SG_VK_ACCESS_PRESENT;
-    return 0 == (access & ~read_bits);
-}
-
-_SOKOL_PRIVATE VkPipelineStageFlags2 _sg_vk_stage_mask(_sg_vk_access_t access, bool is_dst_access) {
-    access &= ~_SG_VK_ACCESS_DISCARD;
-    if (is_dst_access) {
-        SOKOL_ASSERT(access != _SG_VK_ACCESS_NONE);
-    }
-    VkPipelineStageFlags2 f = 0;
-    if (access == _SG_VK_ACCESS_NONE) {
-        return VK_PIPELINE_STAGE_2_NONE;
-    }
-    if (access & _SG_VK_ACCESS_PRESENT) {
-        return VK_PIPELINE_STAGE_2_NONE;
-    }
-    if (access & _SG_VK_ACCESS_STAGING) {
-        f |= VK_PIPELINE_STAGE_2_COPY_BIT;
-    }
-    if (access & _SG_VK_ACCESS_VERTEXBUFFER) {
-        f |= VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT;
-    }
-    if (access & _SG_VK_ACCESS_INDEXBUFFER) {
-        f |= VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT;
-    }
-    if (access & (_SG_VK_ACCESS_STORAGEBUFFER_RO|_SG_VK_ACCESS_TEXTURE)) {
-        f |= VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT |
-             VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT |
-             VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    }
-    if (access & _SG_VK_ACCESS_STORAGEBUFFER_RW) {
-        f |= VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    }
-    if (access & _SG_VK_ACCESS_STORAGEIMAGE) {
-        f |= VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-    }
-    if (access & _SG_VK_ACCESS_COLOR_ATTACHMENT) {
-        f |= VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    }
-    if (access & _SG_VK_ACCESS_RESOLVE_ATTACHMENT) {
-        f |= VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    }
-    if (access & (_SG_VK_ACCESS_DEPTH_ATTACHMENT|_SG_VK_ACCESS_STENCIL_ATTACHMENT)) {
-        f |= VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT|VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
-    }
-    SOKOL_ASSERT(f != 0);
-    return f;
-}
-
-// return pipeline stages on 'before' side of a barrier
-_SOKOL_PRIVATE VkPipelineStageFlags2 _sg_vk_src_stage_mask(_sg_vk_access_t access) {
-    return _sg_vk_stage_mask(access, false);
-}
-
-// return pipeline stage on 'after side' of a barrier
-_SOKOL_PRIVATE VkPipelineStageFlags2 _sg_vk_dst_stage_mask(_sg_vk_access_t access) {
-    return _sg_vk_stage_mask(access, true);
-}
-
-_SOKOL_PRIVATE VkAccessFlags2 _sg_vk_access_mask(_sg_vk_access_t access, bool is_dst_access) {
-    access &= ~_SG_VK_ACCESS_DISCARD;
-    if (access == _SG_VK_ACCESS_NONE) {
-        return VK_ACCESS_2_NONE;
-    }
-    if (access & _SG_VK_ACCESS_PRESENT) {
-        return VK_ACCESS_2_NONE;
-    }
-    VkAccessFlags2 f = VK_ACCESS_2_NONE;
-    if (is_dst_access) {
-        // NOTE: read bits don't make sense for src-mask
-        if (access & _SG_VK_ACCESS_VERTEXBUFFER) {
-            f |= VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT;
-        }
-        if (access & _SG_VK_ACCESS_INDEXBUFFER) {
-            f |= VK_ACCESS_2_INDEX_READ_BIT;
-        }
-        if (access & _SG_VK_ACCESS_STORAGEBUFFER_RO) {
-            f |= VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-        }
-        if (access & _SG_VK_ACCESS_TEXTURE) {
-            f |= VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
-        }
-    }
-    if (access & _SG_VK_ACCESS_STAGING) {
-        f |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
-    }
-    if (access & _SG_VK_ACCESS_STORAGEBUFFER_RW) {
-        f |= VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-    }
-    if (access & _SG_VK_ACCESS_STORAGEIMAGE) {
-        f |= VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
-    }
-    if (access & _SG_VK_ACCESS_COLOR_ATTACHMENT) {
-        f |= VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-        if (is_dst_access) {
-            f |= VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT;
-        }
-    }
-    if (access & _SG_VK_ACCESS_RESOLVE_ATTACHMENT) {
-        f |= VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    }
-    if (access & (_SG_VK_ACCESS_DEPTH_ATTACHMENT | _SG_VK_ACCESS_STENCIL_ATTACHMENT)) {
-        f |= VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        if (is_dst_access) {
-            f |= VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
-        }
-    }
-    return f;
-}
-
-_SOKOL_PRIVATE VkAccessFlags2 _sg_vk_src_access_mask(_sg_vk_access_t access) {
-    return _sg_vk_access_mask(access, false);
-}
-
-_SOKOL_PRIVATE VkAccessFlags2 _sg_vk_dst_access_mask(_sg_vk_access_t access) {
-    return _sg_vk_access_mask(access, true);
-}
-
-_SOKOL_PRIVATE VkImageLayout _sg_vk_image_layout(_sg_vk_access_t access) {
-    // NOTE: "image layout transitions with VK_IMAGE_LAYOUT_UNDEFINED allow
-    // the implementation to discard the image subresource range"
-    if (access & _SG_VK_ACCESS_DISCARD) {
-        return VK_IMAGE_LAYOUT_UNDEFINED;
-    }
-    switch (access) {
-        case _SG_VK_ACCESS_NONE:
-            return VK_IMAGE_LAYOUT_UNDEFINED;
-        case _SG_VK_ACCESS_STAGING:
-            return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-        case _SG_VK_ACCESS_TEXTURE:
-            return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        case _SG_VK_ACCESS_STORAGEIMAGE:
-            return VK_IMAGE_LAYOUT_GENERAL;
-        case _SG_VK_ACCESS_COLOR_ATTACHMENT:
-        case _SG_VK_ACCESS_RESOLVE_ATTACHMENT:
-        case _SG_VK_ACCESS_DEPTH_ATTACHMENT:
-        case _SG_VK_ACCESS_DEPTH_ATTACHMENT|_SG_VK_ACCESS_STENCIL_ATTACHMENT:
-            return VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-        case _SG_VK_ACCESS_PRESENT:
-            return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_IMAGE_LAYOUT_UNDEFINED;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_swapchain_beginpass_barrier(VkCommandBuffer cmd_buf, VkImage vkimg, _sg_vk_access_t pass_access) {
-    SOKOL_ASSERT(cmd_buf);
-    _SG_STRUCT(VkImageMemoryBarrier2, barrier);
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.srcStageMask = _sg_vk_src_stage_mask(pass_access);
-    barrier.srcAccessMask = _sg_vk_src_access_mask(pass_access);
-    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    barrier.dstStageMask = _sg_vk_dst_stage_mask(pass_access);
-    barrier.dstAccessMask = _sg_vk_dst_access_mask(pass_access);
-    barrier.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = vkimg;
-    if (0 != (pass_access & (_SG_VK_ACCESS_DEPTH_ATTACHMENT|_SG_VK_ACCESS_STENCIL_ATTACHMENT))) {
-        barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_DEPTH_BIT;
-        if (0 != (pass_access & _SG_VK_ACCESS_STENCIL_ATTACHMENT)) {
-            barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-    } else {
-        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    }
-    barrier.subresourceRange.levelCount = 1;
-    barrier.subresourceRange.layerCount = 1;
-    _SG_STRUCT(VkDependencyInfo, dep_info);
-    dep_info.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dep_info.imageMemoryBarrierCount = 1;
-    dep_info.pImageMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(cmd_buf, &dep_info);
-    _sg_stats_inc(vk.num_cmd_pipeline_barrier);
-}
-
-_SOKOL_PRIVATE void _sg_vk_swapchain_endpass_barrier(VkCommandBuffer cmd_buf, VkImage vkimg, _sg_vk_access_t pass_access, bool present) {
-    SOKOL_ASSERT(cmd_buf);
-    _SG_STRUCT(VkImageMemoryBarrier2, barrier);
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.srcStageMask = _sg_vk_src_stage_mask(pass_access);
-    barrier.srcAccessMask = _sg_vk_src_access_mask(pass_access);
-    barrier.oldLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-    barrier.dstAccessMask = VK_ACCESS_2_NONE;
-    if (present) {
-        barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    } else {
-        barrier.newLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-    }
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = vkimg;
-    if (0 != (pass_access & (_SG_VK_ACCESS_DEPTH_ATTACHMENT|_SG_VK_ACCESS_STENCIL_ATTACHMENT))) {
-        barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_DEPTH_BIT;
-        if (0 != (pass_access & _SG_VK_ACCESS_STENCIL_ATTACHMENT)) {
-            barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-    } else {
-        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    }
-    barrier.subresourceRange.levelCount = 1;
-    barrier.subresourceRange.layerCount = 1;
-    _SG_STRUCT(VkDependencyInfo, dep_info);
-    dep_info.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dep_info.imageMemoryBarrierCount = 1;
-    dep_info.pImageMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(cmd_buf, &dep_info);
-    _sg_stats_inc(vk.num_cmd_pipeline_barrier);
-}
-
-_SOKOL_PRIVATE void _sg_vk_image_barrier(VkCommandBuffer cmd_buf, _sg_image_t* img, _sg_vk_access_t new_access) {
-    SOKOL_ASSERT(cmd_buf && img && img->vk.img);
-    if (_sg_vk_is_read_access(img->vk.cur_access) && _sg_vk_is_read_access(new_access)) {
-        return;
-    }
-    _SG_STRUCT(VkImageMemoryBarrier2, barrier);
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.srcStageMask = _sg_vk_src_stage_mask(img->vk.cur_access);
-    barrier.srcAccessMask = _sg_vk_src_access_mask(img->vk.cur_access);
-    barrier.oldLayout = _sg_vk_image_layout(img->vk.cur_access);
-    barrier.dstStageMask = _sg_vk_dst_stage_mask(new_access);
-    barrier.dstAccessMask = _sg_vk_dst_access_mask(new_access);
-    barrier.newLayout = _sg_vk_image_layout(new_access);
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = img->vk.img;
-    if (_sg_is_depth_or_depth_stencil_format(img->cmn.pixel_format)) {
-        barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_DEPTH_BIT;
-        if (_sg_is_depth_stencil_format(img->cmn.pixel_format)) {
-            barrier.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-    } else {
-        barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    }
-    barrier.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
-    barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
-    _SG_STRUCT(VkDependencyInfo, dep_info);
-    dep_info.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dep_info.imageMemoryBarrierCount = 1;
-    dep_info.pImageMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(cmd_buf, &dep_info);
-    _sg_stats_inc(vk.num_cmd_pipeline_barrier);
-    img->vk.cur_access = new_access;
-}
-
-_SOKOL_PRIVATE void _sg_vk_buffer_barrier(VkCommandBuffer cmd_buf, _sg_buffer_t* buf, _sg_vk_access_t new_access) {
-    SOKOL_ASSERT(cmd_buf && buf && buf->vk.buf);
-    if (_sg_vk_is_read_access(buf->vk.cur_access) && _sg_vk_is_read_access(new_access)) {
-        return;
-    }
-    _SG_STRUCT(VkBufferMemoryBarrier2, barrier);
-    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
-    barrier.srcStageMask = _sg_vk_src_stage_mask(buf->vk.cur_access);
-    barrier.srcAccessMask = _sg_vk_src_access_mask(buf->vk.cur_access);
-    barrier.dstStageMask = _sg_vk_dst_stage_mask(new_access);
-    barrier.dstAccessMask = _sg_vk_dst_access_mask(new_access);
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.buffer = buf->vk.buf;
-    barrier.offset = 0;
-    barrier.size = VK_WHOLE_SIZE;
-    _SG_STRUCT(VkDependencyInfo, dep_info);
-    dep_info.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    dep_info.bufferMemoryBarrierCount = 1;
-    dep_info.pBufferMemoryBarriers = &barrier;
-    vkCmdPipelineBarrier2(cmd_buf, &dep_info);
-    _sg_stats_inc(vk.num_cmd_pipeline_barrier);
-    buf->vk.cur_access = new_access;
-}
-
-_SOKOL_PRIVATE void _sg_vk_barrier_on_begin_pass(VkCommandBuffer cmd_buf, const sg_pass* pass, const _sg_attachments_ptrs_t* atts, bool is_compute_pass) {
-    SOKOL_ASSERT(cmd_buf);
-    if (is_compute_pass) {
-        SOKOL_ASSERT(0 == _sg.vk.track.buffers.cur_slot);
-        SOKOL_ASSERT(0 == _sg.vk.track.images.cur_slot);
-    } else {
-        const bool is_swapchain_pass = atts->empty;
-        if (is_swapchain_pass) {
-            const sg_vulkan_swapchain* vk_swapchain = &pass->swapchain.vulkan;
-            SOKOL_ASSERT(vk_swapchain->render_image);
-            VkImage vk_color_image = (VkImage)vk_swapchain->render_image;
-            _sg_vk_swapchain_beginpass_barrier(cmd_buf, vk_color_image, _SG_VK_ACCESS_COLOR_ATTACHMENT);
-            if (_sg.cur_pass.swapchain.sample_count > 1) {
-                VkImage vk_resolve_image = (VkImage)vk_swapchain->resolve_image;
-                SOKOL_ASSERT(vk_resolve_image);
-                _sg_vk_swapchain_beginpass_barrier(cmd_buf, vk_resolve_image, _SG_VK_ACCESS_RESOLVE_ATTACHMENT);
-            }
-            if (vk_swapchain->depth_stencil_image) {
-                VkImage vk_ds_image = (VkImage)vk_swapchain->depth_stencil_image;
-                const bool has_stencil = _sg_is_depth_stencil_format(_sg.cur_pass.swapchain.depth_fmt);
-                _sg_vk_access_t access = _SG_VK_ACCESS_DEPTH_ATTACHMENT;
-                if (has_stencil) {
-                    access |= _SG_VK_ACCESS_STENCIL_ATTACHMENT;
-                }
-                _sg_vk_swapchain_beginpass_barrier(cmd_buf, vk_ds_image, access);
-            }
-        } else {
-            SOKOL_ASSERT(atts->num_color_views <= SG_MAX_COLOR_ATTACHMENTS);
-            for (int i = 0; i < atts->num_color_views; i++) {
-                SOKOL_ASSERT(atts->color_views[i]);
-                _sg_image_t* color_image = _sg_image_ref_ptr(&atts->color_views[i]->cmn.img.ref);
-                if (pass->action.colors[i].load_action != SG_LOADACTION_LOAD) {
-                    // don't need to preserve image content for clear and dontcare
-                    color_image->vk.cur_access |= _SG_VK_ACCESS_DISCARD;
-                }
-                _sg_vk_image_barrier(cmd_buf, color_image, _SG_VK_ACCESS_COLOR_ATTACHMENT);
-                if (atts->resolve_views[i]) {
-                    _sg_image_t* resolve_image = _sg_image_ref_ptr(&atts->resolve_views[i]->cmn.img.ref);
-                    // never need to preserve content for resolve image
-                    resolve_image->vk.cur_access |= _SG_VK_ACCESS_DISCARD;
-                    _sg_vk_image_barrier(cmd_buf, resolve_image, _SG_VK_ACCESS_RESOLVE_ATTACHMENT);
-                }
-            }
-            if (atts->ds_view) {
-                _sg_image_t* ds_image = _sg_image_ref_ptr(&atts->ds_view->cmn.img.ref);
-                const bool has_stencil = _sg_is_depth_stencil_format(ds_image->cmn.pixel_format);
-                if ((pass->action.depth.load_action != SG_LOADACTION_LOAD) &&
-                    (pass->action.stencil.load_action != SG_LOADACTION_LOAD))
-                {
-                    // don't need to preserve image content for clear and dontcare
-                    ds_image->vk.cur_access |= _SG_VK_ACCESS_DISCARD;
-                }
-                _sg_vk_access_t dst_access = _SG_VK_ACCESS_DEPTH_ATTACHMENT;
-                if (has_stencil) {
-                    dst_access |= _SG_VK_ACCESS_STENCIL_ATTACHMENT;
-                }
-                _sg_vk_image_barrier(cmd_buf, ds_image, dst_access);
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_barrier_on_apply_bindings(VkCommandBuffer cmd_buf, const _sg_bindings_ptrs_t* bnd, bool is_compute_pass) {
-    SOKOL_ASSERT(bnd);
-    if (is_compute_pass) {
-        SOKOL_ASSERT(bnd->pip);
-        for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-            const _sg_view_t* view = bnd->views[i];
-            if (0 == view) {
-                continue;
-            } else if (view->cmn.type == SG_VIEWTYPE_STORAGEBUFFER) {
-                const _sg_shader_t* shd = _sg_shader_ref_ptr(&bnd->pip->cmn.shader);
-                _sg_buffer_t* buf = _sg_buffer_ref_ptr(&view->cmn.buf.ref);
-                _sg_vk_access_t new_access = shd->cmn.views[i].sbuf_readonly
-                    ? _SG_VK_ACCESS_STORAGEBUFFER_RO
-                    : _SG_VK_ACCESS_STORAGEBUFFER_RW;
-                _sg_vk_buffer_barrier(cmd_buf, buf, new_access);
-                _sg_track_add(&_sg.vk.track.buffers, buf->slot.id);
-            } else if (view->cmn.type == SG_VIEWTYPE_STORAGEIMAGE) {
-                _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-                _sg_vk_image_barrier(cmd_buf, img, _SG_VK_ACCESS_STORAGEIMAGE);
-                _sg_track_add(&_sg.vk.track.images, img->slot.id);
-            } else if (view->cmn.type == SG_VIEWTYPE_TEXTURE) {
-                _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-                _sg_vk_image_barrier(cmd_buf, img, _SG_VK_ACCESS_TEXTURE);
-                _sg_track_add(&_sg.vk.track.images, img->slot.id);
-            } else {
-                SOKOL_UNREACHABLE;
-            }
-        }
-    } else {
-        // no transitions allowed in render passes, but check if resources are in
-        // correct access state
-        // NOTE: the write-transient check is necessary because of
-        //  https://github.com/floooh/sokol/issues/1598
-        //
-        // Technically this check should go into the validation layer!
-        for (size_t i = 0; i < SG_MAX_VERTEXBUFFER_BINDSLOTS; i++) {
-            if (bnd->vbs[i] && !bnd->vbs[i]->cmn.usage.write_transient) {
-                SOKOL_ASSERT(0 != (bnd->vbs[i]->vk.cur_access & _SG_VK_ACCESS_VERTEXBUFFER));
-            }
-        }
-        if (bnd->ib && !bnd->ib->cmn.usage.write_transient) {
-            SOKOL_ASSERT(0 != (bnd->ib->vk.cur_access & _SG_VK_ACCESS_INDEXBUFFER));
-        }
-        for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-            const _sg_view_t* view = bnd->views[i];
-            if (0 == view) {
-                continue;
-            }
-            else if (view->cmn.type == SG_VIEWTYPE_STORAGEBUFFER) {
-                const _sg_buffer_t* buf = _sg_buffer_ref_ptr(&view->cmn.buf.ref);
-                if (!buf->cmn.usage.write_transient) {
-                    SOKOL_ASSERT(0 != (buf->vk.cur_access & _SG_VK_ACCESS_STORAGEBUFFER_RO));
-                }
-            } else if (view->cmn.type == SG_VIEWTYPE_TEXTURE) {
-                const _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-                if (!img->cmn.usage.write_transient) {
-                    SOKOL_ASSERT(0 != (img->vk.cur_access & _SG_VK_ACCESS_TEXTURE));
-                }
-            } else {
-                SOKOL_UNREACHABLE;
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_barrier_on_end_pass(VkCommandBuffer cmd_buf, const _sg_attachments_ptrs_t* atts, bool is_compute_pass) {
-    SOKOL_ASSERT(cmd_buf);
-    if (is_compute_pass) {
-        // transition all tracked buffers into vertex+index+sbuf-ro access
-        for (int i = 0; i < _sg.vk.track.buffers.cur_slot; i++) {
-            const uint32_t buf_id = _sg.vk.track.buffers.slots[i];
-            _sg_buffer_t* buf = _sg_lookup_buffer(buf_id);
-            if (buf) {
-                _sg_vk_buffer_barrier(cmd_buf, buf, _sg_vk_default_buffer_access_mask(buf));
-            }
-        }
-        _sg_track_reset(&_sg.vk.track.buffers);
-
-        // transition all tracked images into texture access
-        for (int i = 0; i < _sg.vk.track.images.cur_slot; i++) {
-            const uint32_t img_id = _sg.vk.track.images.slots[i];
-            _sg_image_t* img = _sg_lookup_image(img_id);
-            if (img) {
-                _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-            }
-        }
-        _sg_track_reset(&_sg.vk.track.images);
-    } else {
-        const bool is_swapchain_pass = atts->empty;
-        if (is_swapchain_pass) {
-            SOKOL_ASSERT(_sg.vk.swapchain.render_image);
-            VkImage present_image = _sg.vk.swapchain.resolve_image
-                ? (VkImage)_sg.vk.swapchain.resolve_image
-                : (VkImage)_sg.vk.swapchain.render_image;
-            _sg_vk_swapchain_endpass_barrier(cmd_buf, present_image, _SG_VK_ACCESS_COLOR_ATTACHMENT, true);
-        } else {
-            for (int i = 0; i < atts->num_color_views; i++) {
-                if (_sg.cur_pass.action.colors[i].store_action == SG_STOREACTION_STORE) {
-                    SOKOL_ASSERT(atts->color_views[i]);
-                    _sg_image_t* img = _sg_image_ref_ptr(&atts->color_views[i]->cmn.img.ref);
-                    _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-                }
-                if (atts->resolve_views[i]) {
-                    _sg_image_t* img = _sg_image_ref_ptr(&atts->resolve_views[i]->cmn.img.ref);
-                    _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-                }
-            }
-            if (atts->ds_view) {
-                _sg_image_t* img = _sg_image_ref_ptr(&atts->ds_view->cmn.img.ref);
-                if (_sg.cur_pass.action.depth.store_action == SG_STOREACTION_STORE) {
-                    _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-                }
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE int _sg_vk_mem_find_memory_type_index(uint32_t type_filter, VkMemoryPropertyFlags props) {
-    SOKOL_ASSERT(_sg.vk.phys_dev);
-    _SG_STRUCT(VkPhysicalDeviceMemoryProperties, mem_props);
-    vkGetPhysicalDeviceMemoryProperties(_sg.vk.phys_dev, &mem_props);
-    for (uint32_t i = 0; i < mem_props.memoryTypeCount; i++) {
-        if ((type_filter & (1 << i)) && ((mem_props.memoryTypes[i].propertyFlags & props) == props)) {
-            return (int)i;
-        }
-    }
-    return -1;
-}
-
-_SOKOL_PRIVATE VkDeviceMemory _sg_vk_mem_alloc_device_memory(_sg_vk_memtype_t mem_type, const VkMemoryRequirements* mem_reqs) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(mem_reqs);
-
-    VkMemoryPropertyFlags mem_prop_flags = 0;
-    VkMemoryAllocateFlags mem_alloc_flags = 0;
-    switch (mem_type) {
-        case _SG_VK_MEMTYPE_GENERIC_BUFFER:
-            mem_prop_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            break;
-        case _SG_VK_MEMTYPE_STORAGE_BUFFER:
-            mem_prop_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            mem_alloc_flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-            break;
-        case _SG_VK_MEMTYPE_IMAGE:
-            mem_prop_flags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-            break;
-        case _SG_VK_MEMTYPE_STAGING_COPY:
-            mem_prop_flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            break;
-        case _SG_VK_MEMTYPE_STAGING_STREAM:
-            mem_prop_flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            break;
-        case _SG_VK_MEMTYPE_UNIFORMS:
-            mem_prop_flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            mem_alloc_flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-            break;
-        case _SG_VK_MEMTYPE_DESCRIPTORS:
-            mem_prop_flags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-            mem_alloc_flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
-            break;
-        default:
-            SOKOL_UNREACHABLE;
-            break;
-    }
-
-    int mem_type_index = _sg_vk_mem_find_memory_type_index(mem_reqs->memoryTypeBits, mem_prop_flags);
-    if (-1 == mem_type_index) {
-        _SG_ERROR(VULKAN_ALLOC_DEVICE_MEMORY_NO_SUITABLE_MEMORY_TYPE);
-        return 0;
-    }
-    _SG_STRUCT(VkMemoryAllocateFlagsInfo, flags_info);
-    flags_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
-    flags_info.flags = mem_alloc_flags;
-    _SG_STRUCT(VkMemoryAllocateInfo, alloc_info);
-    alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    alloc_info.pNext = &flags_info;
-    alloc_info.allocationSize = mem_reqs->size;
-    alloc_info.memoryTypeIndex = (uint32_t) mem_type_index;
-    VkDeviceMemory vk_dev_mem = 0;
-    VkResult res = vkAllocateMemory(_sg.vk.dev, &alloc_info, 0, &vk_dev_mem);
-    _sg_stats_inc(vk.num_allocate_memory);
-    _sg_stats_add(vk.size_allocate_memory, (uint32_t)mem_reqs->size);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_ALLOCATE_MEMORY_FAILED);
-        return 0;
-    }
-    SOKOL_ASSERT(vk_dev_mem);
-    return vk_dev_mem;
-}
-
-_SOKOL_PRIVATE void _sg_vk_mem_free_device_memory(VkDeviceMemory vk_dev_mem) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(vk_dev_mem);
-    vkFreeMemory(_sg.vk.dev, vk_dev_mem, 0);
-    _sg_stats_inc(vk.num_free_memory);
-}
-
-_SOKOL_PRIVATE bool _sg_vk_mem_alloc_buffer_device_memory(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(buf);
-    SOKOL_ASSERT(buf->vk.buf);
-    SOKOL_ASSERT(0 == buf->vk.mem);
-    _SG_STRUCT(VkMemoryRequirements, mem_reqs);
-    vkGetBufferMemoryRequirements(_sg.vk.dev, buf->vk.buf, &mem_reqs);
-    _sg_vk_memtype_t mem_type = buf->cmn.usage.storage_buffer
-        ? _SG_VK_MEMTYPE_STORAGE_BUFFER
-        : _SG_VK_MEMTYPE_GENERIC_BUFFER;
-    buf->vk.mem = _sg_vk_mem_alloc_device_memory(mem_type, &mem_reqs);
-    if (0 == buf->vk.mem) {
-        _SG_ERROR(VULKAN_ALLOC_BUFFER_DEVICE_MEMORY_FAILED);
-        return false;
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE bool _sg_vk_mem_alloc_image_device_memory(_sg_image_t* img) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(img);
-    SOKOL_ASSERT(img->vk.img);
-    SOKOL_ASSERT(0 == img->vk.mem);
-    _SG_STRUCT(VkMemoryRequirements, mem_reqs);
-    vkGetImageMemoryRequirements(_sg.vk.dev, img->vk.img, &mem_reqs);
-    img->vk.mem = _sg_vk_mem_alloc_device_memory(_SG_VK_MEMTYPE_IMAGE, &mem_reqs);
-    if (0 == img->vk.mem) {
-        _SG_ERROR(VULKAN_ALLOC_IMAGE_DEVICE_MEMORY_FAILED);
-        return false;
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE void _sg_vk_create_delete_queues(void) {
-    const uint32_t num_items = (uint32_t)
-        (2 * _sg.desc.buffer_pool_size +
-        2 * _sg.desc.image_pool_size +
-        1 * _sg.desc.sampler_pool_size +
-        5 * _sg.desc.shader_pool_size +
-        2 * _sg.desc.pipeline_pool_size +
-        1 * _sg.desc.view_pool_size +
-        256);
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        _sg_vk_delete_queue_t* queue = &_sg.vk.frame.slot[i].delete_queue;
-        SOKOL_ASSERT(0 == queue->items);
-        SOKOL_ASSERT(0 == queue->index);
-        queue->num = num_items;
-        const size_t pool_size = num_items * sizeof(_sg_vk_delete_queue_item_t);
-        queue->items = (_sg_vk_delete_queue_item_t*)_sg_malloc(pool_size);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_delete_queue_collect_items(_sg_vk_delete_queue_t* queue) {
-    SOKOL_ASSERT(queue && queue->items);
-    for (uint32_t i = 0; i < queue->index; i++) {
-        _sg_vk_delete_queue_item_t* item = &queue->items[i];
-        SOKOL_ASSERT(item->destructor && item->obj);
-        item->destructor(item->obj);
-        item->destructor = 0;
-        item->obj = 0;
-    }
-    _sg_stats_add(vk.num_delete_queue_collected, queue->index);
-    queue->index = 0;
-}
-
-_SOKOL_PRIVATE void _sg_vk_destroy_delete_queues(void) {
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        _sg_vk_delete_queue_t* queue = &_sg.vk.frame.slot[i].delete_queue;
-        SOKOL_ASSERT(queue->items);
-        _sg_vk_delete_queue_collect_items(queue);
-        _sg_free(queue->items);
-        SOKOL_ASSERT(queue->index == 0);
-        queue->items = 0;
-        queue->num = 0;
-    }
-}
-
-_SOKOL_PRIVATE _sg_vk_delete_queue_t* _sg_vk_cur_delete_queue(void) {
-    return &_sg.vk.frame.slot[_sg.vk.frame_slot].delete_queue;
-}
-
-_SOKOL_PRIVATE void _sg_vk_delete_queue_collect(void) {
-    _sg_vk_delete_queue_t* queue = _sg_vk_cur_delete_queue();
-    _sg_vk_delete_queue_collect_items(queue);
-}
-
-_SOKOL_PRIVATE void _sg_vk_delete_queue_add(_sg_vk_delete_queue_destructor_t destructor, void* obj) {
-    SOKOL_ASSERT(destructor && obj);
-    _sg_vk_delete_queue_t* queue = _sg_vk_cur_delete_queue();
-    SOKOL_ASSERT(queue->items);
-    if (queue->index >= queue->num) {
-        _SG_PANIC(VULKAN_DELETE_QUEUE_EXHAUSTED);
-    }
-    queue->items[queue->index].destructor = destructor;
-    queue->items[queue->index].obj = obj;
-    queue->index += 1;
-    _sg_stats_inc(vk.num_delete_queue_added);
-}
-
-// double-buffer system for any non-blocking CPU => GPU data
-_SOKOL_PRIVATE void _sg_vk_shared_buffer_init(_sg_vk_shared_buffer_t* shbuf, uint32_t size, uint32_t align, _sg_vk_memtype_t mem_type, const char* label) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(shbuf && (size > 0) && (align > 0));
-    SOKOL_ASSERT(0 == shbuf->size);
-    SOKOL_ASSERT(0 == shbuf->offset);
-    SOKOL_ASSERT(0 == shbuf->cur_buf);
-    SOKOL_ASSERT(false == shbuf->overflown);
-    VkResult res;
-    VkBufferUsageFlags vk_usage = 0;
-    bool want_device_address = false;
-    switch (mem_type) {
-        case _SG_VK_MEMTYPE_STAGING_STREAM:
-            vk_usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-            break;
-        case _SG_VK_MEMTYPE_UNIFORMS:
-            vk_usage  = VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
-            vk_usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-            want_device_address = true;
-            break;
-        case _SG_VK_MEMTYPE_DESCRIPTORS:
-            vk_usage  = VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT;
-            vk_usage |= VK_BUFFER_USAGE_SAMPLER_DESCRIPTOR_BUFFER_BIT_EXT;
-            vk_usage |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-            want_device_address = true;
-            break;
-        default:
-            SOKOL_UNREACHABLE;
-            break;
-    }
-
-    shbuf->size = _sg_roundup_pow2_u32(size, align);
-    shbuf->align = align;
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        SOKOL_ASSERT(0 == shbuf->slots[i].buf);
-        SOKOL_ASSERT(0 == shbuf->slots[i].mem);
-        SOKOL_ASSERT(0 == shbuf->slots[i].mem_ptr);
-        _SG_STRUCT(VkBufferCreateInfo, buf_create_info);
-        buf_create_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        buf_create_info.size = shbuf->size;
-        buf_create_info.usage = vk_usage;
-        buf_create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-        res = vkCreateBuffer(_sg.vk.dev, &buf_create_info, 0, &shbuf->slots[i].buf);
-        if (res != VK_SUCCESS) {
-            _SG_PANIC(VULKAN_CREATE_SHARED_BUFFER_FAILED);
-        }
-        SOKOL_ASSERT(shbuf->slots[i].buf);
-        _sg_vk_set_object_label(VK_OBJECT_TYPE_BUFFER, (uint64_t)shbuf->slots[i].buf, label);
-
-        _SG_STRUCT(VkMemoryRequirements, mem_reqs);
-        vkGetBufferMemoryRequirements(_sg.vk.dev, shbuf->slots[i].buf, &mem_reqs);
-        shbuf->slots[i].mem = _sg_vk_mem_alloc_device_memory(mem_type, &mem_reqs);
-        if (0 == shbuf->slots[i].mem) {
-            _SG_PANIC(VULKAN_ALLOCATE_SHARED_BUFFER_MEMORY_FAILED);
-        }
-        res = vkBindBufferMemory(_sg.vk.dev, shbuf->slots[i].buf, shbuf->slots[i].mem, 0);
-        if (res != VK_SUCCESS) {
-            _SG_PANIC(VULKAN_BIND_SHARED_BUFFER_MEMORY_FAILED);
-        }
-        if (want_device_address) {
-            _SG_STRUCT(VkBufferDeviceAddressInfo, addr_info);
-            addr_info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
-            addr_info.buffer = shbuf->slots[i].buf;
-            shbuf->slots[i].dev_addr = vkGetBufferDeviceAddress(_sg.vk.dev, &addr_info);
-            SOKOL_ASSERT(shbuf->slots[i].dev_addr);
-        }
-        res = vkMapMemory(_sg.vk.dev, shbuf->slots[i].mem, 0, VK_WHOLE_SIZE, 0, &shbuf->slots[i].mem_ptr);
-        if (res != VK_SUCCESS) {
-            _SG_PANIC(VULKAN_MAP_SHARED_BUFFER_MEMORY_FAILED);
-        }
-        SOKOL_ASSERT(shbuf->slots[i].mem_ptr);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_shared_buffer_discard(_sg_vk_shared_buffer_t* shbuf) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(shbuf);
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        SOKOL_ASSERT(shbuf->slots[i].buf);
-        SOKOL_ASSERT(shbuf->slots[i].mem);
-        SOKOL_ASSERT(shbuf->slots[i].mem_ptr);
-        vkUnmapMemory(_sg.vk.dev, shbuf->slots[i].mem);
-        shbuf->slots[i].mem_ptr = 0;
-        _sg_vk_mem_free_device_memory(shbuf->slots[i].mem);
-        shbuf->slots[i].mem = 0;
-        vkDestroyBuffer(_sg.vk.dev, shbuf->slots[i].buf, 0);
-        shbuf->slots[i].buf = 0;
-        shbuf->slots[i].dev_addr = 0;
-    }
-    shbuf->size = 0;
-    shbuf->offset = 0;
-    shbuf->cur_buf = 0;
-    shbuf->cur_dev_addr = 0;
-    shbuf->overflown = false;
-}
-
-_SOKOL_PRIVATE void _sg_vk_shared_buffer_after_acquire(_sg_vk_shared_buffer_t* shbuf) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(0 == shbuf->cur_buf);
-    SOKOL_ASSERT(0 == shbuf->cur_mem_ptr);
-    SOKOL_ASSERT(0 == shbuf->cur_dev_addr);
-    const uint32_t frame_slot = _sg.vk.frame_slot;
-    shbuf->offset = 0;
-    shbuf->cur_buf = shbuf->slots[frame_slot].buf;
-    shbuf->cur_mem_ptr = shbuf->slots[frame_slot].mem_ptr;
-    shbuf->cur_dev_addr = shbuf->slots[frame_slot].dev_addr; // NOTE: may be 0
-    shbuf->overflown = false;
-    SOKOL_ASSERT(shbuf->cur_buf);
-    SOKOL_ASSERT(shbuf->cur_mem_ptr);
-}
-
-_SOKOL_PRIVATE void _sg_vk_shared_buffer_before_submit(_sg_vk_shared_buffer_t* shbuf) {
-    SOKOL_ASSERT(shbuf->cur_buf);
-    SOKOL_ASSERT(shbuf->cur_mem_ptr);
-    // NOTE: if the buffer wouldn't be cache-coherent, this would be the place to do a flush
-    shbuf->cur_buf = 0;
-    shbuf->cur_mem_ptr = 0;
-    shbuf->cur_dev_addr = 0;
-}
-
-_SOKOL_PRIVATE VkDeviceSize _sg_vk_shared_buffer_alloc(_sg_vk_shared_buffer_t* shbuf, uint32_t num_bytes) {
-    SOKOL_ASSERT(shbuf && (num_bytes > 0));
-    if (shbuf->overflown) {
-        return _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT;
-    }
-    if ((shbuf->offset + num_bytes) > shbuf->size) {
-        shbuf->overflown = true;
-        return _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT;
-    }
-    SOKOL_ASSERT((shbuf->offset & (shbuf->align - 1)) == 0);
-    VkDeviceSize offset = shbuf->offset;
-    shbuf->offset = _sg_roundup_pow2_u32(shbuf->offset + num_bytes, shbuf->align);
-    return offset;
-}
-
-_SOKOL_PRIVATE uint8_t* _sg_vk_shared_buffer_ptr(_sg_vk_shared_buffer_t* shbuf, VkDeviceSize offset) {
-    SOKOL_ASSERT(shbuf && shbuf->cur_mem_ptr);
-    SOKOL_ASSERT(!shbuf->overflown);
-    SOKOL_ASSERT(offset < shbuf->size);
-    return ((uint8_t*)shbuf->cur_mem_ptr) + offset;
-}
-
-_SOKOL_PRIVATE VkDeviceSize _sg_vk_shared_buffer_memcpy(_sg_vk_shared_buffer_t* shbuf, const void* src_ptr, uint32_t num_bytes) {
-    SOKOL_ASSERT(shbuf && src_ptr && (num_bytes > 0));
-    const VkDeviceSize offset = _sg_vk_shared_buffer_alloc(shbuf, num_bytes);
-    if (offset != _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT) {
-        memcpy(_sg_vk_shared_buffer_ptr(shbuf, offset), src_ptr, num_bytes);
-    }
-    return offset;
-}
-
-// staging system for blocking immutable and dynamic updates, can deal arbitrarily sized data
-_SOKOL_PRIVATE void _sg_vk_staging_copy_init(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    VkResult res;
-
-    SOKOL_ASSERT(0 == _sg.vk.stage.copy.cmd_pool);
-    SOKOL_ASSERT(0 == _sg.vk.stage.copy.cmd_buf);
-    SOKOL_ASSERT(0 == _sg.vk.stage.copy.size);
-    SOKOL_ASSERT(0 == _sg.vk.stage.copy.buf);
-    SOKOL_ASSERT(0 == _sg.vk.stage.copy.mem);
-    SOKOL_ASSERT(_sg.desc.vulkan.copy_staging_buffer_size > 0);
-
-    _SG_STRUCT(VkCommandPoolCreateInfo, pool_create_info);
-    pool_create_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    pool_create_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT | VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
-    pool_create_info.queueFamilyIndex = _sg.vk.queue_family_index;
-    res = vkCreateCommandPool(_sg.vk.dev, &pool_create_info, 0, &_sg.vk.stage.copy.cmd_pool);
-    SOKOL_ASSERT((res == VK_SUCCESS && _sg.vk.stage.copy.cmd_pool));
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_COMMAND_POOL, (uint64_t)_sg.vk.stage.copy.cmd_pool, "copy-staging cmd pool");
-
-    _SG_STRUCT(VkCommandBufferAllocateInfo, cmdbuf_alloc_info);
-    cmdbuf_alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    cmdbuf_alloc_info.commandPool = _sg.vk.stage.copy.cmd_pool;
-    cmdbuf_alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    cmdbuf_alloc_info.commandBufferCount = 1;
-    res = vkAllocateCommandBuffers(_sg.vk.dev, &cmdbuf_alloc_info, &_sg.vk.stage.copy.cmd_buf);
-    SOKOL_ASSERT((res == VK_SUCCESS) && _sg.vk.stage.copy.cmd_buf);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_COMMAND_BUFFER, (uint64_t)_sg.vk.stage.copy.cmd_buf, "copy-staging cmd buffer");
-
-    _sg.vk.stage.copy.size = (uint32_t) _sg.desc.vulkan.copy_staging_buffer_size;
-    _SG_STRUCT(VkBufferCreateInfo, buf_create_info);
-    buf_create_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    buf_create_info.size = _sg.vk.stage.copy.size;
-    buf_create_info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    buf_create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    res = vkCreateBuffer(_sg.vk.dev, &buf_create_info, 0, &_sg.vk.stage.copy.buf);
-    if (res != VK_SUCCESS) {
-        _SG_PANIC(VULKAN_STAGING_CREATE_BUFFER_FAILED);
-    }
-    SOKOL_ASSERT(_sg.vk.stage.copy.buf);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_BUFFER, (uint64_t)_sg.vk.stage.copy.buf, "copy-staging staging buffer");
-
-    _SG_STRUCT(VkMemoryRequirements, mem_reqs);
-    vkGetBufferMemoryRequirements(_sg.vk.dev, _sg.vk.stage.copy.buf, &mem_reqs);
-    _sg.vk.stage.copy.mem = _sg_vk_mem_alloc_device_memory(_SG_VK_MEMTYPE_STAGING_COPY, &mem_reqs);
-    if (0 == _sg.vk.stage.copy.mem) {
-        _SG_PANIC(VULKAN_STAGING_ALLOCATE_MEMORY_FAILED);
-    }
-    res = vkBindBufferMemory(_sg.vk.dev, _sg.vk.stage.copy.buf, _sg.vk.stage.copy.mem, 0);
-    if (res != VK_SUCCESS) {
-        _SG_PANIC(VULKAN_STAGING_BIND_BUFFER_MEMORY_FAILED);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_copy_discard(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.stage.copy.cmd_pool);
-    SOKOL_ASSERT(_sg.vk.stage.copy.cmd_buf);
-    SOKOL_ASSERT(_sg.vk.stage.copy.size);
-    SOKOL_ASSERT(_sg.vk.stage.copy.buf);
-    SOKOL_ASSERT(_sg.vk.stage.copy.mem);
-
-    _sg_vk_mem_free_device_memory(_sg.vk.stage.copy.mem);
-    _sg.vk.stage.copy.mem = 0;
-    vkDestroyBuffer(_sg.vk.dev, _sg.vk.stage.copy.buf, 0);
-    _sg.vk.stage.copy.buf = 0;
-    vkDestroyCommandPool(_sg.vk.dev, _sg.vk.stage.copy.cmd_pool, 0);
-    _sg.vk.stage.copy.cmd_pool = 0;
-    _sg.vk.stage.copy.cmd_buf = 0;
-    _sg.vk.stage.copy.size = 0;
-}
-
-_SOKOL_PRIVATE VkCommandBuffer _sg_vk_staging_copy_begin(void) {
-    VkCommandBuffer cmd_buf = _sg.vk.stage.copy.cmd_buf;
-    _SG_STRUCT(VkCommandBufferBeginInfo, cmdbuf_begin_info);
-    cmdbuf_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    cmdbuf_begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    VkResult res = vkBeginCommandBuffer(cmd_buf, &cmdbuf_begin_info);
-    SOKOL_ASSERT(res == VK_SUCCESS); _SOKOL_UNUSED(res);
-    return cmd_buf;
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_copy_end(VkCommandBuffer cmd_buf, VkQueue queue) {
-    SOKOL_ASSERT(cmd_buf && queue);
-    VkResult res;
-    _SOKOL_UNUSED(res);
-    vkEndCommandBuffer(cmd_buf);
-    _SG_STRUCT(VkSubmitInfo, submit_info);
-    submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit_info.commandBufferCount = 1;
-    submit_info.pCommandBuffers = &cmd_buf;
-    res = vkQueueSubmit(queue, 1, &submit_info, VK_NULL_HANDLE);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-    res = vkQueueWaitIdle(queue);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-    res = vkResetCommandBuffer(cmd_buf, 0);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_map_memcpy_unmap(VkDeviceMemory mem, const void* ptr, uint32_t num_bytes) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(mem);
-    SOKOL_ASSERT(ptr);
-    SOKOL_ASSERT(num_bytes > 0);
-    void* dst_ptr = 0;
-    VkResult res = vkMapMemory(_sg.vk.dev, mem, 0, VK_WHOLE_SIZE, 0, &dst_ptr);
-    SOKOL_ASSERT((res == VK_SUCCESS) && dst_ptr); _SOKOL_UNUSED(res);
-    memcpy(dst_ptr, ptr, num_bytes);
-    vkUnmapMemory(_sg.vk.dev, mem);
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_copy_buffer_data(_sg_buffer_t* buf, const sg_range* src_data, size_t src_offset, size_t dst_offset, size_t copy_size, bool initial_wait) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.queue);
-    SOKOL_ASSERT(_sg.vk.stage.copy.mem);
-    SOKOL_ASSERT(_sg.vk.stage.copy.buf);
-    SOKOL_ASSERT(buf && buf->vk.buf);
-    SOKOL_ASSERT(copy_size > 0);
-    SOKOL_ASSERT(src_data && src_data->ptr && (src_data->size > 0));
-    SOKOL_ASSERT((src_offset + copy_size) <= src_data->size);
-    SOKOL_ASSERT((dst_offset + copy_size) <= (size_t)buf->cmn.size);
-
-    // an inital wait is only needed for updating existing resources but not when populating a new resource
-    if (initial_wait) {
-        VkResult res = vkQueueWaitIdle(_sg.vk.queue);
-        SOKOL_ASSERT(res == VK_SUCCESS); _SOKOL_UNUSED(res);
-    }
-
-    VkDeviceMemory stage_mem = _sg.vk.stage.copy.mem;
-    VkBuffer src_buf = _sg.vk.stage.copy.buf;
-    VkBuffer dst_buf = buf->vk.buf;
-    const uint8_t* src_ptr = (const uint8_t*)src_data->ptr + src_offset;
-    size_t dst_size = _sg.vk.stage.copy.size;
-    size_t bytes_remaining = copy_size;
-    _SG_STRUCT(VkBufferCopy, region);
-    region.srcOffset = 0;
-    region.dstOffset = dst_offset;
-    while (bytes_remaining > 0) {
-        size_t bytes_to_copy;
-        if (bytes_remaining > dst_size) {
-            bytes_to_copy = dst_size;
-            bytes_remaining -= dst_size;
-        } else {
-            bytes_to_copy = bytes_remaining;
-            bytes_remaining = 0;
-        }
-        region.size = bytes_to_copy;
-        _sg_vk_staging_map_memcpy_unmap(stage_mem, src_ptr, (uint32_t)bytes_to_copy);
-        VkCommandBuffer cmd_buf = _sg_vk_staging_copy_begin();
-        vkCmdCopyBuffer(cmd_buf, src_buf, dst_buf, 1, &region);
-        _sg_stats_inc(vk.num_cmd_copy_buffer);
-        _sg_vk_staging_copy_end(cmd_buf, _sg.vk.queue);
-        src_ptr += bytes_to_copy;
-        region.dstOffset += bytes_to_copy;
-    }
-    buf->vk.cur_access = _sg_vk_default_buffer_access_mask(buf);
-}
-
-_SOKOL_PRIVATE void _sg_vk_init_vk_image_staging_structs(const _sg_image_t* img, VkBuffer vk_buf, VkBufferImageCopy2* region, VkCopyBufferToImageInfo2* copy_info) {
-    SOKOL_ASSERT(img && region && copy_info);
-
-    region->sType = VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2;
-    if (_sg_is_depth_or_depth_stencil_format(img->cmn.pixel_format)) {
-        region->imageSubresource.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-        if (_sg_is_depth_stencil_format(img->cmn.pixel_format)) {
-            region->imageSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
-        }
-    } else {
-        region->imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    }
-    region->imageSubresource.layerCount = 1;
-    region->imageExtent.depth = 1;
-
-    copy_info->sType = VK_STRUCTURE_TYPE_COPY_BUFFER_TO_IMAGE_INFO_2;
-    copy_info->srcBuffer = vk_buf;
-    copy_info->dstImage = img->vk.img;
-    copy_info->dstImageLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    copy_info->regionCount = 1;
-    copy_info->pRegions = region;
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_copy_miplevel_data(_sg_image_t* img,
-    const uint8_t* src_ptr,
-    size_t src_size,
-    size_t src_offset,
-    int src_bytes_per_row,
-    int src_bytes_per_slice,
-    int mip_level,
-    int x,
-    int y,
-    int slice,
-    int width,
-    int height,
-    int num_slices,
-    bool initial_wait)
-{
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.queue);
-    SOKOL_ASSERT(_sg.vk.stage.copy.mem);
-    SOKOL_ASSERT(_sg.vk.stage.copy.buf);
-    SOKOL_ASSERT(img && img->vk.img);
-    SOKOL_ASSERT(src_ptr);
-    SOKOL_ASSERT(src_size > 0);
-    SOKOL_ASSERT(src_bytes_per_row > 0);
-    SOKOL_ASSERT(src_bytes_per_slice > 0);
-    SOKOL_ASSERT((mip_level >= 0) && (mip_level < img->cmn.num_mipmaps));
-    SOKOL_ASSERT((x >= 0) && (x < _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((y >= 0) && (y < _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((slice >= 0) && (slice < img->cmn.num_slices));
-    SOKOL_ASSERT((width > 0) && (x + width <= _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((height > 0) && (y + height <= _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((num_slices > 0) && (slice + num_slices <= img->cmn.num_slices));
-    SOKOL_ASSERT((src_offset + (size_t)src_bytes_per_slice * (size_t)num_slices) <= src_size);
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_row, _sg_block_bytesize(img->cmn.pixel_format)));
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_slice, src_bytes_per_row));
-    _SOKOL_UNUSED(src_size);
-
-    if (initial_wait) {
-        VkResult res = vkQueueWaitIdle(_sg.vk.queue);
-        SOKOL_ASSERT(res == VK_SUCCESS); _SOKOL_UNUSED(res);
-    }
-    const VkDeviceMemory mem = _sg.vk.stage.copy.mem;
-    _SG_STRUCT(VkBufferImageCopy2, region);
-    _SG_STRUCT(VkCopyBufferToImageInfo2, copy_info);
-    _sg_vk_init_vk_image_staging_structs(img, _sg.vk.stage.copy.buf, &region, &copy_info);
-    const int block_dim = _sg_block_dim(img->cmn.pixel_format);
-    const int block_bytesize = _sg_block_bytesize(img->cmn.pixel_format);
-    region.bufferRowLength = (uint32_t)((src_bytes_per_row / block_bytesize) * block_dim);
-    region.bufferImageHeight = (uint32_t)((src_bytes_per_slice / src_bytes_per_row) * block_dim);
-    region.imageSubresource.mipLevel = (uint32_t)mip_level;
-    region.imageOffset.x = x;
-    region.imageExtent.width = (uint32_t)width;
-
-    // NOTE: each array and depth slices are copied individually, this
-    // simplifies copying through a smallish staging buffer which may
-    // be smaller than even an individual slice
-    const int max_rows = (int)_sg.vk.stage.copy.size / src_bytes_per_row;
-    if (max_rows == 0) {
-        _SG_ERROR(VULKAN_STAGING_IMAGE_ROW_PITCH_GREATER_STAGING_BUFFER);
-        return;
-    }
-    // actual number of slice-rows to copy (cannot use src_bytes_per_slice for
-    // computation, since the source data may have gaps between slices)
-    const int num_rows = _sg_num_rows(img->cmn.pixel_format, height);
-    SOKOL_ASSERT(src_bytes_per_slice >= (num_rows * src_bytes_per_row));
-    for (int i = 0; i < num_slices; i++) {
-        const uint8_t* cur_ptr = src_ptr + src_offset + (size_t)i * (size_t)src_bytes_per_slice;
-        int cur_slice = i + slice;
-        if (img->cmn.type == SG_IMAGETYPE_3D) {
-            region.imageOffset.z = cur_slice;
-        } else {
-            region.imageSubresource.baseArrayLayer = (uint32_t)cur_slice;
-        }
-        int rows_remaining = num_rows;
-        int cur_row = 0;
-        while (rows_remaining > 0) {
-            int rows_to_copy = rows_remaining;
-            if (rows_remaining > max_rows) {
-                rows_to_copy = max_rows;
-                rows_remaining -= max_rows;
-            } else {
-                rows_to_copy = rows_remaining;
-                rows_remaining = 0;
-            }
-            const int bytes_to_copy = rows_to_copy * src_bytes_per_row;
-            SOKOL_ASSERT(bytes_to_copy <= (int)_sg.vk.stage.copy.size);
-            _sg_vk_staging_map_memcpy_unmap(mem, cur_ptr, (uint32_t)bytes_to_copy);
-            cur_ptr += bytes_to_copy;
-            VkCommandBuffer cmd_buf = _sg_vk_staging_copy_begin();
-            _sg_vk_image_barrier(cmd_buf, img, _SG_VK_ACCESS_STAGING);
-            region.imageOffset.y = y + cur_row * block_dim;
-            region.imageExtent.height = (uint32_t)_sg_min(height, rows_to_copy * block_dim);
-            vkCmdCopyBufferToImage2(cmd_buf, &copy_info);
-            _sg_stats_inc(vk.num_cmd_copy_buffer_to_image);
-            _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-            _sg_vk_staging_copy_end(cmd_buf, _sg.vk.queue);
-            cur_row += rows_to_copy;
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_copy_image_data(_sg_image_t* img, const sg_image_data* src_data, bool initial_wait) {
-    SOKOL_ASSERT(img);
-    const sg_pixel_format fmt = img->cmn.pixel_format;
-    for (int mip_level = 0; mip_level < img->cmn.num_mipmaps; mip_level++) {
-        SOKOL_ASSERT(src_data->mip_levels[mip_level].ptr);
-        SOKOL_ASSERT(src_data->mip_levels[mip_level].size > 0);
-        const int mip_width = _sg_miplevel_dim(img->cmn.width, mip_level);
-        const int mip_height = _sg_miplevel_dim(img->cmn.height, mip_level);
-        const int mip_depth_or_slices = (img->cmn.type == SG_IMAGETYPE_3D) ? _sg_miplevel_dim(img->cmn.num_slices, mip_level) : img->cmn.num_slices;
-        const int bytes_per_row = _sg_row_pitch(fmt, mip_width, 1);
-        const int bytes_per_slice = _sg_surface_pitch(fmt, mip_width, mip_height, 1);
-        _sg_vk_staging_copy_miplevel_data(img,
-            (const uint8_t*)src_data->mip_levels[mip_level].ptr,
-            src_data->mip_levels[mip_level].size,
-            0,  // src_offset
-            bytes_per_row,
-            bytes_per_slice,
-            mip_level,
-            0,  // x
-            0,  // y
-            0,  // slice
-            mip_width,
-            mip_height,
-            mip_depth_or_slices,
-            (mip_level == 0) ? initial_wait : false);
-    }
-}
-
-// staging system for non-blocking streaming (aka transient) updates with a max per-frame data limit
-_SOKOL_PRIVATE void _sg_vk_staging_stream_init(void) {
-    SOKOL_ASSERT(_sg.desc.vulkan.transient_staging_buffer_size > 0);
-    _sg_vk_shared_buffer_init(&_sg.vk.stage.stream,
-        (uint32_t)_sg.desc.vulkan.transient_staging_buffer_size,
-        16, // NOTE: arbitrary alignment (FIXME?)
-        _SG_VK_MEMTYPE_STAGING_STREAM,
-        "shared-stream-buffer");
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_stream_discard(void) {
-    _sg_vk_shared_buffer_discard(&_sg.vk.stage.stream);
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_stream_after_acquire(void) {
-    _sg_vk_shared_buffer_after_acquire(&_sg.vk.stage.stream);
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_stream_before_submit(void) {
-    _sg_vk_shared_buffer_before_submit(&_sg.vk.stage.stream);
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_stream_buffer_data(_sg_buffer_t* buf, const sg_range* src_data, size_t src_offset, size_t dst_offset, size_t copy_size) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.frame.stream_cmd_buf);
-    SOKOL_ASSERT(_sg.vk.stage.stream.cur_buf);
-    SOKOL_ASSERT(buf && buf->vk.buf);
-    SOKOL_ASSERT(src_data && src_data->ptr && (src_data->size > 0));
-    SOKOL_ASSERT((src_offset + copy_size) <= src_data->size);
-    SOKOL_ASSERT((dst_offset + copy_size) <= (size_t)buf->cmn.size);
-
-    const uint8_t* src_ptr = (const uint8_t*)src_data->ptr + src_offset;
-    const VkDeviceSize vk_stage_offset = _sg_vk_shared_buffer_memcpy(&_sg.vk.stage.stream, src_ptr, (uint32_t)copy_size);
-    if (vk_stage_offset == _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT) {
-        _SG_ERROR(VULKAN_STAGING_TRANSIENT_BUFFER_OVERFLOW);
-        return;
-    }
-    VkCommandBuffer cmd_buf = _sg.vk.frame.stream_cmd_buf;
-    VkBuffer vk_stage_buf = _sg.vk.stage.stream.cur_buf;
-    VkBuffer vk_dst_buf = buf->vk.buf;
-    _SG_STRUCT(VkBufferCopy, region);
-    region.srcOffset = vk_stage_offset;
-    region.dstOffset = dst_offset;
-    region.size = copy_size;
-    _sg_vk_buffer_barrier(cmd_buf, buf, _SG_VK_ACCESS_STAGING);
-    vkCmdCopyBuffer(cmd_buf, vk_stage_buf, vk_dst_buf, 1, &region);
-    _sg_stats_inc(vk.num_cmd_copy_buffer);
-    // FIXME: not great to issue a barrier right here,
-    // rethink buffer barrier strategy? => a single memory barrier
-    // at the end of the stream command buffer should be sufficient?
-    _sg_vk_buffer_barrier(cmd_buf, buf, _sg_vk_default_buffer_access_mask(buf));
-}
-
-_SOKOL_PRIVATE void _sg_vk_staging_stream_miplevel_data(_sg_image_t* img,
-    const uint8_t* src_ptr,
-    size_t src_size,
-    size_t src_offset,
-    int src_bytes_per_row,
-    int src_bytes_per_slice,
-    int mip_level,
-    int x,
-    int y,
-    int slice,
-    int width,
-    int height,
-    int num_slices)
-{
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.frame.stream_cmd_buf);
-    SOKOL_ASSERT(img && img->vk.img);
-    SOKOL_ASSERT(src_ptr);
-    SOKOL_ASSERT(src_size > 0);
-    SOKOL_ASSERT(src_bytes_per_row > 0);
-    SOKOL_ASSERT(src_bytes_per_slice > 0);
-    SOKOL_ASSERT((mip_level >= 0) && (mip_level < img->cmn.num_mipmaps));
-    SOKOL_ASSERT((x >= 0) && (x < _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((y >= 0) && (y < _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((slice >= 0) && (slice < img->cmn.num_slices));
-    SOKOL_ASSERT((width > 0) && (x + width <= _sg_miplevel_dim(img->cmn.width, mip_level)));
-    SOKOL_ASSERT((height > 0) && (y + height <= _sg_miplevel_dim(img->cmn.height, mip_level)));
-    SOKOL_ASSERT((num_slices > 0) && (slice + num_slices <= img->cmn.num_slices));
-    SOKOL_ASSERT((src_offset + (size_t)src_bytes_per_slice * (size_t)num_slices) <= src_size);
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_row, _sg_block_bytesize(img->cmn.pixel_format)));
-    SOKOL_ASSERT(_sg_multiple(src_bytes_per_slice, src_bytes_per_row));
-    _SOKOL_UNUSED(src_size);
-
-    VkCommandBuffer cmd_buf = _sg.vk.frame.stream_cmd_buf;
-    _SG_STRUCT(VkBufferImageCopy2, region);
-    _SG_STRUCT(VkCopyBufferToImageInfo2, copy_info);
-    _sg_vk_init_vk_image_staging_structs(img, _sg.vk.stage.stream.cur_buf, &region, &copy_info);
-    const int block_dim = _sg_block_dim(img->cmn.pixel_format);
-    const int block_bytesize = _sg_block_bytesize(img->cmn.pixel_format);
-    region.bufferRowLength = (uint32_t)((src_bytes_per_row / block_bytesize) * block_dim);
-    region.bufferImageHeight = (uint32_t)((src_bytes_per_slice / src_bytes_per_row) * block_dim);
-    region.imageSubresource.mipLevel = (uint32_t)mip_level;
-    region.imageOffset.x = x;
-    region.imageOffset.y = y;
-    region.imageExtent.width = (uint32_t)width;
-    region.imageExtent.height = (uint32_t)height;
-    if (img->cmn.type == SG_IMAGETYPE_3D) {
-        region.imageOffset.z = slice;
-        region.imageExtent.depth = (uint32_t)num_slices;
-    } else {
-        region.imageSubresource.baseArrayLayer = (uint32_t)slice;
-        region.imageSubresource.layerCount = (uint32_t)num_slices;
-    }
-    const uint8_t* vk_src_ptr = src_ptr + src_offset;
-    const size_t vk_size = (size_t)src_bytes_per_slice * (size_t)num_slices;
-    const uint32_t vk_src_offset = (uint32_t)_sg_vk_shared_buffer_memcpy(&_sg.vk.stage.stream, vk_src_ptr, (uint32_t)vk_size);
-    if (vk_src_offset == _SG_VK_SHARED_BUFFER_OVERFLOW_RESULT) {
-        _SG_ERROR(VULKAN_STAGING_TRANSIENT_BUFFER_OVERFLOW);
-        return;
-    }
-    region.bufferOffset = vk_src_offset;
-    vkCmdCopyBufferToImage2(cmd_buf, &copy_info);
-    _sg_stats_inc(vk.num_cmd_copy_buffer_to_image);
-}
-
-// uniform data system
-_SOKOL_PRIVATE void _sg_vk_uniform_init(void) {
-    SOKOL_ASSERT(_sg.desc.uniform_buffer_size > 0);
-    SOKOL_ASSERT(0 == _sg.vk.uniforms.dset_cache);
-
-    _sg_vk_shared_buffer_init(&_sg.vk.uniforms.dbuf,
-        (uint32_t)_sg.desc.uniform_buffer_size,
-        (uint32_t)_sg.vk.dev_props.properties.limits.minUniformBufferOffsetAlignment,
-        _SG_VK_MEMTYPE_UNIFORMS,
-        "shared-uniform-buffer");
-
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        _sg.vk.uniforms.addr_info[i].sType = VK_STRUCTURE_TYPE_DESCRIPTOR_ADDRESS_INFO_EXT;
-        _sg.vk.uniforms.get_info[i].sType = VK_STRUCTURE_TYPE_DESCRIPTOR_GET_INFO_EXT;
-        _sg.vk.uniforms.get_info[i].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        _sg.vk.uniforms.get_info[i].data.pUniformBuffer = &_sg.vk.uniforms.addr_info[i];
-    }
-
-    // NOTE: we assume here that the max alignment for uniform buffer
-    // descriptors in the descriptor buffer is the same as the assumed max
-    // descriptor size (e.g. 256 bytes)
-    _sg.vk.uniforms.dset_cache_size = SG_MAX_UNIFORMBLOCK_BINDSLOTS * _SG_VK_MAX_DESCRIPTOR_DATA_SIZE;
-    _sg.vk.uniforms.dset_cache = (uint8_t*)_sg_malloc_clear(_sg.vk.uniforms.dset_cache_size);
-}
-
-_SOKOL_PRIVATE void _sg_vk_uniform_discard(void) {
-    SOKOL_ASSERT(_sg.vk.uniforms.dset_cache);
-    _sg_free(_sg.vk.uniforms.dset_cache); _sg.vk.uniforms.dset_cache = 0;
-    _sg_vk_shared_buffer_discard(&_sg.vk.uniforms.dbuf);
-}
-
-// called from _sg_vk_acquire_frame_command_buffer()
-_SOKOL_PRIVATE void _sg_vk_uniform_after_acquire(void) {
-    _sg_vk_shared_buffer_after_acquire(&_sg.vk.uniforms.dbuf);
-    // reset uniform tracking data
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        _sg.vk.uniforms.addr_info[i].address = 0;
-        _sg.vk.uniforms.addr_info[i].range = 0;
-    }
-}
-
-// called from _sg_vk_submit_frame_command_buffer()
-_SOKOL_PRIVATE void _sg_vk_uniform_before_submit(void) {
-    _sg_vk_shared_buffer_before_submit(&_sg.vk.uniforms.dbuf);
-}
-
-// called form _sg_vk_apply_uniforms, returns offset of data snippet into uniform buffer
-_SOKOL_PRIVATE uint32_t _sg_vk_uniform_copy(const sg_range* data) {
-    SOKOL_ASSERT(data && data->ptr && (data->size > 0));
-    return (uint32_t)_sg_vk_shared_buffer_memcpy(&_sg.vk.uniforms.dbuf, data->ptr, (uint32_t)data->size);
-}
-
-// resource binding system
-_SOKOL_PRIVATE void _sg_vk_bind_init(void) {
-    SOKOL_ASSERT(_sg.desc.vulkan.descriptor_buffer_size > 0);
-    _sg_vk_shared_buffer_init(&_sg.vk.bind,
-        (uint32_t)_sg.desc.vulkan.descriptor_buffer_size,
-        (uint32_t)_sg.vk.descriptor_buffer_props.descriptorBufferOffsetAlignment,
-        _SG_VK_MEMTYPE_DESCRIPTORS,
-        "shared-descriptor-buffer");
-}
-
-_SOKOL_PRIVATE void _sg_vk_bind_discard(void) {
-    _sg_vk_shared_buffer_discard(&_sg.vk.bind);
-}
-
-// called from _sg_vk_acquire_frame_command_buffer()
-_SOKOL_PRIVATE void _sg_vk_bind_after_acquire(void) {
-    _sg_vk_shared_buffer_after_acquire(&_sg.vk.bind);
-
-    // bind the current frame's descriptor buffer
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    SOKOL_ASSERT(_sg.vk.bind.cur_buf);
-    SOKOL_ASSERT(_sg.vk.bind.cur_dev_addr);
-    _SG_STRUCT(VkDescriptorBufferBindingInfoEXT, bind_info);
-    bind_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_BUFFER_BINDING_INFO_EXT;
-    bind_info.address = _sg.vk.bind.cur_dev_addr;
-    bind_info.usage = VK_BUFFER_USAGE_RESOURCE_DESCRIPTOR_BUFFER_BIT_EXT |
-                      VK_BUFFER_USAGE_SAMPLER_DESCRIPTOR_BUFFER_BIT_EXT;
-    _sg.vk.ext.cmd_bind_descriptor_buffers(_sg.vk.frame.cmd_buf, 1, &bind_info);
-}
-
-// called from _sg_vk_submit_frame_command_buffer()
-_SOKOL_PRIVATE void _sg_vk_bind_before_submit(void) {
-    _sg_vk_shared_buffer_before_submit(&_sg.vk.bind);
-}
-
-_SOKOL_PRIVATE bool _sg_vk_bind_view_smp_descriptor_set(VkCommandBuffer cmd_buf, const _sg_bindings_ptrs_t* bnd, VkPipelineBindPoint vk_bind_point) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(cmd_buf);
-    SOKOL_ASSERT(bnd && bnd->pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&bnd->pip->cmn.shader);
-
-    // get next pointer in descriptor buffer
-    const VkDeviceSize dset_size = shd->vk.view_smp_dset_size;
-    if (dset_size == 0) {
-        // nothing to bind
-        return true;
-    }
-    const VkDeviceSize dbuf_offset = _sg_vk_shared_buffer_alloc(&_sg.vk.bind, (uint32_t)dset_size);
-    if (_sg.vk.bind.overflown) {
-        _SG_ERROR(VULKAN_DESCRIPTOR_BUFFER_OVERFLOW);
-        return false;
-    }
-    _sg_stats_add(vk.size_descriptor_buffer_writes, (uint32_t)dset_size);
-    uint8_t* dbuf_ptr = _sg_vk_shared_buffer_ptr(&_sg.vk.bind, dbuf_offset);
-
-    // copy pre-recorded descriptor data into descriptor buffer
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const _sg_view_t* view = bnd->views[i];
-        SOKOL_ASSERT(view && (view->vk.descriptor_size > 0));
-        const void* src_ptr = view->vk.descriptor_data;
-        size_t size = view->vk.descriptor_size;
-        void* dst_ptr = dbuf_ptr + shd->vk.view_dset_offsets[i];
-        memcpy(dst_ptr, src_ptr, size);
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const _sg_sampler_t* smp = bnd->smps[i];
-        SOKOL_ASSERT(smp && (smp->vk.descriptor_size > 0));
-        const void* src_ptr = smp->vk.descriptor_data;
-        size_t size = smp->vk.descriptor_size;
-        void* dst_ptr = dbuf_ptr + shd->vk.smp_dset_offsets[i];
-        memcpy(dst_ptr, src_ptr, size);
-    }
-
-    // record the new descriptor buffer offset
-    const uint32_t dbuf_index = 0;
-    SOKOL_ASSERT(shd->vk.pip_layout);
-    _sg.vk.ext.cmd_set_descriptor_buffer_offsets(
-        cmd_buf,
-        vk_bind_point,
-        shd->vk.pip_layout,
-        _SG_VK_VIEW_SMP_DESCRIPTORSET_INDEX, // firstSet
-        1,  // setCount
-        &dbuf_index,
-        &dbuf_offset);
-    _sg_stats_inc(vk.num_cmd_set_descriptor_buffer_offsets);
-    return true;
-}
-
-_SOKOL_PRIVATE bool _sg_vk_bind_uniform_descriptor_set(VkCommandBuffer cmd_buf) {
-    SOKOL_ASSERT(cmd_buf);
-    SOKOL_ASSERT(_sg.vk.uniforms.dirty);
-    _sg.vk.uniforms.dirty = false;
-    const _sg_pipeline_t* pip = _sg_pipeline_ref_ptr(&_sg.cur_pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-
-    // get next pointer in descriptor buffer
-    const VkDeviceSize dbuf_offset = _sg_vk_shared_buffer_alloc(&_sg.vk.bind, (uint32_t)shd->vk.ub_dset_size);
-    if (_sg.vk.bind.overflown) {
-        _SG_ERROR(VULKAN_DESCRIPTOR_BUFFER_OVERFLOW);
-        return false;
-    }
-    _sg_stats_add(vk.size_descriptor_buffer_writes, (uint32_t)shd->vk.ub_dset_size);
-    uint8_t* dbuf_ptr = _sg_vk_shared_buffer_ptr(&_sg.vk.bind, dbuf_offset);
-
-    // update descriptor buffer
-    SOKOL_ASSERT(shd->vk.ub_dset_size <= _sg.vk.uniforms.dset_cache_size);
-    memcpy(dbuf_ptr, _sg.vk.uniforms.dset_cache, shd->vk.ub_dset_size);
-
-    // record the descriptor buffer offset
-    const VkPipelineBindPoint vk_bind_point = _sg.cur_pass.is_compute
-        ? VK_PIPELINE_BIND_POINT_COMPUTE
-        : VK_PIPELINE_BIND_POINT_GRAPHICS;
-    const uint32_t dbuf_index = 0;
-    SOKOL_ASSERT(shd->vk.pip_layout);
-    _sg.vk.ext.cmd_set_descriptor_buffer_offsets(
-        cmd_buf,
-        vk_bind_point,
-        shd->vk.pip_layout,
-        _SG_VK_UB_DESCRIPTORSET_INDEX, // firstIndex
-        1, // setCount
-        &dbuf_index,
-        &dbuf_offset);
-    _sg_stats_inc(vk.num_cmd_set_descriptor_buffer_offsets);
-    return true;
-}
-
-_SOKOL_PRIVATE void _sg_vk_memory_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    _sg_vk_mem_free_device_memory((VkDeviceMemory)obj);
-}
-
-_SOKOL_PRIVATE void _sg_vk_buffer_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyBuffer(_sg.vk.dev, (VkBuffer)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_image_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyImage(_sg.vk.dev, (VkImage)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_image_view_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyImageView(_sg.vk.dev, (VkImageView)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_sampler_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroySampler(_sg.vk.dev, (VkSampler)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_shader_module_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyShaderModule(_sg.vk.dev, (VkShaderModule)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_pipelinelayout_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyPipelineLayout(_sg.vk.dev, (VkPipelineLayout)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_descriptorsetlayout_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyDescriptorSetLayout(_sg.vk.dev, (VkDescriptorSetLayout)obj, 0);
-}
-
-_SOKOL_PRIVATE void _sg_vk_pipeline_destructor(void* obj) {
-    SOKOL_ASSERT(_sg.vk.dev && obj);
-    vkDestroyPipeline(_sg.vk.dev, (VkPipeline)obj, 0);
-}
-
-_SOKOL_PRIVATE VkBufferUsageFlags _sg_vk_buffer_usage(const sg_buffer_usage* usg) {
-    VkBufferUsageFlags res = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-    if (usg->vertex_buffer) {
-        res |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
-    }
-    if (usg->index_buffer) {
-        res |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
-    }
-    if (usg->storage_buffer) {
-        res |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE VkVertexInputRate _sg_vk_vertex_input_rate(sg_vertex_step s) {
-    return (s == SG_VERTEXSTEP_PER_VERTEX) ? VK_VERTEX_INPUT_RATE_VERTEX : VK_VERTEX_INPUT_RATE_INSTANCE;
-}
-
-_SOKOL_PRIVATE VkFormat _sg_vk_vertex_format(sg_vertex_format f) {
-    switch (f) {
-        case SG_VERTEXFORMAT_FLOAT:         return VK_FORMAT_R32_SFLOAT;
-        case SG_VERTEXFORMAT_FLOAT2:        return VK_FORMAT_R32G32_SFLOAT;
-        case SG_VERTEXFORMAT_FLOAT3:        return VK_FORMAT_R32G32B32_SFLOAT;
-        case SG_VERTEXFORMAT_FLOAT4:        return VK_FORMAT_R32G32B32A32_SFLOAT;
-        case SG_VERTEXFORMAT_INT:           return VK_FORMAT_R32_SINT;
-        case SG_VERTEXFORMAT_INT2:          return VK_FORMAT_R32G32_SINT;
-        case SG_VERTEXFORMAT_INT3:          return VK_FORMAT_R32G32B32_SINT;
-        case SG_VERTEXFORMAT_INT4:          return VK_FORMAT_R32G32B32A32_SINT;
-        case SG_VERTEXFORMAT_UINT:          return VK_FORMAT_R32_UINT;
-        case SG_VERTEXFORMAT_UINT2:         return VK_FORMAT_R32G32_UINT;
-        case SG_VERTEXFORMAT_UINT3:         return VK_FORMAT_R32G32B32_UINT;
-        case SG_VERTEXFORMAT_UINT4:         return VK_FORMAT_R32G32B32A32_UINT;
-        case SG_VERTEXFORMAT_BYTE4:         return VK_FORMAT_R8G8B8A8_SINT;
-        case SG_VERTEXFORMAT_BYTE4N:        return VK_FORMAT_R8G8B8A8_SNORM;
-        case SG_VERTEXFORMAT_UBYTE4:        return VK_FORMAT_R8G8B8A8_UINT;
-        case SG_VERTEXFORMAT_UBYTE4N:       return VK_FORMAT_R8G8B8A8_UNORM;
-        case SG_VERTEXFORMAT_SHORT2:        return VK_FORMAT_R16G16_SINT;
-        case SG_VERTEXFORMAT_SHORT2N:       return VK_FORMAT_R16G16_SNORM;
-        case SG_VERTEXFORMAT_USHORT2:       return VK_FORMAT_R16G16_UINT;
-        case SG_VERTEXFORMAT_USHORT2N:      return VK_FORMAT_R16G16_UNORM;
-        case SG_VERTEXFORMAT_SHORT4:        return VK_FORMAT_R16G16B16A16_SINT;
-        case SG_VERTEXFORMAT_SHORT4N:       return VK_FORMAT_R16G16B16A16_SNORM;
-        case SG_VERTEXFORMAT_USHORT4:       return VK_FORMAT_R16G16B16A16_UINT;
-        case SG_VERTEXFORMAT_USHORT4N:      return VK_FORMAT_R16G16B16A16_UNORM;
-        case SG_VERTEXFORMAT_INT10_N2:      return VK_FORMAT_A2B10G10R10_SNORM_PACK32;
-        case SG_VERTEXFORMAT_UINT10_N2:     return VK_FORMAT_A2B10G10R10_UNORM_PACK32;
-        case SG_VERTEXFORMAT_HALF2:         return VK_FORMAT_R16G16_SFLOAT;
-        case SG_VERTEXFORMAT_HALF4:         return VK_FORMAT_R16G16B16A16_SFLOAT;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_FORMAT_UNDEFINED;
-    }
-}
-
-_SOKOL_PRIVATE VkImageCreateFlags _sg_vk_image_create_flags(sg_image_type t) {
-    switch (t) {
-        case SG_IMAGETYPE_2D: return 0;
-        case SG_IMAGETYPE_CUBE: return VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
-        // FIXME: VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT needed for render to slice?
-        case SG_IMAGETYPE_3D: return 0;
-        case SG_IMAGETYPE_ARRAY: return 0;
-        default:
-            SOKOL_UNREACHABLE;
-            return 0;
-    }
-}
-
-_SOKOL_PRIVATE VkImageType _sg_vk_image_type(sg_image_type t) {
-    return (SG_IMAGETYPE_3D == t) ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
-}
-
-_SOKOL_PRIVATE VkImageUsageFlags _sg_vk_image_usage(const sg_image_usage* usg) {
-    VkImageUsageFlags res = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-    res |= VK_IMAGE_USAGE_SAMPLED_BIT;
-    if (usg->storage_image) {
-        res |= VK_IMAGE_USAGE_STORAGE_BIT;
-    }
-    if (usg->color_attachment || usg->resolve_attachment) {
-        res |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-    }
-    if (usg->depth_stencil_attachment) {
-        res |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-    }
-    return res;
-}
-
-_SOKOL_PRIVATE VkFormat _sg_vk_format(sg_pixel_format fmt) {
-    switch (fmt) {
-        case SG_PIXELFORMAT_NONE:           return VK_FORMAT_UNDEFINED;
-        case SG_PIXELFORMAT_R8:             return VK_FORMAT_R8_UNORM;
-        case SG_PIXELFORMAT_R8SN:           return VK_FORMAT_R8_SNORM;
-        case SG_PIXELFORMAT_R8UI:           return VK_FORMAT_R8_UINT;
-        case SG_PIXELFORMAT_R8SI:           return VK_FORMAT_R8_SINT;
-        case SG_PIXELFORMAT_R16:            return VK_FORMAT_R16_UNORM;
-        case SG_PIXELFORMAT_R16SN:          return VK_FORMAT_R16_SNORM;
-        case SG_PIXELFORMAT_R16UI:          return VK_FORMAT_R16_UINT;
-        case SG_PIXELFORMAT_R16SI:          return VK_FORMAT_R16_SINT;
-        case SG_PIXELFORMAT_R16F:           return VK_FORMAT_R16_SFLOAT;
-        case SG_PIXELFORMAT_RG8:            return VK_FORMAT_R8G8_UNORM;
-        case SG_PIXELFORMAT_RG8SN:          return VK_FORMAT_R8G8_SNORM;
-        case SG_PIXELFORMAT_RG8UI:          return VK_FORMAT_R8G8_UINT;
-        case SG_PIXELFORMAT_RG8SI:          return VK_FORMAT_R8G8_SINT;
-        case SG_PIXELFORMAT_R32UI:          return VK_FORMAT_R32_UINT;
-        case SG_PIXELFORMAT_R32SI:          return VK_FORMAT_R32_SINT;
-        case SG_PIXELFORMAT_R32F:           return VK_FORMAT_R32_SFLOAT;
-        case SG_PIXELFORMAT_RG16:           return VK_FORMAT_R16G16_UNORM;
-        case SG_PIXELFORMAT_RG16SN:         return VK_FORMAT_R16G16_SNORM;
-        case SG_PIXELFORMAT_RG16UI:         return VK_FORMAT_R16G16_UINT;
-        case SG_PIXELFORMAT_RG16SI:         return VK_FORMAT_R16G16_SINT;
-        case SG_PIXELFORMAT_RG16F:          return VK_FORMAT_R16G16_SFLOAT;
-        case SG_PIXELFORMAT_RGBA8:          return VK_FORMAT_R8G8B8A8_UNORM;
-        case SG_PIXELFORMAT_SRGB8A8:        return VK_FORMAT_R8G8B8A8_SRGB;
-        case SG_PIXELFORMAT_RGBA8SN:        return VK_FORMAT_R8G8B8A8_SNORM;
-        case SG_PIXELFORMAT_RGBA8UI:        return VK_FORMAT_R8G8B8A8_UINT;
-        case SG_PIXELFORMAT_RGBA8SI:        return VK_FORMAT_R8G8B8A8_SINT;
-        case SG_PIXELFORMAT_BGRA8:          return VK_FORMAT_B8G8R8A8_UNORM;
-        case SG_PIXELFORMAT_SBGR8A8:        return VK_FORMAT_B8G8R8A8_SRGB;
-        case SG_PIXELFORMAT_RGB10A2:        return VK_FORMAT_A2R10G10B10_UNORM_PACK32;
-        case SG_PIXELFORMAT_RG11B10F:       return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
-        case SG_PIXELFORMAT_RGB9E5:         return VK_FORMAT_E5B9G9R9_UFLOAT_PACK32;
-        case SG_PIXELFORMAT_RG32UI:         return VK_FORMAT_R32G32_UINT;
-        case SG_PIXELFORMAT_RG32SI:         return VK_FORMAT_R32G32_SINT;
-        case SG_PIXELFORMAT_RG32F:          return VK_FORMAT_R32G32_SFLOAT;
-        case SG_PIXELFORMAT_RGBA16:         return VK_FORMAT_R16G16B16A16_UNORM;
-        case SG_PIXELFORMAT_RGBA16SN:       return VK_FORMAT_R16G16B16A16_SNORM;
-        case SG_PIXELFORMAT_RGBA16UI:       return VK_FORMAT_R16G16B16A16_UINT;
-        case SG_PIXELFORMAT_RGBA16SI:       return VK_FORMAT_R16G16B16A16_SINT;
-        case SG_PIXELFORMAT_RGBA16F:        return VK_FORMAT_R16G16B16A16_SFLOAT;
-        case SG_PIXELFORMAT_RGBA32UI:       return VK_FORMAT_R32G32B32A32_UINT;
-        case SG_PIXELFORMAT_RGBA32SI:       return VK_FORMAT_R32G32B32A32_SINT;
-        case SG_PIXELFORMAT_RGBA32F:        return VK_FORMAT_R32G32B32A32_SFLOAT;
-        case SG_PIXELFORMAT_DEPTH:          return VK_FORMAT_D32_SFLOAT;
-        case SG_PIXELFORMAT_DEPTH_STENCIL:  return VK_FORMAT_D32_SFLOAT_S8_UINT;
-        case SG_PIXELFORMAT_BC1_RGBA:       return VK_FORMAT_BC1_RGBA_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC2_RGBA:       return VK_FORMAT_BC2_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC3_RGBA:       return VK_FORMAT_BC3_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC3_SRGBA:      return VK_FORMAT_BC3_SRGB_BLOCK;
-        case SG_PIXELFORMAT_BC4_R:          return VK_FORMAT_BC4_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC4_RSN:        return VK_FORMAT_BC4_SNORM_BLOCK;
-        case SG_PIXELFORMAT_BC5_RG:         return VK_FORMAT_BC5_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC5_RGSN:       return VK_FORMAT_BC5_SNORM_BLOCK;
-        case SG_PIXELFORMAT_BC6H_RGBF:      return VK_FORMAT_BC6H_SFLOAT_BLOCK;
-        case SG_PIXELFORMAT_BC6H_RGBUF:     return VK_FORMAT_BC6H_UFLOAT_BLOCK;
-        case SG_PIXELFORMAT_BC7_RGBA:       return VK_FORMAT_BC7_UNORM_BLOCK;
-        case SG_PIXELFORMAT_BC7_SRGBA:      return VK_FORMAT_BC7_SRGB_BLOCK;
-        case SG_PIXELFORMAT_ETC2_RGB8:      return VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK;
-        case SG_PIXELFORMAT_ETC2_RGB8A1:    return VK_FORMAT_ETC2_R8G8B8A1_UNORM_BLOCK;
-        case SG_PIXELFORMAT_ETC2_RGBA8:     return VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK;
-        case SG_PIXELFORMAT_ETC2_SRGB8:     return VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK;
-        case SG_PIXELFORMAT_ETC2_SRGB8A8:   return VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK;
-        case SG_PIXELFORMAT_EAC_R11:        return VK_FORMAT_EAC_R11_UNORM_BLOCK;
-        case SG_PIXELFORMAT_EAC_R11SN:      return VK_FORMAT_EAC_R11_SNORM_BLOCK;
-        case SG_PIXELFORMAT_EAC_RG11:       return VK_FORMAT_EAC_R11G11_UNORM_BLOCK;
-        case SG_PIXELFORMAT_EAC_RG11SN:     return VK_FORMAT_EAC_R11G11_SNORM_BLOCK;
-        case SG_PIXELFORMAT_ASTC_4x4_RGBA:  return VK_FORMAT_ASTC_4x4_UNORM_BLOCK;
-        case SG_PIXELFORMAT_ASTC_4x4_SRGBA: return VK_FORMAT_ASTC_4x4_SRGB_BLOCK;
-        default:                            return VK_FORMAT_UNDEFINED;
-    };
-}
-
-_SOKOL_PRIVATE VkPrimitiveTopology _sg_vk_primitive_topology(sg_primitive_type t) {
-    switch (t) {
-        case SG_PRIMITIVETYPE_POINTS:           return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
-        case SG_PRIMITIVETYPE_LINES:            return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
-        case SG_PRIMITIVETYPE_LINE_STRIP:       return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
-        case SG_PRIMITIVETYPE_TRIANGLES:        return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-        case SG_PRIMITIVETYPE_TRIANGLE_STRIP:   return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
-    }
-}
-
-_SOKOL_PRIVATE VkCullModeFlags _sg_vk_cullmode(sg_cull_mode cm) {
-    switch (cm) {
-        case SG_CULLMODE_NONE:      return VK_CULL_MODE_NONE;
-        case SG_CULLMODE_FRONT:     return VK_CULL_MODE_FRONT_BIT;
-        case SG_CULLMODE_BACK:      return VK_CULL_MODE_BACK_BIT;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_CULL_MODE_NONE;
-    }
-}
-
-_SOKOL_PRIVATE VkFrontFace _sg_vk_frontface(sg_face_winding fw) {
-    return (fw == SG_FACEWINDING_CCW) ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
-}
-
-_SOKOL_PRIVATE VkCompareOp _sg_vk_compare_op(sg_compare_func f) {
-    switch (f) {
-        case SG_COMPAREFUNC_NEVER:          return VK_COMPARE_OP_NEVER;
-        case SG_COMPAREFUNC_LESS:           return VK_COMPARE_OP_LESS;
-        case SG_COMPAREFUNC_EQUAL:          return VK_COMPARE_OP_EQUAL;
-        case SG_COMPAREFUNC_LESS_EQUAL:     return VK_COMPARE_OP_LESS_OR_EQUAL;
-        case SG_COMPAREFUNC_GREATER:        return VK_COMPARE_OP_GREATER;
-        case SG_COMPAREFUNC_NOT_EQUAL:      return VK_COMPARE_OP_NOT_EQUAL;
-        case SG_COMPAREFUNC_GREATER_EQUAL:  return VK_COMPARE_OP_GREATER_OR_EQUAL;
-        case SG_COMPAREFUNC_ALWAYS:         return VK_COMPARE_OP_ALWAYS;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_COMPARE_OP_ALWAYS;
-    }
-}
-
-_SOKOL_PRIVATE VkStencilOp _sg_vk_stencil_op(sg_stencil_op op) {
-    switch (op) {
-        case SG_STENCILOP_KEEP:         return VK_STENCIL_OP_KEEP;
-        case SG_STENCILOP_ZERO:         return VK_STENCIL_OP_ZERO;
-        case SG_STENCILOP_REPLACE:      return VK_STENCIL_OP_REPLACE;
-        case SG_STENCILOP_INCR_CLAMP:   return VK_STENCIL_OP_INCREMENT_AND_CLAMP;
-        case SG_STENCILOP_DECR_CLAMP:   return VK_STENCIL_OP_DECREMENT_AND_CLAMP;
-        case SG_STENCILOP_INVERT:       return VK_STENCIL_OP_INVERT;
-        case SG_STENCILOP_INCR_WRAP:    return VK_STENCIL_OP_INCREMENT_AND_WRAP;
-        case SG_STENCILOP_DECR_WRAP:    return VK_STENCIL_OP_DECREMENT_AND_WRAP;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_STENCIL_OP_KEEP;
-    }
-}
-
-_SOKOL_PRIVATE VkBlendOp _sg_vk_blend_op(sg_blend_op op) {
-    switch (op) {
-        case SG_BLENDOP_ADD:                return VK_BLEND_OP_ADD;
-        case SG_BLENDOP_SUBTRACT:           return VK_BLEND_OP_SUBTRACT;
-        case SG_BLENDOP_REVERSE_SUBTRACT:   return VK_BLEND_OP_REVERSE_SUBTRACT;
-        case SG_BLENDOP_MIN:                return VK_BLEND_OP_MIN;
-        case SG_BLENDOP_MAX:                return VK_BLEND_OP_MAX;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_BLEND_OP_ADD;
-    }
-}
-
-_SOKOL_PRIVATE VkBlendFactor _sg_vk_blend_factor(sg_blend_factor f) {
-    switch (f) {
-        case SG_BLENDFACTOR_ZERO:                   return VK_BLEND_FACTOR_ZERO;
-        case SG_BLENDFACTOR_ONE:                    return VK_BLEND_FACTOR_ONE;
-        case SG_BLENDFACTOR_SRC_COLOR:              return VK_BLEND_FACTOR_SRC_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_COLOR:    return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-        case SG_BLENDFACTOR_SRC_ALPHA:              return VK_BLEND_FACTOR_SRC_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA:    return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-        case SG_BLENDFACTOR_DST_COLOR:              return VK_BLEND_FACTOR_DST_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_COLOR:    return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-        case SG_BLENDFACTOR_DST_ALPHA:              return VK_BLEND_FACTOR_DST_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_DST_ALPHA:    return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-        case SG_BLENDFACTOR_SRC_ALPHA_SATURATED:    return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-        case SG_BLENDFACTOR_BLEND_COLOR:            return VK_BLEND_FACTOR_CONSTANT_COLOR;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_COLOR:  return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR;
-        case SG_BLENDFACTOR_BLEND_ALPHA:            return VK_BLEND_FACTOR_CONSTANT_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_BLEND_ALPHA:  return VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA;
-        case SG_BLENDFACTOR_SRC1_COLOR:             return VK_BLEND_FACTOR_SRC1_COLOR ;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_COLOR:   return VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
-        case SG_BLENDFACTOR_SRC1_ALPHA:             return VK_BLEND_FACTOR_SRC1_ALPHA;
-        case SG_BLENDFACTOR_ONE_MINUS_SRC1_ALPHA:   return VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA;
-        default:
-            SOKOL_UNREACHABLE;
-            return VK_BLEND_FACTOR_ONE;
-    }
-}
-
-_SOKOL_PRIVATE VkColorComponentFlags _sg_vk_color_write_mask(sg_color_mask m) {
-    int res = 0;
-    if (0 != (m & SG_COLORMASK_R)) {
-        res |= (int)VK_COLOR_COMPONENT_R_BIT;
-    }
-    if (0 != (m & SG_COLORMASK_G)) {
-        res |= (int)VK_COLOR_COMPONENT_G_BIT;
-    }
-    if (0 != (m & SG_COLORMASK_B)) {
-        res |= (int)VK_COLOR_COMPONENT_B_BIT;
-    }
-    if (0 != (m & SG_COLORMASK_A)) {
-        res |= (int)VK_COLOR_COMPONENT_A_BIT;
-    }
-    return (VkColorComponentFlags)res;
-}
-
-_SOKOL_PRIVATE VkShaderStageFlags _sg_vk_shader_stage(sg_shader_stage s) {
-    switch (s) {
-        case SG_SHADERSTAGE_VERTEX: return VK_SHADER_STAGE_VERTEX_BIT;
-        case SG_SHADERSTAGE_FRAGMENT: return VK_SHADER_STAGE_FRAGMENT_BIT;
-        case SG_SHADERSTAGE_COMPUTE: return VK_SHADER_STAGE_COMPUTE_BIT;
-        default: SOKOL_UNREACHABLE; return 0;
-    }
-}
-
-_SOKOL_PRIVATE VkAttachmentLoadOp _sg_vk_load_op(sg_load_action a) {
-    switch (a) {
-        case SG_LOADACTION_CLEAR:
-            return VK_ATTACHMENT_LOAD_OP_CLEAR;
-        case SG_LOADACTION_DONTCARE:
-            return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        default:
-            return VK_ATTACHMENT_LOAD_OP_LOAD;
-    }
-}
-
-_SOKOL_PRIVATE VkAttachmentStoreOp _sg_vk_store_op(sg_store_action a) {
-    switch (a) {
-        case SG_STOREACTION_STORE:
-            return VK_ATTACHMENT_STORE_OP_STORE;
-        default:
-            return VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    }
-}
-
-_SOKOL_PRIVATE VkIndexType _sg_vk_index_type(sg_index_type t) {
-    return (t == SG_INDEXTYPE_UINT16) ? VK_INDEX_TYPE_UINT16 : VK_INDEX_TYPE_UINT32;
-}
-
-_SOKOL_PRIVATE VkImageViewType _sg_vk_texture_image_view_type(sg_image_type t) {
-    switch (t) {
-        case SG_IMAGETYPE_2D: return VK_IMAGE_VIEW_TYPE_2D;
-        case SG_IMAGETYPE_CUBE: return VK_IMAGE_VIEW_TYPE_CUBE;
-        case SG_IMAGETYPE_3D: return VK_IMAGE_VIEW_TYPE_3D;
-        case SG_IMAGETYPE_ARRAY: return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        default: SOKOL_UNREACHABLE; return VK_IMAGE_VIEW_TYPE_2D;
-    }
-}
-
-_SOKOL_PRIVATE VkImageViewType _sg_vk_attachment_image_view_type(sg_image_type t) {
-    switch (t) {
-        case SG_IMAGETYPE_2D: return VK_IMAGE_VIEW_TYPE_2D;
-        case SG_IMAGETYPE_CUBE: return VK_IMAGE_VIEW_TYPE_2D_ARRAY; // not a bug
-        case SG_IMAGETYPE_3D: return VK_IMAGE_VIEW_TYPE_2D; // not a bug
-        case SG_IMAGETYPE_ARRAY: return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        default: SOKOL_UNREACHABLE; return VK_IMAGE_VIEW_TYPE_2D;
-    }
-}
-
-_SOKOL_PRIVATE VkFilter _sg_vk_sampler_minmag_filter(sg_filter f) {
-    switch (f) {
-        case SG_FILTER_NEAREST: return VK_FILTER_NEAREST;
-        case SG_FILTER_LINEAR: return VK_FILTER_LINEAR;
-        default: SOKOL_UNREACHABLE; return VK_FILTER_NEAREST;
-    }
-}
-
-_SOKOL_PRIVATE VkSamplerMipmapMode _sg_vk_sampler_mipmap_mode(sg_filter f) {
-    switch (f) {
-        case SG_FILTER_NEAREST: return VK_SAMPLER_MIPMAP_MODE_NEAREST;
-        case SG_FILTER_LINEAR: return VK_SAMPLER_MIPMAP_MODE_LINEAR;
-        default: SOKOL_UNREACHABLE; return VK_SAMPLER_MIPMAP_MODE_NEAREST;
-    }
-}
-
-_SOKOL_PRIVATE VkSamplerAddressMode _sg_vk_sampler_address_mode(sg_wrap w) {
-    switch (w) {
-        case SG_WRAP_REPEAT: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
-        case SG_WRAP_CLAMP_TO_EDGE: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-        case SG_WRAP_CLAMP_TO_BORDER: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
-        case SG_WRAP_MIRRORED_REPEAT: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
-        default: SOKOL_UNREACHABLE; return VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    }
-}
-
-_SOKOL_PRIVATE VkBorderColor _sg_vk_sampler_border_color(sg_border_color c) {
-    switch (c) {
-        case SG_BORDERCOLOR_TRANSPARENT_BLACK: return VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-        case SG_BORDERCOLOR_OPAQUE_BLACK: return VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK;
-        case SG_BORDERCOLOR_OPAQUE_WHITE: return VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
-        default: SOKOL_UNREACHABLE; return VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_load_ext_funcs(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    #if defined(SOKOL_DEBUG)
-        _sg.vk.ext.set_debug_utils_object_name_ext = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetInstanceProcAddr(_sg.vk.instance, "vkSetDebugUtilsObjectNameEXT");
-        if (0 == _sg.vk.ext.set_debug_utils_object_name_ext) {
-            _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-        }
-    #endif
-    _sg.vk.ext.get_descriptor_set_layout_size = (PFN_vkGetDescriptorSetLayoutSizeEXT)vkGetDeviceProcAddr(_sg.vk.dev, "vkGetDescriptorSetLayoutSizeEXT");
-    if (0 == _sg.vk.ext.get_descriptor_set_layout_size) {
-        _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-    }
-    _sg.vk.ext.get_descriptor_set_layout_binding_offset = (PFN_vkGetDescriptorSetLayoutBindingOffsetEXT)vkGetDeviceProcAddr(_sg.vk.dev, "vkGetDescriptorSetLayoutBindingOffsetEXT");
-    if (0 == _sg.vk.ext.get_descriptor_set_layout_binding_offset) {
-        _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-    }
-    _sg.vk.ext.get_descriptor = (PFN_vkGetDescriptorEXT)vkGetDeviceProcAddr(_sg.vk.dev, "vkGetDescriptorEXT");
-    if (0 == _sg.vk.ext.get_descriptor) {
-        _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-    }
-    _sg.vk.ext.cmd_bind_descriptor_buffers = (PFN_vkCmdBindDescriptorBuffersEXT)vkGetDeviceProcAddr(_sg.vk.dev, "vkCmdBindDescriptorBuffersEXT");
-    if (0 == _sg.vk.ext.cmd_bind_descriptor_buffers) {
-        _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-    }
-    _sg.vk.ext.cmd_set_descriptor_buffer_offsets = (PFN_vkCmdSetDescriptorBufferOffsetsEXT)vkGetDeviceProcAddr(_sg.vk.dev, "vkCmdSetDescriptorBufferOffsetsEXT");
-    if (0 == _sg.vk.ext.cmd_set_descriptor_buffer_offsets) {
-        _SG_PANIC(VULKAN_REQUIRED_EXTENSION_FUNCTION_MISSING);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_init_caps(void) {
-    _sg.backend = SG_BACKEND_VULKAN;
-    _sg.features.origin_top_left = true;
-    _sg.features.image_clamp_to_border = false; // FIXME?
-    _sg.features.mrt_independent_blend_state = true;
-    _sg.features.mrt_independent_write_mask = true;
-    _sg.features.compute = true;
-    _sg.features.msaa_texture_bindings = true;
-    _sg.features.draw_base_vertex = true;
-    _sg.features.draw_base_instance = true;
-    _sg.features.dual_source_blending = true;
-    _sg.features.vertexformat_int10_n2 = true;
-
-    SOKOL_ASSERT(_sg.vk.phys_dev);
-    _sg.vk.descriptor_buffer_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_PROPERTIES_EXT;
-    _sg.vk.dev_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-    _sg.vk.dev_props.pNext = &_sg.vk.descriptor_buffer_props;
-    vkGetPhysicalDeviceProperties2(_sg.vk.phys_dev, &_sg.vk.dev_props);
-    _sg.vk.dev_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
-    vkGetPhysicalDeviceFeatures2(_sg.vk.phys_dev, &_sg.vk.dev_features);
-
-    const VkPhysicalDeviceLimits* l = &_sg.vk.dev_props.properties.limits;
-    _sg.limits.max_image_size_2d = (int)l->maxImageDimension2D;
-    _sg.limits.max_image_size_cube = (int)l->maxImageDimensionCube;
-    _sg.limits.max_image_size_3d = (int)l->maxImageDimension3D;
-    _sg.limits.max_image_size_array = _sg.limits.max_image_size_2d;
-    _sg.limits.max_image_array_layers = (int)l->maxImageArrayLayers;
-    _sg.limits.max_vertex_attrs = _sg_min((int)l->maxVertexInputAttributes, SG_MAX_VERTEX_ATTRIBUTES);
-    _sg.limits.max_color_attachments = _sg_min((int)l->maxFragmentOutputAttachments, SG_MAX_COLOR_ATTACHMENTS);
-    _sg.limits.max_texture_bindings_per_stage = _sg_min((int)l->maxPerStageDescriptorSampledImages, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.max_storage_buffer_bindings_per_stage = _sg_min((int)l->maxPerStageDescriptorStorageBuffers, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.max_storage_image_bindings_per_stage = _sg_min((int)l->maxPerStageDescriptorStorageImages, SG_MAX_VIEW_BINDSLOTS);
-    _sg.limits.vk_min_uniform_buffer_offset_alignment = (int)l->minUniformBufferOffsetAlignment;
-
-    _SG_STRUCT(VkPhysicalDeviceImageFormatInfo2, fmt_info);
-    fmt_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
-    fmt_info.type = VK_IMAGE_TYPE_2D;
-    fmt_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    _SG_STRUCT(VkImageFormatProperties2, props2);
-    props2.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
-    for (int fmt = (SG_PIXELFORMAT_NONE+1); fmt < _SG_PIXELFORMAT_NUM; fmt++) {
-        _SG_STRUCT(VkFormatProperties, props);
-        VkFormat vkfmt = _sg_vk_format((sg_pixel_format)fmt);
-        vkGetPhysicalDeviceFormatProperties(_sg.vk.phys_dev, vkfmt, &props);
-        const VkFormatFeatureFlags f = props.optimalTilingFeatures;
-        _sg_pixelformat_info_t* info = &_sg.formats[fmt];
-        info->sample = 0 != (f & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
-        info->filter = 0 != (f & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
-        info->render = 0 != (f & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT);
-        info->blend = 0 != (f & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT);
-        info->depth = 0 != (f & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
-        info->read = info->write = 0 != (f & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT);
-        if (info->depth) {
-            info->render = true;
-        }
-        if (info->render || info->depth) {
-            // query msaa support
-            fmt_info.format = vkfmt;
-            fmt_info.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
-            if (info->depth) {
-                fmt_info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-            } else {
-                fmt_info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-            }
-            VkResult res = vkGetPhysicalDeviceImageFormatProperties2(_sg.vk.phys_dev, &fmt_info, &props2);
-            if (res == VK_SUCCESS) {
-                info->msaa = props2.imageFormatProperties.sampleCounts > VK_SAMPLE_COUNT_1_BIT;
-            }
-        }
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_create_fences(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    _SG_STRUCT(VkFenceCreateInfo, create_info);
-    create_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    create_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        SOKOL_ASSERT(0 == _sg.vk.frame.slot[i].fence);
-        VkResult res = vkCreateFence(_sg.vk.dev, &create_info, 0, &_sg.vk.frame.slot[i].fence);
-        SOKOL_ASSERT((res == VK_SUCCESS) && _sg.vk.frame.slot[i].fence); _SOKOL_UNUSED(res);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_destroy_fences(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        SOKOL_ASSERT(_sg.vk.frame.slot[i].fence);
-        vkDestroyFence(_sg.vk.dev, _sg.vk.frame.slot[i].fence, 0);
-        _sg.vk.frame.slot[i].fence = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_create_frame_command_pool_and_buffers(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(0 == _sg.vk.frame.cmd_pool);
-    _SG_STRUCT(VkCommandPoolCreateInfo, pool_create_info);
-    pool_create_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    // FIXME: transient bit when the cmd buffers are reset each frame?
-    pool_create_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
-    pool_create_info.queueFamilyIndex = _sg.vk.queue_family_index;
-    VkResult res = vkCreateCommandPool(_sg.vk.dev, &pool_create_info, 0, &_sg.vk.frame.cmd_pool);
-    SOKOL_ASSERT((res == VK_SUCCESS) && _sg.vk.frame.cmd_pool); _SOKOL_UNUSED(res);
-
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        _SG_STRUCT(VkCommandBufferAllocateInfo, cmdbuf_alloc_info);
-        cmdbuf_alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        cmdbuf_alloc_info.commandPool = _sg.vk.frame.cmd_pool;
-        cmdbuf_alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        cmdbuf_alloc_info.commandBufferCount = 1;
-        res = vkAllocateCommandBuffers(_sg.vk.dev, &cmdbuf_alloc_info, &_sg.vk.frame.slot[i].command_buffer);
-        SOKOL_ASSERT((res == VK_SUCCESS) && _sg.vk.frame.slot[i].command_buffer);
-        res = vkAllocateCommandBuffers(_sg.vk.dev, &cmdbuf_alloc_info, &_sg.vk.frame.slot[i].stream_command_buffer);
-        SOKOL_ASSERT((res == VK_SUCCESS) && _sg.vk.frame.slot[i].stream_command_buffer);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_destroy_frame_command_pool(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.frame.cmd_pool);
-    SOKOL_ASSERT(0 == _sg.vk.frame.cmd_buf);
-    SOKOL_ASSERT(0 == _sg.vk.frame.stream_cmd_buf);
-    // NOTE: command buffers owned by the pool will be automatically destroyed
-    vkDestroyCommandPool(_sg.vk.dev, _sg.vk.frame.cmd_pool, 0);
-    _sg.vk.frame.cmd_pool = 0;
-    for (size_t i = 0; i < SG_NUM_INFLIGHT_FRAMES; i++) {
-        SOKOL_ASSERT(_sg.vk.frame.slot[i].command_buffer);
-        _sg.vk.frame.slot[i].command_buffer = 0;
-        _sg.vk.frame.slot[i].stream_command_buffer = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_acquire_frame_command_buffers(void) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    VkResult res;
-    if (0 == _sg.vk.frame.cmd_buf) {
-        SOKOL_ASSERT(0 == _sg.vk.frame.stream_cmd_buf);
-        _sg.vk.frame_slot = (_sg.vk.frame_slot + 1) % SG_NUM_INFLIGHT_FRAMES;
-        // block until oldest inflight-frame has finished
-        do {
-            res = vkWaitForFences(_sg.vk.dev,
-                1,
-                &_sg.vk.frame.slot[_sg.vk.frame_slot].fence,
-                VK_TRUE,
-                UINT64_MAX);
-        } while (res == VK_TIMEOUT);
-        if (res != VK_SUCCESS) {
-            _SG_WARN(VULKAN_WAIT_FOR_FENCE_FAILED);
-            _sg.cur_pass.valid = false;
-            return;
-        }
-        res = vkResetFences(_sg.vk.dev, 1, &_sg.vk.frame.slot[_sg.vk.frame_slot].fence);
-        SOKOL_ASSERT(res == VK_SUCCESS); _SOKOL_UNUSED(res);
-
-        _sg_vk_delete_queue_collect();
-
-        _sg.vk.frame.cmd_buf = _sg.vk.frame.slot[_sg.vk.frame_slot].command_buffer;
-        res = vkResetCommandBuffer(_sg.vk.frame.cmd_buf, 0);
-        SOKOL_ASSERT(res == VK_SUCCESS);
-        _sg.vk.frame.stream_cmd_buf = _sg.vk.frame.slot[_sg.vk.frame_slot].stream_command_buffer;
-        res = vkResetCommandBuffer(_sg.vk.frame.stream_cmd_buf, 0);
-        SOKOL_ASSERT(res == VK_SUCCESS);
-
-        _SG_STRUCT(VkCommandBufferBeginInfo, cmdbuf_begin_info);
-        cmdbuf_begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        cmdbuf_begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        res = vkBeginCommandBuffer(_sg.vk.frame.cmd_buf, &cmdbuf_begin_info);
-        SOKOL_ASSERT(res == VK_SUCCESS);
-        res = vkBeginCommandBuffer(_sg.vk.frame.stream_cmd_buf, &cmdbuf_begin_info);
-        SOKOL_ASSERT(res == VK_SUCCESS);
-
-        _sg_vk_uniform_after_acquire();
-        _sg_vk_bind_after_acquire();
-        _sg_vk_staging_stream_after_acquire();
-    }
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-}
-
-_SOKOL_PRIVATE void _sg_vk_submit_frame_command_buffers(void) {
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    SOKOL_ASSERT(_sg.vk.frame.stream_cmd_buf);
-    VkResult res;
-    _SOKOL_UNUSED(res);
-
-    _sg_vk_staging_stream_before_submit();
-    _sg_vk_bind_before_submit();
-    _sg_vk_uniform_before_submit();
-
-    res = vkEndCommandBuffer(_sg.vk.frame.stream_cmd_buf);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-    res = vkEndCommandBuffer(_sg.vk.frame.cmd_buf);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-
-    _SG_STRUCT(VkSubmitInfo, submit_infos[2]);
-    // streaming-update command buffer
-    submit_infos[0].sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit_infos[0].commandBufferCount = 1;
-    submit_infos[0].pCommandBuffers = &_sg.vk.frame.stream_cmd_buf;
-    // render command buffer
-    const VkPipelineStageFlags present_wait_dst_stage_mask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    submit_infos[1].sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    // NOTE: the render_finished_sem and present_complete_sem are only
-    // provided in swapchain passes, but rendering without a swapchain
-    // pass should be a valid scenario (for instance for 'headless rendering')
-    //
-    // see: https://github.com/floooh/sokol/issues/1459
-    if (_sg.vk.present_complete_sem && _sg.vk.render_finished_sem) {
-        submit_infos[1].waitSemaphoreCount = 1;
-        submit_infos[1].pWaitSemaphores = &_sg.vk.present_complete_sem;
-        submit_infos[1].pWaitDstStageMask = &present_wait_dst_stage_mask;
-        submit_infos[1].signalSemaphoreCount = 1;
-        submit_infos[1].pSignalSemaphores = &_sg.vk.render_finished_sem;
-    }
-    submit_infos[1].commandBufferCount = 1;
-    submit_infos[1].pCommandBuffers = &_sg.vk.frame.cmd_buf;
-    res = vkQueueSubmit(_sg.vk.queue, 2, submit_infos, _sg.vk.frame.slot[_sg.vk.frame_slot].fence);
-    SOKOL_ASSERT(res == VK_SUCCESS);
-
-    _sg.vk.frame.cmd_buf = 0;
-    _sg.vk.frame.stream_cmd_buf = 0;
-
-    // NOTE: it's valid to register resource objects for destruction in the
-    // delete queue past this point (between _sg_vk_submit_frame_command_buffer()
-    // and the next _sg_vk_acquire_frame_command_buffer()) since resources which are
-    // destroyed in this 'gap' can at most have been used by the command
-    // buffer that was just submitted
-}
-
-_SOKOL_PRIVATE void _sg_vk_setup_backend(const sg_desc* desc) {
-    SOKOL_ASSERT(desc);
-    SOKOL_ASSERT(desc->environment.vulkan.instance);
-    SOKOL_ASSERT(desc->environment.vulkan.physical_device);
-    SOKOL_ASSERT(desc->environment.vulkan.device);
-    SOKOL_ASSERT(desc->environment.vulkan.queue);
-    SOKOL_ASSERT(desc->uniform_buffer_size > 0);
-    _sg.vk.valid = true;
-    _sg.vk.instance = (VkInstance) desc->environment.vulkan.instance;
-    _sg.vk.phys_dev = (VkPhysicalDevice) desc->environment.vulkan.physical_device;
-    _sg.vk.dev = (VkDevice) desc->environment.vulkan.device;
-    _sg.vk.queue = (VkQueue) desc->environment.vulkan.queue;
-    _sg.vk.queue_family_index = desc->environment.vulkan.queue_family_index;
-
-    _sg_track_init(&_sg.vk.track.buffers, _sg.pools.buffer_pool.size);
-    _sg_track_init(&_sg.vk.track.images, _sg.pools.image_pool.size);
-    _sg_vk_load_ext_funcs();
-    _sg_vk_init_caps();
-    _sg_vk_create_fences();
-    _sg_vk_create_frame_command_pool_and_buffers();
-    _sg_vk_staging_copy_init();
-    _sg_vk_staging_stream_init();
-    _sg_vk_uniform_init();
-    _sg_vk_bind_init();
-    _sg_vk_create_delete_queues();
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_backend(void) {
-    SOKOL_ASSERT(_sg.vk.valid);
-    SOKOL_ASSERT(_sg.vk.dev);
-    vkDeviceWaitIdle(_sg.vk.dev);
-    _sg_vk_destroy_delete_queues();
-    _sg_vk_bind_discard();
-    _sg_vk_uniform_discard();
-    _sg_vk_staging_stream_discard();
-    _sg_vk_staging_copy_discard();
-    _sg_vk_destroy_frame_command_pool();
-    _sg_vk_destroy_fences();
-    _sg_track_discard(&_sg.vk.track.images);
-    _sg_track_discard(&_sg.vk.track.buffers);
-    _sg.vk.valid = false;
-}
-
-_SOKOL_PRIVATE void _sg_vk_reset_state_cache(void) {
-    // nothing to do here
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_buffer(_sg_buffer_t* buf, const sg_buffer_desc* desc) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(buf->cmn.size > 0);
-    SOKOL_ASSERT(0 == buf->vk.buf);
-    SOKOL_ASSERT(0 == buf->vk.mem);
-    SOKOL_ASSERT(0 == buf->vk.dev_addr);
-    VkResult res;
-    // FIXME: inject external buffer
-
-    buf->vk.cur_access = _SG_VK_ACCESS_NONE;
-
-    _SG_STRUCT(VkBufferCreateInfo, create_info);
-    create_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    create_info.size = (VkDeviceSize)buf->cmn.size;
-    create_info.usage = _sg_vk_buffer_usage(&buf->cmn.usage);
-    create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    res = vkCreateBuffer(_sg.vk.dev, &create_info, 0, &buf->vk.buf);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_BUFFER_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(buf->vk.buf);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_BUFFER, (uint64_t)buf->vk.buf, desc->label);
-
-    if (!_sg_vk_mem_alloc_buffer_device_memory(buf)) {
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(buf->vk.mem);
-    res = vkBindBufferMemory(_sg.vk.dev, buf->vk.buf, buf->vk.mem, 0);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_BIND_BUFFER_MEMORY_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    if (buf->cmn.usage.storage_buffer) {
-        _SG_STRUCT(VkBufferDeviceAddressInfo, addr_info);
-        addr_info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
-        addr_info.buffer = buf->vk.buf;
-        buf->vk.dev_addr = vkGetBufferDeviceAddress(_sg.vk.dev, &addr_info);
-        SOKOL_ASSERT(buf->vk.dev_addr);
-    }
-    if (buf->cmn.usage.immutable && desc->data.ptr) {
-        _sg_vk_staging_copy_buffer_data(buf, &desc->data, 0, 0, desc->data.size, false);
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    _sg_track_remove(&_sg.vk.track.buffers, buf->slot.id);
-    if (buf->vk.buf) {
-        _sg_vk_delete_queue_add(_sg_vk_buffer_destructor, (void*)buf->vk.buf);
-        buf->vk.buf = 0;
-    }
-    if (buf->vk.mem) {
-        _sg_vk_delete_queue_add(_sg_vk_memory_destructor, (void*)buf->vk.mem);
-        buf->vk.mem = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_seal_buffer(_sg_buffer_t* buf) {
-    SOKOL_ASSERT(buf);
-    // nothing to do here
-    _SOKOL_UNUSED(buf);
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_image(_sg_image_t* img, const sg_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    VkResult res;
-    // FIXME: injected images
-
-    img->vk.cur_access = _SG_VK_ACCESS_NONE;
-
-    _SG_STRUCT(VkImageCreateInfo, create_info);
-    create_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    create_info.flags = _sg_vk_image_create_flags(img->cmn.type);
-    create_info.imageType = _sg_vk_image_type(img->cmn.type);
-    create_info.format = _sg_vk_format(desc->pixel_format);
-    create_info.extent.width = (uint32_t)img->cmn.width;
-    create_info.extent.height = (uint32_t)img->cmn.height;
-    if (desc->type == SG_IMAGETYPE_3D) {
-        create_info.extent.depth = (uint32_t)img->cmn.num_slices;
-        create_info.arrayLayers = 1;
-    } else {
-        create_info.extent.depth = 1;
-        create_info.arrayLayers = (uint32_t)img->cmn.num_slices;
-    }
-    create_info.mipLevels = (uint32_t)img->cmn.num_mipmaps;
-    create_info.samples = (VkSampleCountFlagBits)desc->sample_count;
-    create_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    create_info.usage = _sg_vk_image_usage(&img->cmn.usage);
-    create_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    create_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    res = vkCreateImage(_sg.vk.dev, &create_info, 0, &img->vk.img);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_IMAGE_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(img->vk.img);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_IMAGE, (uint64_t)img->vk.img, desc->label);
-
-    if (!_sg_vk_mem_alloc_image_device_memory(img)) {
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(img->vk.mem);
-    res = vkBindImageMemory(_sg.vk.dev, img->vk.img, img->vk.mem, 0);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_BIND_IMAGE_MEMORY_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    if (img->cmn.usage.immutable && desc->data.mip_levels[0].ptr) {
-        _sg_vk_staging_copy_image_data(img, &desc->data, false);
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    _sg_track_remove(&_sg.vk.track.images, img->slot.id);
-    if (img->vk.img) {
-        _sg_vk_delete_queue_add(_sg_vk_image_destructor, (void*)img->vk.img);
-        img->vk.img = 0;
-    }
-    if (img->vk.mem) {
-        _sg_vk_delete_queue_add(_sg_vk_memory_destructor, (void*)img->vk.mem);
-        img->vk.mem = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_seal_image(_sg_image_t* img) {
-    SOKOL_ASSERT(img);
-    // nothing to do here
-    _SOKOL_UNUSED(img);
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_sampler(_sg_sampler_t* smp, const sg_sampler_desc* desc) {
-    SOKOL_ASSERT(smp && desc);
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(0 == smp->vk.smp);
-    // FIXME: injection
-
-    // create sampler object
-    _SG_STRUCT(VkSamplerCreateInfo, create_info);
-    create_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    create_info.magFilter = _sg_vk_sampler_minmag_filter(desc->mag_filter);
-    create_info.minFilter = _sg_vk_sampler_minmag_filter(desc->min_filter);
-    create_info.mipmapMode = _sg_vk_sampler_mipmap_mode(desc->mipmap_filter);
-    create_info.addressModeU = _sg_vk_sampler_address_mode(desc->wrap_u);
-    create_info.addressModeV = _sg_vk_sampler_address_mode(desc->wrap_v);
-    create_info.addressModeW = _sg_vk_sampler_address_mode(desc->wrap_w);
-    create_info.mipLodBias = 0.0f;
-    if (desc->max_anisotropy > 1) {
-        create_info.anisotropyEnable = VK_TRUE;
-        create_info.maxAnisotropy = (float)desc->max_anisotropy;
-    }
-    if (desc->compare != SG_COMPAREFUNC_NEVER) {
-        create_info.compareEnable = VK_TRUE;
-        create_info.compareOp = _sg_vk_compare_op(desc->compare);
-    }
-    create_info.minLod = desc->min_lod;
-    create_info.maxLod = desc->max_lod;
-    create_info.borderColor = _sg_vk_sampler_border_color(desc->border_color);
-    VkResult res = vkCreateSampler(_sg.vk.dev, &create_info, 0, &smp->vk.smp);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_SAMPLER_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    SOKOL_ASSERT(smp->vk.smp);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_SAMPLER, (uint64_t)smp->vk.smp, desc->label);
-
-    // record sampler descriptor data
-    smp->vk.descriptor_size = _sg.vk.descriptor_buffer_props.samplerDescriptorSize;
-    if (_SG_VK_MAX_DESCRIPTOR_DATA_SIZE < smp->vk.descriptor_size) {
-        _SG_ERROR(VULKAN_SAMPLER_MAX_DESCRIPTOR_SIZE);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    _SG_STRUCT(VkDescriptorGetInfoEXT, get_info);
-    get_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_GET_INFO_EXT;
-    get_info.type = VK_DESCRIPTOR_TYPE_SAMPLER;
-    get_info.data.pSampler = &smp->vk.smp;
-    _sg.vk.ext.get_descriptor(_sg.vk.dev, &get_info, smp->vk.descriptor_size, &smp->vk.descriptor_data);
-
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_sampler(_sg_sampler_t* smp) {
-    SOKOL_ASSERT(smp);
-    if (smp->vk.smp) {
-        _sg_vk_delete_queue_add(_sg_vk_sampler_destructor, (void*)smp->vk.smp);
-        smp->vk.smp = 0;
-    }
-}
-
-_SOKOL_PRIVATE _sg_vk_shader_func_t _sg_vk_create_shader_func(const sg_shader_function* func, const char* label) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(func);
-    SOKOL_ASSERT(func->bytecode.ptr && (func->bytecode.size > 0));
-    SOKOL_ASSERT(func->entry);
-
-    _SG_STRUCT(_sg_vk_shader_func_t, vk_func);
-    _sg_strcpy(&vk_func.entry, func->entry);
-
-    _SG_STRUCT(VkShaderModuleCreateInfo, create_info);
-    create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-    create_info.codeSize = func->bytecode.size;
-    create_info.pCode = (uint32_t*)func->bytecode.ptr;
-    VkResult res = vkCreateShaderModule(_sg.vk.dev, &create_info, 0, &vk_func.module);
-    if (VK_SUCCESS != res) {
-        _SG_ERROR(VULKAN_CREATE_SHADER_MODULE_FAILED);
-    } else {
-        SOKOL_ASSERT(vk_func.module);
-        _sg_vk_set_object_label(VK_OBJECT_TYPE_SHADER_MODULE, (uint64_t)vk_func.module, label);
-    }
-    return vk_func;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_shader_func(_sg_vk_shader_func_t* func) {
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(func);
-    if (func->module) {
-        _sg_vk_delete_queue_add(_sg_vk_shader_module_destructor, (void*)func->module);
-        func->module = 0;
-    }
-}
-
-_SOKOL_PRIVATE bool _sg_vk_ensure_spirv_bindslot_ranges(const sg_shader_desc* desc) {
-    SOKOL_ASSERT(desc);
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        const sg_shader_uniform_block* ub = &desc->uniform_blocks[i];
-        if (ub->stage != SG_SHADERSTAGE_NONE) {
-            if (ub->spirv_set0_binding_n >= _SG_VK_MAX_UB_DESCRIPTORSET_SLOTS) {
-                _SG_ERROR(VULKAN_UNIFORMBLOCK_SPIRV_SET0_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        const sg_shader_view* view = &desc->views[i];
-        if (view->texture.stage != SG_SHADERSTAGE_NONE) {
-            if (view->texture.spirv_set1_binding_n >= _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_SLOTS) {
-                _SG_ERROR(VULKAN_TEXTURE_SPIRV_SET1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_buffer.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_buffer.spirv_set1_binding_n >= _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_SLOTS) {
-                _SG_ERROR(VULKAN_STORAGEBUFFER_SPIRV_SET1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-        if (view->storage_image.stage != SG_SHADERSTAGE_NONE) {
-            if (view->storage_image.spirv_set1_binding_n >= _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_SLOTS) {
-                _SG_ERROR(VULKAN_STORAGEIMAGE_SPIRV_SET1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        const sg_shader_sampler* smp = &desc->samplers[i];
-        if (smp->stage != SG_SHADERSTAGE_NONE) {
-            if (smp->spirv_set1_binding_n >= _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_SLOTS) {
-                _SG_ERROR(VULKAN_SAMPLER_SPIRV_SET1_BINDING_OUT_OF_RANGE);
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_shader(_sg_shader_t* shd, const sg_shader_desc* desc) {
-    SOKOL_ASSERT(shd && desc);
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(shd->vk.vertex_func.module == 0);
-    SOKOL_ASSERT(shd->vk.fragment_func.module == 0);
-    SOKOL_ASSERT(shd->vk.compute_func.module == 0);
-    SOKOL_ASSERT(shd->vk.ub_dsl == 0);
-    SOKOL_ASSERT(shd->vk.view_smp_dsl == 0);
-
-    if (!_sg_vk_ensure_spirv_bindslot_ranges(desc)) {
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // build shader modules
-    bool shd_valid = true;
-    if (desc->vertex_func.bytecode.ptr) {
-        shd->vk.vertex_func = _sg_vk_create_shader_func(&desc->vertex_func, desc->label);
-        shd_valid &= shd->vk.vertex_func.module != 0;
-    }
-    if (desc->fragment_func.bytecode.ptr) {
-        shd->vk.fragment_func = _sg_vk_create_shader_func(&desc->fragment_func, desc->label);
-        shd_valid &= shd->vk.fragment_func.module != 0;
-    }
-    if (desc->compute_func.bytecode.ptr) {
-        shd->vk.compute_func = _sg_vk_create_shader_func(&desc->compute_func, desc->label);
-        shd_valid &= shd->vk.compute_func.module != 0;
-    }
-    if (!shd_valid) {
-        _sg_vk_discard_shader_func(&shd->vk.vertex_func);
-        _sg_vk_discard_shader_func(&shd->vk.fragment_func);
-        _sg_vk_discard_shader_func(&shd->vk.compute_func);
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // descriptor set layouts and pipeline layout
-    VkResult res;
-    _SG_STRUCT(VkDescriptorSetLayoutBinding, dsl_entries[_SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_ENTRIES]);
-    _SG_STRUCT(VkDescriptorSetLayoutCreateInfo, dsl_create_info);
-    uint32_t dsl_index = 0;
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        if (shd->cmn.uniform_blocks[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        shd->vk.ub_set0_bnd_n[i] = desc->uniform_blocks[i].spirv_set0_binding_n;
-        VkDescriptorSetLayoutBinding* dsl_entry = &dsl_entries[dsl_index];
-        dsl_entry->binding = shd->vk.ub_set0_bnd_n[i];
-        dsl_entry->descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        dsl_entry->descriptorCount = 1;
-        dsl_entry->stageFlags = _sg_vk_shader_stage(shd->cmn.uniform_blocks[i].stage);
-        dsl_index += 1;
-    }
-    dsl_create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dsl_create_info.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
-    dsl_create_info.bindingCount = dsl_index;
-    dsl_create_info.pBindings = dsl_entries;
-    res = vkCreateDescriptorSetLayout(_sg.vk.dev, &dsl_create_info, 0, &shd->vk.ub_dsl);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_DESCRIPTOR_SET_LAYOUT_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // store uniform descriptor set size and descriptor offsets
-    _sg.vk.ext.get_descriptor_set_layout_size(_sg.vk.dev, shd->vk.ub_dsl, &shd->vk.ub_dset_size);
-    if (shd->vk.ub_dset_size > _sg.vk.uniforms.dset_cache_size) {
-        _SG_ERROR(VULKAN_SHADER_UNIFORM_DESCRIPTOR_SET_SIZE_VS_CACHE_SIZE);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-        if (shd->cmn.uniform_blocks[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const uint8_t vk_bnd = shd->vk.ub_set0_bnd_n[i];
-        VkDeviceSize dset_offset = 0;
-        _sg.vk.ext.get_descriptor_set_layout_binding_offset(_sg.vk.dev, shd->vk.ub_dsl, vk_bnd, &dset_offset);
-        shd->vk.ub_dset_offsets[i] = (uint16_t)dset_offset;
-    }
-
-    _sg_clear(dsl_entries, sizeof(dsl_entries));
-    _sg_clear(&dsl_create_info, sizeof(dsl_create_info));
-    dsl_index = 0;
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        SOKOL_ASSERT(dsl_index < _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_ENTRIES);
-        VkDescriptorSetLayoutBinding* dsl_entry = &dsl_entries[dsl_index];
-        dsl_entry->stageFlags = _sg_vk_shader_stage(shd->cmn.views[i].stage);
-        if (shd->cmn.views[i].view_type == SG_VIEWTYPE_TEXTURE) {
-            shd->vk.view_set1_bnd_n[i] = desc->views[i].texture.spirv_set1_binding_n;
-            dsl_entry->descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-        } else if (shd->cmn.views[i].view_type == SG_VIEWTYPE_STORAGEBUFFER) {
-            shd->vk.view_set1_bnd_n[i] = desc->views[i].storage_buffer.spirv_set1_binding_n;
-            dsl_entry->descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        } else if (shd->cmn.views[i].view_type == SG_VIEWTYPE_STORAGEIMAGE) {
-            shd->vk.view_set1_bnd_n[i] = desc->views[i].storage_image.spirv_set1_binding_n;
-            dsl_entry->descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-        } else {
-            SOKOL_UNREACHABLE;
-        }
-        dsl_entry->binding = shd->vk.view_set1_bnd_n[i];
-        dsl_entry->descriptorCount = 1;
-        dsl_index += 1;
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        shd->vk.smp_set1_bnd_n[i] = desc->samplers[i].spirv_set1_binding_n;
-        SOKOL_ASSERT(dsl_index < _SG_VK_MAX_VIEW_SMP_DESCRIPTORSET_ENTRIES);
-        VkDescriptorSetLayoutBinding* dsl_entry = &dsl_entries[dsl_index];
-        dsl_entry->binding = shd->vk.smp_set1_bnd_n[i];
-        dsl_entry->descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
-        dsl_entry->descriptorCount = 1;
-        dsl_entry->stageFlags = _sg_vk_shader_stage(shd->cmn.samplers[i].stage);
-        dsl_index += 1;
-    }
-    dsl_create_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dsl_create_info.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
-    dsl_create_info.bindingCount = dsl_index;
-    dsl_create_info.pBindings = dsl_entries;
-    res = vkCreateDescriptorSetLayout(_sg.vk.dev, &dsl_create_info, 0, &shd->vk.view_smp_dsl);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_DESCRIPTOR_SET_LAYOUT_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-
-    // store view/smp descriptor set size and descriptor offsets
-    _sg.vk.ext.get_descriptor_set_layout_size(_sg.vk.dev, shd->vk.view_smp_dsl, &shd->vk.view_smp_dset_size);
-    for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
-        if (shd->cmn.views[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const uint8_t vk_bnd = shd->vk.view_set1_bnd_n[i];
-        VkDeviceSize dset_offset = 0;
-        _sg.vk.ext.get_descriptor_set_layout_binding_offset(_sg.vk.dev, shd->vk.view_smp_dsl, vk_bnd, &dset_offset);
-        shd->vk.view_dset_offsets[i] = (uint16_t)dset_offset;
-    }
-    for (size_t i = 0; i < SG_MAX_SAMPLER_BINDSLOTS; i++) {
-        if (shd->cmn.samplers[i].stage == SG_SHADERSTAGE_NONE) {
-            continue;
-        }
-        const uint8_t vk_bnd = shd->vk.smp_set1_bnd_n[i];
-        VkDeviceSize dset_offset = 0;
-        _sg.vk.ext.get_descriptor_set_layout_binding_offset(_sg.vk.dev, shd->vk.view_smp_dsl, vk_bnd, &dset_offset);
-        shd->vk.smp_dset_offsets[i] = (uint16_t)dset_offset;
-    }
-
-    VkDescriptorSetLayout set_layouts[_SG_VK_NUM_DESCRIPTORSETS] = {
-        shd->vk.ub_dsl,
-        shd->vk.view_smp_dsl,
-    };
-    _SG_STRUCT(VkPipelineLayoutCreateInfo, pl_create_info);
-    pl_create_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pl_create_info.setLayoutCount = _SG_VK_NUM_DESCRIPTORSETS;
-    pl_create_info.pSetLayouts = set_layouts;
-    res = vkCreatePipelineLayout(_sg.vk.dev, &pl_create_info, 0, &shd->vk.pip_layout);
-    if (res != VK_SUCCESS) {
-        _SG_ERROR(VULKAN_CREATE_PIPELINE_LAYOUT_FAILED);
-        return SG_RESOURCESTATE_FAILED;
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_shader(_sg_shader_t* shd) {
-    SOKOL_ASSERT(shd);
-    SOKOL_ASSERT(_sg.vk.dev);
-    _sg_vk_discard_shader_func(&shd->vk.vertex_func);
-    _sg_vk_discard_shader_func(&shd->vk.fragment_func);
-    _sg_vk_discard_shader_func(&shd->vk.compute_func);
-    if (shd->vk.pip_layout) {
-        _sg_vk_delete_queue_add(_sg_vk_pipelinelayout_destructor, (void*)shd->vk.pip_layout);
-        shd->vk.pip_layout = 0;
-    }
-    if (shd->vk.ub_dsl) {
-        _sg_vk_delete_queue_add(_sg_vk_descriptorsetlayout_destructor, (void*)shd->vk.ub_dsl);
-        shd->vk.ub_dsl = 0;
-    }
-    if (shd->vk.view_smp_dsl) {
-        _sg_vk_delete_queue_add(_sg_vk_descriptorsetlayout_destructor, (void*)shd->vk.view_smp_dsl);
-        shd->vk.view_smp_dsl = 0;
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_pipeline(_sg_pipeline_t* pip, const sg_pipeline_desc* desc) {
-    SOKOL_ASSERT(pip && desc);
-    SOKOL_ASSERT(_sg.vk.dev);
-    VkResult res;
-
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    SOKOL_ASSERT(shd->vk.pip_layout);
-    if (pip->cmn.is_compute) {
-        SOKOL_ASSERT(shd->vk.compute_func.module);
-        _SG_STRUCT(VkComputePipelineCreateInfo, pip_create_info);
-        pip_create_info.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-        pip_create_info.flags = VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
-        pip_create_info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        pip_create_info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-        pip_create_info.stage.module = shd->vk.compute_func.module;
-        pip_create_info.stage.pName = shd->vk.compute_func.entry.buf;
-        pip_create_info.layout = shd->vk.pip_layout;
-        res = vkCreateComputePipelines(_sg.vk.dev, VK_NULL_HANDLE, 1, &pip_create_info, 0, &pip->vk.pip);
-        if (res != VK_SUCCESS) {
-            _SG_ERROR(VULKAN_CREATE_COMPUTE_PIPELINE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    } else {
-        uint32_t num_stages = 0;
-        _SG_STRUCT(VkPipelineShaderStageCreateInfo, stages[2]);
-        if (shd->vk.vertex_func.module) {
-            stages[num_stages].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-            stages[num_stages].stage = VK_SHADER_STAGE_VERTEX_BIT;
-            stages[num_stages].module = shd->vk.vertex_func.module;
-            stages[num_stages].pName = shd->vk.vertex_func.entry.buf;
-            num_stages += 1;
-        }
-        if (shd->vk.fragment_func.module) {
-            stages[num_stages].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-            stages[num_stages].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-            stages[num_stages].module = shd->vk.fragment_func.module;
-            stages[num_stages].pName = shd->vk.fragment_func.entry.buf;
-            num_stages += 1;
-        }
-
-        uint32_t num_vtx_bnds = 0;
-        _SG_STRUCT(VkVertexInputBindingDescription, vtx_bnds[SG_MAX_VERTEXBUFFER_BINDSLOTS]);
-        for (uint32_t vbl_idx = 0; vbl_idx < SG_MAX_VERTEXBUFFER_BINDSLOTS; vbl_idx++, num_vtx_bnds++) {
-            const sg_vertex_buffer_layout_state* vbl_state = &desc->layout.buffers[vbl_idx];
-            if (0 == vbl_state->stride) {
-                break;
-            }
-            vtx_bnds[vbl_idx].binding = vbl_idx;
-            vtx_bnds[vbl_idx].stride = (uint32_t)vbl_state->stride;
-            vtx_bnds[vbl_idx].inputRate = _sg_vk_vertex_input_rate(vbl_state->step_func);
-        }
-
-        uint32_t num_vtx_attrs = 0;
-        _SG_STRUCT(VkVertexInputAttributeDescription, vtx_attrs[SG_MAX_VERTEX_ATTRIBUTES]);
-        for (uint32_t va_idx = 0; va_idx < SG_MAX_VERTEX_ATTRIBUTES; va_idx++, num_vtx_attrs++) {
-            const sg_vertex_attr_state* va_state = &desc->layout.attrs[va_idx];
-            if (SG_VERTEXFORMAT_INVALID == va_state->format) {
-                break;
-            }
-            const uint32_t vbl_idx = (uint32_t)va_state->buffer_index;
-            SOKOL_ASSERT(vbl_idx < SG_MAX_VERTEXBUFFER_BINDSLOTS);
-            SOKOL_ASSERT(pip->cmn.vertex_buffer_layout_active[vbl_idx]);
-            vtx_attrs[va_idx].location = va_idx;
-            vtx_attrs[va_idx].binding = vbl_idx;
-            vtx_attrs[va_idx].format = _sg_vk_vertex_format(va_state->format);
-            vtx_attrs[va_idx].offset = (uint32_t)va_state->offset;
-        }
-
-        _SG_STRUCT(VkPipelineVertexInputStateCreateInfo, vi_state);
-        vi_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vi_state.vertexBindingDescriptionCount = num_vtx_bnds;
-        vi_state.pVertexBindingDescriptions = vtx_bnds;
-        vi_state.vertexAttributeDescriptionCount = num_vtx_attrs;
-        vi_state.pVertexAttributeDescriptions = vtx_attrs;
-
-        _SG_STRUCT(VkPipelineInputAssemblyStateCreateInfo, ia_state);
-        ia_state.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        ia_state.topology = _sg_vk_primitive_topology(desc->primitive_type);
-        ia_state.primitiveRestartEnable = VK_FALSE; // FIXME: needs 'primitiveTopologyRestart feature enabled'
-
-        _SG_STRUCT(VkPipelineViewportStateCreateInfo, vp_state);
-        vp_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        vp_state.viewportCount = 1;
-        vp_state.scissorCount = 1;
-
-        _SG_STRUCT(VkPipelineRasterizationStateCreateInfo, rs_state);
-        rs_state.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-        rs_state.depthClampEnable = false;
-        rs_state.rasterizerDiscardEnable = false;
-        rs_state.polygonMode = VK_POLYGON_MODE_FILL;
-        rs_state.cullMode = _sg_vk_cullmode(desc->cull_mode);
-        rs_state.frontFace = _sg_vk_frontface(desc->face_winding);
-        rs_state.depthBiasEnable = ((int32_t)desc->depth.bias) != 0;
-        rs_state.depthBiasConstantFactor = desc->depth.bias;
-        rs_state.depthBiasClamp = desc->depth.bias_clamp;
-        rs_state.depthBiasSlopeFactor = desc->depth.bias_slope_scale;
-        rs_state.lineWidth = 1.0f;
-
-        _SG_STRUCT(VkPipelineMultisampleStateCreateInfo, ms_state);
-        ms_state.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        ms_state.rasterizationSamples = (VkSampleCountFlagBits)desc->sample_count;
-        ms_state.alphaToCoverageEnable = desc->alpha_to_coverage_enabled;
-
-        _SG_STRUCT(VkPipelineDepthStencilStateCreateInfo, ds_state);
-        ds_state.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-        ds_state.depthTestEnable = desc->depth.compare != SG_COMPAREFUNC_ALWAYS;
-        ds_state.depthWriteEnable = desc->depth.write_enabled;
-        ds_state.depthCompareOp = _sg_vk_compare_op(desc->depth.compare);
-        ds_state.depthBoundsTestEnable = false;
-        ds_state.stencilTestEnable = desc->stencil.enabled;
-        ds_state.front.failOp = _sg_vk_stencil_op(desc->stencil.front.fail_op);
-        ds_state.front.passOp = _sg_vk_stencil_op(desc->stencil.front.pass_op);
-        ds_state.front.depthFailOp = _sg_vk_stencil_op(desc->stencil.front.depth_fail_op);
-        ds_state.front.compareOp = _sg_vk_compare_op(desc->stencil.front.compare);
-        ds_state.front.compareMask = desc->stencil.read_mask;
-        ds_state.front.writeMask = desc->stencil.write_mask;
-        ds_state.front.reference = desc->stencil.ref;
-        ds_state.back.failOp = _sg_vk_stencil_op(desc->stencil.back.fail_op);
-        ds_state.back.passOp = _sg_vk_stencil_op(desc->stencil.back.pass_op);
-        ds_state.back.depthFailOp = _sg_vk_stencil_op(desc->stencil.back.depth_fail_op);
-        ds_state.back.compareOp = _sg_vk_compare_op(desc->stencil.back.compare);
-        ds_state.back.compareMask = desc->stencil.read_mask;
-        ds_state.back.writeMask = desc->stencil.write_mask;
-        ds_state.back.reference = desc->stencil.ref;
-
-        _SG_STRUCT(VkPipelineColorBlendAttachmentState, att_states[SG_MAX_COLOR_ATTACHMENTS]);
-        SOKOL_ASSERT(desc->color_count < SG_MAX_COLOR_ATTACHMENTS);
-        for (int i = 0; i < desc->color_count; i++) {
-            att_states[i].blendEnable = desc->colors[i].blend.enabled;
-            att_states[i].srcColorBlendFactor = _sg_vk_blend_factor(desc->colors[i].blend.src_factor_rgb);
-            att_states[i].dstColorBlendFactor = _sg_vk_blend_factor(desc->colors[i].blend.dst_factor_rgb);
-            att_states[i].colorBlendOp = _sg_vk_blend_op(desc->colors[i].blend.op_rgb);
-            att_states[i].srcAlphaBlendFactor = _sg_vk_blend_factor(desc->colors[i].blend.src_factor_alpha);
-            att_states[i].dstAlphaBlendFactor = _sg_vk_blend_factor(desc->colors[i].blend.dst_factor_alpha);
-            att_states[i].alphaBlendOp = _sg_vk_blend_op(desc->colors[i].blend.op_alpha);
-            att_states[i].colorWriteMask = _sg_vk_color_write_mask(desc->colors[i].write_mask);
-        }
-
-        _SG_STRUCT(VkPipelineColorBlendStateCreateInfo, cb_state);
-        cb_state.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-        cb_state.logicOpEnable = false;
-        cb_state.attachmentCount = (uint32_t)desc->color_count;
-        cb_state.pAttachments = att_states;
-        cb_state.blendConstants[0] = desc->blend_color.r;
-        cb_state.blendConstants[1] = desc->blend_color.g;
-        cb_state.blendConstants[2] = desc->blend_color.b;
-        cb_state.blendConstants[3] = desc->blend_color.a;
-
-        _SG_STRUCT(VkFormat, color_formats[SG_MAX_COLOR_ATTACHMENTS]);
-        SOKOL_ASSERT(desc->color_count <= SG_MAX_COLOR_ATTACHMENTS);
-        for (int i = 0; i < desc->color_count; i++) {
-            color_formats[i] = _sg_vk_format(desc->colors[i].pixel_format);
-        }
-        _SG_STRUCT(VkPipelineRenderingCreateInfo, rnd_state);
-        rnd_state.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-        rnd_state.colorAttachmentCount = (uint32_t)desc->color_count;
-        rnd_state.pColorAttachmentFormats = color_formats;
-        rnd_state.depthAttachmentFormat = _sg_vk_format(desc->depth.pixel_format);
-        if (_sg_is_depth_stencil_format(desc->depth.pixel_format)) {
-            rnd_state.stencilAttachmentFormat = _sg_vk_format(desc->depth.pixel_format);
-        } else {
-            rnd_state.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
-        }
-        VkDynamicState dyn_states[2] = {
-            VK_DYNAMIC_STATE_VIEWPORT,
-            VK_DYNAMIC_STATE_SCISSOR,
-        };
-        _SG_STRUCT(VkPipelineDynamicStateCreateInfo, dyn_state);
-        dyn_state.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-        dyn_state.dynamicStateCount = 2;
-        dyn_state.pDynamicStates = dyn_states;
-
-        _SG_STRUCT(VkGraphicsPipelineCreateInfo, pip_create_info);
-        pip_create_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        pip_create_info.pNext = &rnd_state;
-        pip_create_info.flags = VK_PIPELINE_CREATE_DESCRIPTOR_BUFFER_BIT_EXT;
-        pip_create_info.stageCount = num_stages;
-        pip_create_info.pStages = stages;
-        pip_create_info.pVertexInputState = &vi_state;
-        pip_create_info.pInputAssemblyState = &ia_state;
-        pip_create_info.pViewportState = &vp_state;
-        pip_create_info.pRasterizationState = &rs_state;
-        pip_create_info.pMultisampleState = &ms_state;
-        pip_create_info.pDepthStencilState = &ds_state;
-        pip_create_info.pColorBlendState = &cb_state;
-        pip_create_info.pDynamicState = &dyn_state;
-        pip_create_info.layout = shd->vk.pip_layout;
-
-        res = vkCreateGraphicsPipelines(_sg.vk.dev, VK_NULL_HANDLE, 1, &pip_create_info, 0, &pip->vk.pip);
-        if (res != VK_SUCCESS) {
-            _SG_ERROR(VULKAN_CREATE_GRAPHICS_PIPELINE_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-    }
-    SOKOL_ASSERT(pip->vk.pip);
-    _sg_vk_set_object_label(VK_OBJECT_TYPE_PIPELINE, (uint64_t)pip->vk.pip, desc->label);
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    if (pip->vk.pip) {
-        _sg_vk_delete_queue_add(_sg_vk_pipeline_destructor, (void*)pip->vk.pip);
-        pip->vk.pip = 0;
-    }
-}
-
-_SOKOL_PRIVATE sg_resource_state _sg_vk_create_view(_sg_view_t* view, const sg_view_desc* desc) {
-    SOKOL_ASSERT(view && desc);
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(0 == view->vk.img_view);
-    VkResult res;
-    _SG_STRUCT(VkDescriptorGetInfoEXT, get_info);
-    get_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_GET_INFO_EXT;
-    if (view->cmn.type == SG_VIEWTYPE_STORAGEBUFFER) {
-        // record descriptor data for storage buffer
-        view->vk.descriptor_size = _sg.vk.descriptor_buffer_props.storageBufferDescriptorSize;
-        if (_SG_VK_MAX_DESCRIPTOR_DATA_SIZE < view->vk.descriptor_size) {
-            _SG_ERROR(VULKAN_VIEW_MAX_DESCRIPTOR_SIZE);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        const _sg_buffer_t* buf = _sg_buffer_ref_ptr(&view->cmn.buf.ref);
-        SOKOL_ASSERT(buf->vk.dev_addr);
-        _SG_STRUCT(VkDescriptorAddressInfoEXT, addr_info);
-        addr_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_ADDRESS_INFO_EXT;
-        addr_info.address = buf->vk.dev_addr + (VkDeviceSize)view->cmn.buf.offset;
-        addr_info.range = (VkDeviceSize)(buf->cmn.size - view->cmn.buf.offset);
-        get_info.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-        get_info.data.pStorageBuffer = &addr_info;
-        _sg.vk.ext.get_descriptor(_sg.vk.dev, &get_info, view->vk.descriptor_size, &view->vk.descriptor_data);
-    } else {
-        // create image view object
-        const _sg_image_t* img = _sg_image_ref_ptr(&view->cmn.img.ref);
-        SOKOL_ASSERT(img->vk.img);
-        SOKOL_ASSERT(view->cmn.img.mip_level_count >= 1);
-        SOKOL_ASSERT(view->cmn.img.slice_count >= 1);
-        _SG_STRUCT(VkImageViewCreateInfo, create_info);
-        create_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-        create_info.image = img->vk.img;
-        if (view->cmn.type == SG_VIEWTYPE_TEXTURE) {
-            create_info.viewType = _sg_vk_texture_image_view_type(img->cmn.type);
-        } else {
-            create_info.viewType = _sg_vk_attachment_image_view_type(img->cmn.type);
-        }
-        create_info.format = _sg_vk_format(img->cmn.pixel_format);
-        if (view->cmn.type == SG_VIEWTYPE_DEPTHSTENCILATTACHMENT) {
-            create_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-            if (_sg_is_depth_stencil_format(img->cmn.pixel_format)) {
-                create_info.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
-            }
-        } else if (_sg_is_depth_or_depth_stencil_format(img->cmn.pixel_format)) {
-            create_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-        } else {
-            create_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        }
-        create_info.subresourceRange.baseMipLevel = (uint32_t)view->cmn.img.mip_level;
-        create_info.subresourceRange.levelCount = (uint32_t)view->cmn.img.mip_level_count;
-        create_info.subresourceRange.baseArrayLayer = (uint32_t)view->cmn.img.slice;
-        create_info.subresourceRange.layerCount = (uint32_t)view->cmn.img.slice_count;
-        res = vkCreateImageView(_sg.vk.dev, &create_info, 0, &view->vk.img_view);
-        if (res != VK_SUCCESS) {
-            _SG_ERROR(VULKAN_CREATE_IMAGE_VIEW_FAILED);
-            return SG_RESOURCESTATE_FAILED;
-        }
-        SOKOL_ASSERT(view->vk.img_view);
-        _sg_vk_set_object_label(VK_OBJECT_TYPE_IMAGE_VIEW, (uint64_t)view->vk.img_view, desc->label);
-
-        // record descriptor data for storage images and textures
-        if ((view->cmn.type == SG_VIEWTYPE_STORAGEIMAGE) || (view->cmn.type == SG_VIEWTYPE_TEXTURE)) {
-            _SG_STRUCT(VkDescriptorImageInfo, img_info);
-            img_info.imageView = view->vk.img_view;
-            if (view->cmn.type == SG_VIEWTYPE_STORAGEIMAGE) {
-                view->vk.descriptor_size = _sg.vk.descriptor_buffer_props.storageImageDescriptorSize;
-                img_info.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
-                get_info.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
-                get_info.data.pStorageImage = &img_info;
-            } else {
-                view->vk.descriptor_size = _sg.vk.descriptor_buffer_props.sampledImageDescriptorSize;
-                img_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                get_info.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-                get_info.data.pSampledImage = &img_info;
-            }
-            if (_SG_VK_MAX_DESCRIPTOR_DATA_SIZE < view->vk.descriptor_size) {
-                _SG_ERROR(VULKAN_VIEW_MAX_DESCRIPTOR_SIZE);
-                return SG_RESOURCESTATE_FAILED;
-            }
-            _sg.vk.ext.get_descriptor(_sg.vk.dev, &get_info, view->vk.descriptor_size, &view->vk.descriptor_data);
-        }
-    }
-    return SG_RESOURCESTATE_VALID;
-}
-
-_SOKOL_PRIVATE void _sg_vk_discard_view(_sg_view_t* view) {
-    SOKOL_ASSERT(view);
-    if (view->vk.img_view) {
-        _sg_vk_delete_queue_add(_sg_vk_image_view_destructor, (void*)view->vk.img_view);
-        view->vk.img_view = 0;
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_apply_viewport(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    _SG_STRUCT(VkViewport, vp);
-    vp.x = (float) x;
-    vp.width = (float) w;
-    vp.height = (float) -h;
-    vp.maxDepth = 1.0f;
-    if (origin_top_left) {
-        vp.y = (float)(y + h);
-    } else {
-        vp.y = (float)(_sg.cur_pass.dim.height - y);
-    }
-    vkCmdSetViewport(_sg.vk.frame.cmd_buf, 0, 1, &vp);
-}
-
-_SOKOL_PRIVATE void _sg_vk_apply_scissor_rect(int x, int y, int w, int h, bool origin_top_left) {
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    const _sg_recti_t clip = _sg_clipi(x, y, w, h, _sg.cur_pass.dim.width, _sg.cur_pass.dim.height);
-    _SG_STRUCT(VkRect2D, rect);
-    rect.offset.x = clip.x;
-    rect.offset.y = (origin_top_left ? clip.y : (_sg.cur_pass.dim.height - (clip.y + clip.h)));
-    rect.extent.width = (uint32_t) clip.w;
-    rect.extent.height = (uint32_t) clip.h;
-    vkCmdSetScissor(_sg.vk.frame.cmd_buf, 0, 1, &rect);
-}
-
-_SOKOL_PRIVATE void _sg_vk_init_color_attachment_info(VkRenderingAttachmentInfo* info, const sg_color_attachment_action* action, VkImageView color_view, VkImageView resolve_view) {
-    info->sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    info->imageView = color_view;
-    info->imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    if (resolve_view) {
-        info->resolveMode = VK_RESOLVE_MODE_AVERAGE_BIT;
-        info->resolveImageView = resolve_view;
-        info->resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    } else {
-        info->resolveMode = VK_RESOLVE_MODE_NONE;
-        info->resolveImageView = 0;
-        info->resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    }
-    info->loadOp = _sg_vk_load_op(action->load_action);
-    info->storeOp = _sg_vk_store_op(action->store_action);
-    info->clearValue.color.float32[0] = action->clear_value.r;
-    info->clearValue.color.float32[1] = action->clear_value.g;
-    info->clearValue.color.float32[2] = action->clear_value.b;
-    info->clearValue.color.float32[3] = action->clear_value.a;
-}
-
-_SOKOL_PRIVATE void _sg_vk_init_depth_attachment_info(VkRenderingAttachmentInfo* info, const sg_depth_attachment_action* action, VkImageView ds_view) {
-    info->sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    info->imageView = ds_view;
-    info->imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-    info->resolveMode = VK_RESOLVE_MODE_NONE;
-    info->loadOp = _sg_vk_load_op(action->load_action);
-    info->storeOp = _sg_vk_store_op(action->store_action);
-    info->clearValue.depthStencil.depth = action->clear_value;
-}
-
-_SOKOL_PRIVATE void _sg_vk_init_stencil_attachment_info(VkRenderingAttachmentInfo* info, const sg_stencil_attachment_action* action, VkImageView ds_view) {
-    info->sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    info->imageView = ds_view;
-    info->imageLayout = VK_IMAGE_LAYOUT_STENCIL_ATTACHMENT_OPTIMAL;
-    info->resolveMode = VK_RESOLVE_MODE_NONE;
-    info->loadOp = _sg_vk_load_op(action->load_action);
-    info->storeOp = _sg_vk_store_op(action->store_action);
-    info->clearValue.depthStencil.stencil = action->clear_value;
-}
-
-_SOKOL_PRIVATE void _sg_vk_begin_compute_pass(VkCommandBuffer cmd_buf, const sg_pass* pass) {
-    // FIXME: nothing to do here?
-    _SOKOL_UNUSED(cmd_buf && pass);
-}
-
-_SOKOL_PRIVATE void _sg_vk_begin_render_pass(VkCommandBuffer cmd_buf, const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
-    const sg_pass_action* action = &pass->action;
-    const bool is_swapchain_pass = atts->empty;
-
-    _SG_STRUCT(VkRenderingAttachmentInfo, color_att_infos[SG_MAX_COLOR_ATTACHMENTS]);
-    _SG_STRUCT(VkRenderingAttachmentInfo, depth_att_info);
-    _SG_STRUCT(VkRenderingAttachmentInfo, stencil_att_info);
-    _SG_STRUCT(VkRenderingInfo, render_info);
-    render_info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    render_info.renderArea.extent.width = (uint32_t)_sg.cur_pass.dim.width;
-    render_info.renderArea.extent.height = (uint32_t)_sg.cur_pass.dim.height;
-    render_info.layerCount = 1;
-
-    if (is_swapchain_pass) {
-        _sg.vk.swapchain = pass->swapchain.vulkan;
-        SOKOL_ASSERT(_sg.vk.swapchain.render_view);
-        if (pass->swapchain.sample_count > 1) {
-            SOKOL_ASSERT(_sg.vk.swapchain.resolve_view);
-        }
-        SOKOL_ASSERT(_sg.vk.swapchain.present_complete_semaphore);
-        SOKOL_ASSERT(_sg.vk.swapchain.render_finished_semaphore);
-        // FIXME: need to support multiple present_complete_semaphores
-        SOKOL_ASSERT(0 == _sg.vk.present_complete_sem);
-        _sg.vk.present_complete_sem = (VkSemaphore)_sg.vk.swapchain.present_complete_semaphore;
-        if (0 == _sg.vk.render_finished_sem) {
-            _sg.vk.render_finished_sem = (VkSemaphore)_sg.vk.swapchain.render_finished_semaphore;
-        } else {
-            SOKOL_ASSERT(_sg.vk.render_finished_sem == _sg.vk.swapchain.render_finished_semaphore);
-        }
-        VkImageView vk_color_view = (VkImageView)_sg.vk.swapchain.render_view;
-        VkImageView vk_resolve_view = (VkImageView)_sg.vk.swapchain.resolve_view;
-        _sg_vk_init_color_attachment_info(&color_att_infos[0], &action->colors[0], vk_color_view, vk_resolve_view);
-        render_info.colorAttachmentCount = 1;
-        render_info.pColorAttachments = color_att_infos;
-        if (_sg.vk.swapchain.depth_stencil_view) {
-            VkImageView vk_ds_view = (VkImageView)_sg.vk.swapchain.depth_stencil_view;
-            const bool has_stencil = _sg_is_depth_stencil_format(pass->swapchain.depth_format);
-            _sg_vk_init_depth_attachment_info(&depth_att_info, &action->depth, vk_ds_view);
-            render_info.pDepthAttachment = &depth_att_info;
-            if (has_stencil) {
-                _sg_vk_init_stencil_attachment_info(&stencil_att_info, &action->stencil, vk_ds_view);
-                render_info.pStencilAttachment = &stencil_att_info;
-            }
-        }
-    } else {
-        SOKOL_ASSERT(atts->num_color_views <= SG_MAX_COLOR_ATTACHMENTS);
-        for (int i = 0; i < atts->num_color_views; i++) {
-            SOKOL_ASSERT(atts->color_views[i]);
-            const _sg_view_t* color_view = atts->color_views[i];
-            VkImageView vk_color_view = color_view->vk.img_view;
-            const _sg_view_t* resolve_view = atts->resolve_views[i];
-            VkImageView vk_resolve_view = 0;
-            if (resolve_view) {
-                vk_resolve_view = resolve_view->vk.img_view;
-            }
-            _sg_vk_init_color_attachment_info(&color_att_infos[i], &action->colors[i], vk_color_view, vk_resolve_view);
-        }
-        if (atts->num_color_views > 0) {
-            render_info.colorAttachmentCount = (uint32_t)atts->num_color_views;
-            render_info.pColorAttachments = color_att_infos;
-        }
-        if (atts->ds_view) {
-            const _sg_view_t* ds_view = atts->ds_view;
-            const _sg_image_t* ds_image = _sg_image_ref_ptr(&ds_view->cmn.img.ref);
-            const bool has_stencil = _sg_is_depth_stencil_format(ds_image->cmn.pixel_format);
-            VkImageView vk_ds_view = ds_view->vk.img_view;
-            _sg_vk_init_depth_attachment_info(&depth_att_info, &action->depth, vk_ds_view);
-            render_info.pDepthAttachment = &depth_att_info;
-            if (has_stencil) {
-                _sg_vk_init_stencil_attachment_info(&stencil_att_info, &action->stencil, vk_ds_view);
-                render_info.pStencilAttachment = &stencil_att_info;
-            }
-        }
-    }
-    vkCmdBeginRendering(cmd_buf, &render_info);
-
-    _SG_STRUCT(VkViewport, vp);
-    vp.y = (float)_sg.cur_pass.dim.height;
-    vp.width = (float)_sg.cur_pass.dim.width;
-    vp.height = (float)-_sg.cur_pass.dim.height;
-    vp.maxDepth = 1.0f;
-    vkCmdSetViewport(_sg.vk.frame.cmd_buf, 0, 1, &vp);
-
-    _SG_STRUCT(VkRect2D, rect);
-    rect.extent.width = (uint32_t)_sg.cur_pass.dim.width;
-    rect.extent.height = (uint32_t)_sg.cur_pass.dim.height;
-    vkCmdSetScissor(_sg.vk.frame.cmd_buf, 0, 1, &rect);
-}
-
-_SOKOL_PRIVATE void _sg_vk_begin_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
-    SOKOL_ASSERT(pass && atts);
-    _sg_vk_acquire_frame_command_buffers();
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    _sg_vk_barrier_on_begin_pass(_sg.vk.frame.cmd_buf, pass, atts, _sg.cur_pass.is_compute);
-    if (_sg.cur_pass.is_compute) {
-        _sg_vk_begin_compute_pass(_sg.vk.frame.cmd_buf, pass);
-    } else {
-        _sg_vk_begin_render_pass(_sg.vk.frame.cmd_buf, pass, atts);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_end_pass(const _sg_attachments_ptrs_t* atts) {
-    SOKOL_ASSERT(atts);
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    if (!_sg.cur_pass.is_compute) {
-        vkCmdEndRendering(_sg.vk.frame.cmd_buf);
-    }
-    _sg_vk_barrier_on_end_pass(_sg.vk.frame.cmd_buf, atts, _sg.cur_pass.is_compute);
-    _sg_clear(&_sg.vk.swapchain, sizeof(_sg.vk.swapchain));
-}
-
-_SOKOL_PRIVATE void _sg_vk_commit(void) {
-    SOKOL_ASSERT(_sg.vk.queue);
-    if (_sg.vk.frame.cmd_buf) {
-        _sg_vk_submit_frame_command_buffers();
-    }
-    _sg.vk.present_complete_sem = 0;
-    _sg.vk.render_finished_sem = 0;
-}
-
-_SOKOL_PRIVATE void _sg_vk_apply_pipeline(_sg_pipeline_t* pip) {
-    SOKOL_ASSERT(pip);
-    SOKOL_ASSERT(pip->vk.pip);
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    _sg.vk.uniforms.dirty = false;
-    VkPipelineBindPoint bindpoint = pip->cmn.is_compute
-        ? VK_PIPELINE_BIND_POINT_COMPUTE
-        : VK_PIPELINE_BIND_POINT_GRAPHICS;
-    vkCmdBindPipeline(_sg.vk.frame.cmd_buf, bindpoint, pip->vk.pip);
-}
-
-_SOKOL_PRIVATE bool _sg_vk_apply_bindings(_sg_bindings_ptrs_t* bnd) {
-    SOKOL_ASSERT(bnd && bnd->pip);
-    SOKOL_ASSERT(_sg.vk.dev);
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    VkCommandBuffer cmd_buf = _sg.vk.frame.cmd_buf;
-
-    // track or insert pipeline barriers
-    _sg_vk_barrier_on_apply_bindings(cmd_buf, bnd, _sg.cur_pass.is_compute);
-
-    if (!_sg.cur_pass.is_compute) {
-        // bind vertex buffers
-        // FIXME: could do this in a single call if buffer bindings are guaranteed
-        // to be continuous (currently that's not checked anywhere), or alternative
-        // via nullDescriptor robustness feature (which apparently may have performance downsides)
-        for (uint32_t i = 0; i < SG_MAX_VERTEXBUFFER_BINDSLOTS; i++) {
-            if (bnd->vbs[i]) {
-                VkBuffer vk_buf = bnd->vbs[i]->vk.buf;
-                VkDeviceSize vk_offset = (VkDeviceSize)bnd->vb_offsets[i];
-                vkCmdBindVertexBuffers(cmd_buf, i, 1, &vk_buf, &vk_offset);
-            }
-        }
-        if (bnd->ib) {
-            VkBuffer vk_buf = bnd->ib->vk.buf;
-            VkDeviceSize vk_offset = (VkDeviceSize)bnd->ib_offset;
-            VkIndexType vk_index_type = _sg_vk_index_type(bnd->pip->cmn.index_type);
-            vkCmdBindIndexBuffer(cmd_buf, vk_buf, vk_offset, vk_index_type);
-        }
-    }
-
-    // bind views and samplers
-    const VkPipelineBindPoint pip_bind_point = _sg.cur_pass.is_compute
-        ? VK_PIPELINE_BIND_POINT_COMPUTE
-        : VK_PIPELINE_BIND_POINT_GRAPHICS;
-    return _sg_vk_bind_view_smp_descriptor_set(cmd_buf, bnd, pip_bind_point);
-}
-
-_SOKOL_PRIVATE void _sg_vk_apply_uniforms(int ub_slot, const sg_range* data) {
-    SOKOL_ASSERT(_sg.vk.uniforms.dbuf.cur_dev_addr);
-    SOKOL_ASSERT(data && data->ptr && (data->size > 0));
-    SOKOL_ASSERT((ub_slot >= 0) && (ub_slot < SG_MAX_UNIFORMBLOCK_BINDSLOTS));
-    const _sg_pipeline_t* pip = _sg_pipeline_ref_ptr(&_sg.cur_pip);
-    const _sg_shader_t* shd = _sg_shader_ref_ptr(&pip->cmn.shader);
-    SOKOL_ASSERT(data->size == shd->cmn.uniform_blocks[ub_slot].size);
-
-    // copy data into uniform buffer and keep track of uniform bind infos
-    const VkDeviceSize ubuf_offset = _sg_vk_uniform_copy(data);
-    if (_sg.vk.uniforms.dbuf.overflown) {
-        _SG_ERROR(VULKAN_UNIFORM_BUFFER_OVERFLOW);
-        _sg.next_draw_valid = false;
-        return;
-    }
-    _sg.vk.uniforms.addr_info[ub_slot].range = data->size;
-    _sg.vk.uniforms.addr_info[ub_slot].address = _sg.vk.uniforms.dbuf.cur_dev_addr + ubuf_offset;
-
-    // copy uniform buffer descriptor data into intermediate sysmem buffer
-    // NOTE: letting vkGetDescriptorEXT write directly into the descriptor
-    // buffer has catastrophic performance on some Vulkan drivers, notably
-    // Intel's Windows driver
-    const size_t dsize = _sg.vk.descriptor_buffer_props.uniformBufferDescriptorSize;
-    SOKOL_ASSERT((shd->vk.ub_dset_offsets[ub_slot] + dsize) <= _sg.vk.uniforms.dset_cache_size);
-    uint8_t* dst_ptr = _sg.vk.uniforms.dset_cache + shd->vk.ub_dset_offsets[ub_slot];
-    _sg.vk.ext.get_descriptor(_sg.vk.dev, &_sg.vk.uniforms.get_info[ub_slot], dsize, dst_ptr);
-
-    // set uniforms dirty, applying the descriptor buffer offset is happens in draw/dispatch
-    _sg.vk.uniforms.dirty = true;
-}
-
-_SOKOL_PRIVATE void _sg_vk_draw(int base_element, int num_elements, int num_instances, int base_vertex, int base_instance) {
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    VkCommandBuffer cmd_buf = _sg.vk.frame.cmd_buf;
-    if (_sg.vk.uniforms.dirty) {
-        if (!_sg_vk_bind_uniform_descriptor_set(cmd_buf)) {
-            return;
-        }
-    }
-    if (_sg.use_indexed_draw) {
-        vkCmdDrawIndexed(cmd_buf,
-            (uint32_t)num_elements,
-            (uint32_t)num_instances,
-            (uint32_t)base_element,
-            base_vertex,
-            (uint32_t)base_instance);
-    } else {
-        vkCmdDraw(cmd_buf,
-            (uint32_t)num_elements,
-            (uint32_t)num_instances,
-            (uint32_t)base_element,
-            (uint32_t)base_instance);
-    }
-}
-
-_SOKOL_PRIVATE void _sg_vk_dispatch(int num_groups_x, int num_groups_y, int num_groups_z) {
-    SOKOL_ASSERT(_sg.vk.frame.cmd_buf);
-    VkCommandBuffer cmd_buf = _sg.vk.frame.cmd_buf;
-    if (_sg.vk.uniforms.dirty) {
-        if (!_sg_vk_bind_uniform_descriptor_set(cmd_buf)) {
-            return;
-        }
-    }
-    vkCmdDispatch(cmd_buf, (uint32_t)num_groups_x, (uint32_t)num_groups_y, (uint32_t)num_groups_z);
-}
-
-_SOKOL_PRIVATE void _sg_vk_update_buffer(_sg_buffer_t* buf, const sg_range* data) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    SOKOL_ASSERT(!buf->cmn.usage.write_transient);
-    _sg_vk_staging_copy_buffer_data(buf, data, 0, 0, data->size, true);
-}
-
-_SOKOL_PRIVATE void _sg_vk_append_buffer(_sg_buffer_t* buf, const sg_range* data, bool new_frame) {
-    SOKOL_ASSERT(buf && data && data->ptr && (data->size > 0));
-    SOKOL_ASSERT(!buf->cmn.usage.write_transient);
-    _SOKOL_UNUSED(new_frame);
-    _sg_vk_staging_copy_buffer_data(buf, data, 0, (size_t)buf->cmn.append_pos, data->size, true);
-}
-
-_SOKOL_PRIVATE void _sg_vk_update_image(_sg_image_t* img, const sg_image_data* data) {
-    SOKOL_ASSERT(img && data);
-    SOKOL_ASSERT(!img->cmn.usage.write_transient);
-    _sg_vk_staging_copy_image_data(img, data, true);
-}
-
-_SOKOL_PRIVATE void _sg_vk_write_buffer_transient(_sg_buffer_t* buf, const sg_write_buffer_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_transient);
-    if (first_time_in_frame) {
-        _sg_vk_acquire_frame_command_buffers();
-    }
-    _sg_vk_staging_stream_buffer_data(buf, &desc->src.data, desc->src.offset, desc->dst.offset, desc->size);
-}
-
-_SOKOL_PRIVATE void _sg_vk_write_image_transient(_sg_image_t* img, const sg_write_image_desc* desc, bool first_time_in_frame) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_VALID == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_transient);
-    if (first_time_in_frame) {
-        _sg_vk_acquire_frame_command_buffers();
-    }
-    VkCommandBuffer cmd_buf = _sg.vk.frame.stream_cmd_buf;
-    _sg_vk_image_barrier(cmd_buf, img, _SG_VK_ACCESS_STAGING);
-    _sg_vk_staging_stream_miplevel_data(img,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices);
-    _sg_vk_image_barrier(cmd_buf, img, _sg_vk_default_image_access_mask(img));
-}
-
-_SOKOL_PRIVATE void _sg_vk_write_buffer_unsealed(_sg_buffer_t* buf, const sg_write_buffer_desc* desc) {
-    SOKOL_ASSERT(buf && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == buf->slot.state);
-    SOKOL_ASSERT(buf->cmn.usage.write_unsealed);
-    SOKOL_ASSERT(desc->src.data.ptr && (desc->src.data.size > 0));
-    SOKOL_ASSERT((desc->dst.offset + desc->size) <= (size_t)buf->cmn.size);
-    SOKOL_ASSERT((desc->src.offset + desc->size) <= desc->src.data.size);
-    _sg_vk_staging_copy_buffer_data(buf, &desc->src.data, desc->src.offset, desc->dst.offset, desc->size, false);
-}
-
-_SOKOL_PRIVATE void _sg_vk_write_image_unsealed(_sg_image_t* img, const sg_write_image_desc* desc) {
-    SOKOL_ASSERT(img && desc);
-    SOKOL_ASSERT(SG_RESOURCESTATE_UNSEALED == img->slot.state);
-    SOKOL_ASSERT(img->cmn.usage.write_unsealed);
-    _sg_vk_staging_copy_miplevel_data(img,
-        (const uint8_t*)desc->src.data.ptr,
-        desc->src.data.size,
-        desc->src.offset,
-        desc->src.bytes_per_row,
-        desc->src.bytes_per_slice,
-        desc->dst.mip_level,
-        desc->dst.x,
-        desc->dst.y,
-        desc->dst.slice,
-        desc->size.width,
-        desc->size.height,
-        desc->size.num_slices,
-        false); // initial_wait
-}
-
 #endif
 
 //  ██████  ███████ ███    ██ ███████ ██████  ██  ██████     ██████   █████   ██████ ██   ██ ███████ ███    ██ ██████
@@ -23309,17 +14744,11 @@ static inline void _sg_setup_backend(const sg_desc* desc) {
     _sg_gl_setup_backend(desc);
     #elif defined(SOKOL_METAL)
     _sg_mtl_setup_backend(desc);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_setup_backend(desc);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_setup_backend(desc);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_setup_backend(desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_setup_backend(desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_backend(void) {
@@ -23327,17 +14756,11 @@ static inline void _sg_discard_backend(void) {
     _sg_gl_discard_backend();
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_backend();
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_backend();
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_backend();
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_backend();
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_backend();
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_reset_state_cache(void) {
@@ -23345,17 +14768,11 @@ static inline void _sg_reset_state_cache(void) {
     _sg_gl_reset_state_cache();
     #elif defined(SOKOL_METAL)
     _sg_mtl_reset_state_cache();
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_reset_state_cache();
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_reset_state_cache();
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_reset_state_cache();
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_reset_state_cache();
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_buffer(_sg_buffer_t* buf, const sg_buffer_desc* desc) {
@@ -23363,17 +14780,11 @@ static inline sg_resource_state _sg_create_buffer(_sg_buffer_t* buf, const sg_bu
     return _sg_gl_create_buffer(buf, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_buffer(buf, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_buffer(buf, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_buffer(buf, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_buffer(buf, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_buffer(buf, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_buffer(_sg_buffer_t* buf) {
@@ -23381,17 +14792,11 @@ static inline void _sg_discard_buffer(_sg_buffer_t* buf) {
     _sg_gl_discard_buffer(buf);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_buffer(buf);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_buffer(buf);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_buffer(buf);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_buffer(buf);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_buffer(buf);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_image(_sg_image_t* img, const sg_image_desc* desc) {
@@ -23399,17 +14804,11 @@ static inline sg_resource_state _sg_create_image(_sg_image_t* img, const sg_imag
     return _sg_gl_create_image(img, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_image(img, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_image(img, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_image(img, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_image(img, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_image(img, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_image(_sg_image_t* img) {
@@ -23417,17 +14816,11 @@ static inline void _sg_discard_image(_sg_image_t* img) {
     _sg_gl_discard_image(img);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_image(img);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_image(img);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_image(img);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_image(img);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_image(img);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_sampler(_sg_sampler_t* smp, const sg_sampler_desc* desc) {
@@ -23435,17 +14828,11 @@ static inline sg_resource_state _sg_create_sampler(_sg_sampler_t* smp, const sg_
     return _sg_gl_create_sampler(smp, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_sampler(smp, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_sampler(smp, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_sampler(smp, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_sampler(smp, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_sampler(smp, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_sampler(_sg_sampler_t* smp) {
@@ -23453,17 +14840,11 @@ static inline void _sg_discard_sampler(_sg_sampler_t* smp) {
     _sg_gl_discard_sampler(smp);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_sampler(smp);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_sampler(smp);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_sampler(smp);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_sampler(smp);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_sampler(smp);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_shader(_sg_shader_t* shd, const sg_shader_desc* desc) {
@@ -23471,17 +14852,11 @@ static inline sg_resource_state _sg_create_shader(_sg_shader_t* shd, const sg_sh
     return _sg_gl_create_shader(shd, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_shader(shd, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_shader(shd, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_shader(shd, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_shader(shd, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_shader(shd, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_shader(_sg_shader_t* shd) {
@@ -23489,17 +14864,11 @@ static inline void _sg_discard_shader(_sg_shader_t* shd) {
     _sg_gl_discard_shader(shd);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_shader(shd);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_shader(shd);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_shader(shd);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_shader(shd);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_shader(shd);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_pipeline(_sg_pipeline_t* pip, const sg_pipeline_desc* desc) {
@@ -23507,17 +14876,11 @@ static inline sg_resource_state _sg_create_pipeline(_sg_pipeline_t* pip, const s
     return _sg_gl_create_pipeline(pip, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_pipeline(pip, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_pipeline(pip, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_pipeline(pip, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_pipeline(pip, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_pipeline(pip, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_pipeline(_sg_pipeline_t* pip) {
@@ -23525,17 +14888,11 @@ static inline void _sg_discard_pipeline(_sg_pipeline_t* pip) {
     _sg_gl_discard_pipeline(pip);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_pipeline(pip);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_pipeline(pip);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_pipeline(pip);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_pipeline(pip);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_pipeline(pip);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline sg_resource_state _sg_create_view(_sg_view_t* view, const sg_view_desc* desc) {
@@ -23543,17 +14900,11 @@ static inline sg_resource_state _sg_create_view(_sg_view_t* view, const sg_view_
     return _sg_gl_create_view(view, desc);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_create_view(view, desc);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_create_view(view, desc);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_create_view(view, desc);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_create_view(view, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_create_view(view, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_discard_view(_sg_view_t* view) {
@@ -23561,17 +14912,11 @@ static inline void _sg_discard_view(_sg_view_t* view) {
     _sg_gl_discard_view(view);
     #elif defined(SOKOL_METAL)
     _sg_mtl_discard_view(view);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_discard_view(view);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_discard_view(view);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_discard_view(view);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_discard_view(view);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_begin_pass(const sg_pass* pass, const _sg_attachments_ptrs_t* atts) {
@@ -23579,17 +14924,11 @@ static inline void _sg_begin_pass(const sg_pass* pass, const _sg_attachments_ptr
     _sg_gl_begin_pass(pass, atts);
     #elif defined(SOKOL_METAL)
     _sg_mtl_begin_pass(pass, atts);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_begin_pass(pass, atts);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_begin_pass(pass, atts);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_begin_pass(pass, atts);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_begin_pass(pass, atts);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_end_pass(const _sg_attachments_ptrs_t* atts) {
@@ -23597,17 +14936,11 @@ static inline void _sg_end_pass(const _sg_attachments_ptrs_t* atts) {
     _sg_gl_end_pass(atts);
     #elif defined(SOKOL_METAL)
     _sg_mtl_end_pass(atts);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_end_pass(atts);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_end_pass(atts);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_end_pass(atts);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_end_pass(atts);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_apply_viewport(int x, int y, int w, int h, bool origin_top_left) {
@@ -23615,17 +14948,11 @@ static inline void _sg_apply_viewport(int x, int y, int w, int h, bool origin_to
     _sg_gl_apply_viewport(x, y, w, h, origin_top_left);
     #elif defined(SOKOL_METAL)
     _sg_mtl_apply_viewport(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_apply_viewport(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_apply_viewport(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_apply_viewport(x, y, w, h, origin_top_left);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_apply_viewport(x, y, w, h, origin_top_left);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_apply_scissor_rect(int x, int y, int w, int h, bool origin_top_left) {
@@ -23633,17 +14960,11 @@ static inline void _sg_apply_scissor_rect(int x, int y, int w, int h, bool origi
     _sg_gl_apply_scissor_rect(x, y, w, h, origin_top_left);
     #elif defined(SOKOL_METAL)
     _sg_mtl_apply_scissor_rect(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_apply_scissor_rect(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_apply_scissor_rect(x, y, w, h, origin_top_left);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_apply_scissor_rect(x, y, w, h, origin_top_left);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_apply_scissor_rect(x, y, w, h, origin_top_left);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_apply_pipeline(_sg_pipeline_t* pip) {
@@ -23651,17 +14972,11 @@ static inline void _sg_apply_pipeline(_sg_pipeline_t* pip) {
     _sg_gl_apply_pipeline(pip);
     #elif defined(SOKOL_METAL)
     _sg_mtl_apply_pipeline(pip);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_apply_pipeline(pip);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_apply_pipeline(pip);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_apply_pipeline(pip);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_apply_pipeline(pip);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline bool _sg_apply_bindings(_sg_bindings_ptrs_t* bnd) {
@@ -23669,17 +14984,11 @@ static inline bool _sg_apply_bindings(_sg_bindings_ptrs_t* bnd) {
     return _sg_gl_apply_bindings(bnd);
     #elif defined(SOKOL_METAL)
     return _sg_mtl_apply_bindings(bnd);
-    #elif defined(SOKOL_D3D11)
-    return _sg_d3d11_apply_bindings(bnd);
-    #elif defined(SOKOL_WGPU)
-    return _sg_wgpu_apply_bindings(bnd);
-    #elif defined(SOKOL_VULKAN)
-    return _sg_vk_apply_bindings(bnd);
     #elif defined(SOKOL_DUMMY_BACKEND)
     return _sg_dummy_apply_bindings(bnd);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_apply_uniforms(int ub_slot, const sg_range* data) {
@@ -23687,17 +14996,11 @@ static inline void _sg_apply_uniforms(int ub_slot, const sg_range* data) {
     _sg_gl_apply_uniforms(ub_slot, data);
     #elif defined(SOKOL_METAL)
     _sg_mtl_apply_uniforms(ub_slot, data);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_apply_uniforms(ub_slot, data);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_apply_uniforms(ub_slot, data);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_apply_uniforms(ub_slot, data);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_apply_uniforms(ub_slot, data);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_draw(int base_element, int num_elements, int num_instances, int base_vertex, int base_index) {
@@ -23705,17 +15008,11 @@ static inline void _sg_draw(int base_element, int num_elements, int num_instance
     _sg_gl_draw(base_element, num_elements, num_instances, base_vertex, base_index);
     #elif defined(SOKOL_METAL)
     _sg_mtl_draw(base_element, num_elements, num_instances, base_vertex, base_index);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_draw(base_element, num_elements, num_instances, base_vertex, base_index);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_draw(base_element, num_elements, num_instances, base_vertex, base_index);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_draw(base_element, num_elements, num_instances, base_vertex, base_index);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_draw(base_element, num_elements, num_instances, base_vertex, base_index);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_dispatch(int num_groups_x, int num_groups_y, int num_groups_z) {
@@ -23723,17 +15020,11 @@ static inline void _sg_dispatch(int num_groups_x, int num_groups_y, int num_grou
     _sg_gl_dispatch(num_groups_x, num_groups_y, num_groups_z);
     #elif defined(SOKOL_METAL)
     _sg_mtl_dispatch(num_groups_x, num_groups_y, num_groups_z);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_dispatch(num_groups_x, num_groups_y, num_groups_z);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_dispatch(num_groups_x, num_groups_y, num_groups_z);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_dispatch(num_groups_x, num_groups_y, num_groups_z);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_dispatch(num_groups_x, num_groups_y, num_groups_z);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_commit(void) {
@@ -23741,17 +15032,11 @@ static inline void _sg_commit(void) {
     _sg_gl_commit();
     #elif defined(SOKOL_METAL)
     _sg_mtl_commit();
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_commit();
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_commit();
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_commit();
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_commit();
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_update_buffer(_sg_buffer_t* buf, const sg_range* data) {
@@ -23759,17 +15044,11 @@ static inline void _sg_update_buffer(_sg_buffer_t* buf, const sg_range* data) {
     _sg_gl_update_buffer(buf, data);
     #elif defined(SOKOL_METAL)
     _sg_mtl_update_buffer(buf, data);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_update_buffer(buf, data);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_update_buffer(buf, data);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_update_buffer(buf, data);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_update_buffer(buf, data);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_append_buffer(_sg_buffer_t* buf, const sg_range* data, bool new_frame) {
@@ -23777,17 +15056,11 @@ static inline void _sg_append_buffer(_sg_buffer_t* buf, const sg_range* data, bo
     _sg_gl_append_buffer(buf, data, new_frame);
     #elif defined(SOKOL_METAL)
     _sg_mtl_append_buffer(buf, data, new_frame);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_append_buffer(buf, data, new_frame);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_append_buffer(buf, data, new_frame);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_append_buffer(buf, data, new_frame);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_append_buffer(buf, data, new_frame);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_update_image(_sg_image_t* img, const sg_image_data* data) {
@@ -23795,17 +15068,11 @@ static inline void _sg_update_image(_sg_image_t* img, const sg_image_data* data)
     _sg_gl_update_image(img, data);
     #elif defined(SOKOL_METAL)
     _sg_mtl_update_image(img, data);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_update_image(img, data);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_update_image(img, data);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_update_image(img, data);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_update_image(img, data);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_write_buffer_transient(_sg_buffer_t* buf, const sg_write_buffer_desc* desc, bool first_time_in_frame) {
@@ -23813,17 +15080,11 @@ static inline void _sg_write_buffer_transient(_sg_buffer_t* buf, const sg_write_
     _sg_gl_write_buffer_transient(buf, desc, first_time_in_frame);
     #elif defined(SOKOL_METAL)
     _sg_mtl_write_buffer_transient(buf, desc, first_time_in_frame);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_write_buffer_transient(buf, desc, first_time_in_frame);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_write_buffer_transient(buf, desc, first_time_in_frame);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_write_buffer_transient(buf, desc, first_time_in_frame);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_write_buffer_transient(buf, desc, first_time_in_frame);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_write_image_transient(_sg_image_t* img, const sg_write_image_desc* desc, bool first_time_in_frame) {
@@ -23831,17 +15092,11 @@ static inline void _sg_write_image_transient(_sg_image_t* img, const sg_write_im
     _sg_gl_write_image_transient(img, desc, first_time_in_frame);
     #elif defined(SOKOL_METAL)
     _sg_mtl_write_image_transient(img, desc, first_time_in_frame);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_write_image_transient(img, desc, first_time_in_frame);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_write_image_transient(img, desc, first_time_in_frame);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_write_image_transient(img, desc, first_time_in_frame);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_write_image_transient(img, desc, first_time_in_frame);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_write_buffer_unsealed(_sg_buffer_t* buf, const sg_write_buffer_desc* desc) {
@@ -23849,17 +15104,11 @@ static inline void _sg_write_buffer_unsealed(_sg_buffer_t* buf, const sg_write_b
     _sg_gl_write_buffer_unsealed(buf, desc);
     #elif defined(SOKOL_METAL)
     _sg_mtl_write_buffer_unsealed(buf, desc);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_write_buffer_unsealed(buf, desc);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_write_buffer_unsealed(buf, desc);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_write_buffer_unsealed(buf, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_write_buffer_unsealed(buf, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_write_image_unsealed(_sg_image_t* img, const sg_write_image_desc* desc) {
@@ -23867,17 +15116,11 @@ static inline void _sg_write_image_unsealed(_sg_image_t* img, const sg_write_ima
     _sg_gl_write_image_unsealed(img, desc);
     #elif defined(SOKOL_METAL)
     _sg_mtl_write_image_unsealed(img, desc);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_write_image_unsealed(img, desc);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_write_image_unsealed(img, desc);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_write_image_unsealed(img, desc);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_write_image_unsealed(img, desc);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_seal_buffer(_sg_buffer_t* buf) {
@@ -23885,17 +15128,11 @@ static inline void _sg_seal_buffer(_sg_buffer_t* buf) {
     _sg_gl_seal_buffer(buf);
     #elif defined(SOKOL_METAL)
     _sg_mtl_seal_buffer(buf);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_seal_buffer(buf);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_seal_buffer(buf);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_seal_buffer(buf);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_seal_buffer(buf);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_seal_image(_sg_image_t* img) {
@@ -23903,31 +15140,25 @@ static inline void _sg_seal_image(_sg_image_t* img) {
     _sg_gl_seal_image(img);
     #elif defined(SOKOL_METAL)
     _sg_mtl_seal_image(img);
-    #elif defined(SOKOL_D3D11)
-    _sg_d3d11_seal_image(img);
-    #elif defined(SOKOL_WGPU)
-    _sg_wgpu_seal_image(img);
-    #elif defined(SOKOL_VULKAN)
-    _sg_vk_seal_image(img);
     #elif defined(SOKOL_DUMMY_BACKEND)
     _sg_dummy_seal_image(img);
-    #else
+#else
     #error("INVALID BACKEND");
-    #endif
+#endif
 }
 
 static inline void _sg_push_debug_group(const char* name) {
     #if defined(SOKOL_METAL)
     _sg_mtl_push_debug_group(name);
-    #else
+#else
     _SOKOL_UNUSED(name);
-    #endif
+#endif
 }
 
 static inline void _sg_pop_debug_group(void) {
     #if defined(SOKOL_METAL)
     _sg_mtl_pop_debug_group();
-    #endif
+#endif
 }
 
 // ██    ██  █████  ██      ██ ██████   █████  ████████ ██  ██████  ███    ██
@@ -23947,9 +15178,9 @@ _SOKOL_PRIVATE bool _sg_validate_end(void) {
         #if !defined(SOKOL_VALIDATE_NON_FATAL)
             _SG_PANIC(VALIDATION_FAILED);
             return false;
-        #else
+#else
             return false;
-        #endif
+#endif
     } else {
         return true;
     }
@@ -23964,7 +15195,7 @@ _SOKOL_PRIVATE bool _sg_validate_buffer_desc(const sg_buffer_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24000,7 +15231,7 @@ _SOKOL_PRIVATE bool _sg_validate_buffer_desc(const sg_buffer_desc* desc) {
             _SG_VALIDATE(_sg_multiple_u64(desc->size, 4), VALIDATE_BUFFERDESC_STORAGEBUFFER_SIZE_MULTIPLE_4);
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sg_validate_image_data(const sg_image_data* data, sg_pixel_format fmt, int width, int height, int num_mips, int num_slices) {
@@ -24011,7 +15242,7 @@ _SOKOL_PRIVATE void _sg_validate_image_data(const sg_image_data* data, sg_pixel_
         _SOKOL_UNUSED(height);
         _SOKOL_UNUSED(num_mips);
         _SOKOL_UNUSED(num_slices);
-    #else
+#else
         for (int mip_index = 0; mip_index < num_mips; mip_index++) {
             const bool has_data = data->mip_levels[mip_index].ptr != 0;
             const bool has_size = data->mip_levels[mip_index].size > 0;
@@ -24022,14 +15253,14 @@ _SOKOL_PRIVATE void _sg_validate_image_data(const sg_image_data* data, sg_pixel_
             const int expected_size = bytes_per_slice * num_slices;
             _SG_VALIDATE(expected_size == (int)data->mip_levels[mip_index].size, VALIDATE_IMAGEDATA_DATA_SIZE);
         }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_image_desc(const sg_image_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24132,14 +15363,14 @@ _SOKOL_PRIVATE bool _sg_validate_image_desc(const sg_image_desc* desc) {
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_sampler_desc(const sg_sampler_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24155,7 +15386,7 @@ _SOKOL_PRIVATE bool _sg_validate_sampler_desc(const sg_sampler_desc* desc) {
                       VALIDATE_SAMPLERDESC_ANISTROPIC_REQUIRES_LINEAR_FILTERING);
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 typedef struct {
@@ -24231,7 +15462,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24256,9 +15487,9 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
                 _SG_VALIDATE((0 != desc->vertex_func.source)|| (0 != desc->vertex_func.bytecode.ptr), VALIDATE_SHADERDESC_VERTEX_SOURCE_OR_BYTECODE);
                 _SG_VALIDATE((0 != desc->fragment_func.source) || (0 != desc->fragment_func.bytecode.ptr), VALIDATE_SHADERDESC_FRAGMENT_SOURCE_OR_BYTECODE);
             }
-        #else
+#else
             // Dummy Backend, don't require source or bytecode
-        #endif
+#endif
         if (is_compute_shader) {
             _SG_VALIDATE((0 == desc->vertex_func.source) && (0 == desc->vertex_func.bytecode.ptr), VALIDATE_SHADERDESC_INVALID_SHADER_COMBO);
             _SG_VALIDATE((0 == desc->fragment_func.source) && (0 == desc->fragment_func.bytecode.ptr), VALIDATE_SHADERDESC_INVALID_SHADER_COMBO);
@@ -24273,7 +15504,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
             _SG_VALIDATE((x > 0) && (y > 0) && (z > 0), VALIDATE_SHADERDESC_METAL_THREADS_PER_THREADGROUP_INITIALIZED);
             _SG_VALIDATE(((x * y * z) & 31) == 0, VALIDATE_SHADERDESC_METAL_THREADS_PER_THREADGROUP_MULTIPLE_32);
         }
-        #endif
+#endif
         for (size_t i = 0; i < SG_MAX_VERTEX_ATTRIBUTES; i++) {
             if (desc->attrs[i].glsl_name) {
                 _SG_VALIDATE(strlen(desc->attrs[i].glsl_name) < _SG_STRING_SIZE, VALIDATE_SHADERDESC_ATTR_STRING_TOO_LONG);
@@ -24297,21 +15528,10 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
         _sg_u128_t msl_buf_bits = _sg_u128();
         _sg_u128_t msl_tex_bits = _sg_u128();
         _sg_u128_t msl_smp_bits = _sg_u128();
-        #elif defined(SOKOL_D3D11)
-        _sg_u128_t hlsl_buf_bits = _sg_u128();
-        _sg_u128_t hlsl_srv_bits = _sg_u128();
-        _sg_u128_t hlsl_uav_bits = _sg_u128();
-        _sg_u128_t hlsl_smp_bits = _sg_u128();
         #elif defined(_SOKOL_ANY_GL)
         _sg_u128_t glsl_sbuf_bnd_bits = _sg_u128();
         _sg_u128_t glsl_simg_bnd_bits = _sg_u128();
-        #elif defined(SOKOL_WGPU)
-        _sg_u128_t wgsl_group0_bits = _sg_u128();
-        _sg_u128_t wgsl_group1_bits = _sg_u128();
-        #elif defined(SOKOL_VULKAN)
-        _sg_u128_t spirv_set0_bits = _sg_u128();
-        _sg_u128_t spirv_set1_bits = _sg_u128();
-        #endif
+#endif
         for (size_t ub_idx = 0; ub_idx < SG_MAX_UNIFORMBLOCK_BINDSLOTS; ub_idx++) {
             const sg_shader_uniform_block* ub_desc = &desc->uniform_blocks[ub_idx];
             if (ub_desc->stage == SG_SHADERSTAGE_NONE) {
@@ -24321,16 +15541,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
             #if defined(SOKOL_METAL)
             _SG_VALIDATE(_sg_validate_slot_bits(msl_buf_bits, ub_desc->stage, ub_desc->msl_buffer_n), VALIDATE_SHADERDESC_UNIFORMBLOCK_METAL_BUFFER_SLOT_COLLISION);
             msl_buf_bits = _sg_validate_set_slot_bit(msl_buf_bits, ub_desc->stage, ub_desc->msl_buffer_n);
-            #elif defined(SOKOL_D3D11)
-            _SG_VALIDATE(_sg_validate_slot_bits(hlsl_buf_bits, ub_desc->stage, ub_desc->hlsl_register_b_n), VALIDATE_SHADERDESC_UNIFORMBLOCK_HLSL_REGISTER_B_COLLISION);
-            hlsl_buf_bits = _sg_validate_set_slot_bit(hlsl_buf_bits, ub_desc->stage, ub_desc->hlsl_register_b_n);
-            #elif defined(SOKOL_WGPU)
-            _SG_VALIDATE(_sg_validate_slot_bits(wgsl_group0_bits, SG_SHADERSTAGE_NONE, ub_desc->wgsl_group0_binding_n), VALIDATE_SHADERDESC_UNIFORMBLOCK_WGSL_GROUP0_BINDING_COLLISION);
-            wgsl_group0_bits = _sg_validate_set_slot_bit(wgsl_group0_bits, SG_SHADERSTAGE_NONE, ub_desc->wgsl_group0_binding_n);
-            #elif defined(SOKOL_VULKAN)
-            _SG_VALIDATE(_sg_validate_slot_bits(spirv_set0_bits, SG_SHADERSTAGE_NONE, ub_desc->spirv_set0_binding_n), VALIDATE_SHADERDESC_UNIFORMBLOCK_SPIRV_SET0_BINDING_COLLISION);
-            spirv_set0_bits = _sg_validate_set_slot_bit(spirv_set0_bits, SG_SHADERSTAGE_NONE, ub_desc->spirv_set0_binding_n);
-            #endif
+#endif
             #if defined(_SOKOL_ANY_GL)
             bool uniforms_continuous = true;
             uint32_t uniform_offset = 0;
@@ -24362,7 +15573,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
             }
             _SG_VALIDATE((size_t)uniform_offset == ub_desc->size, VALIDATE_SHADERDESC_UNIFORMBLOCK_SIZE_MISMATCH);
             _SG_VALIDATE(num_uniforms > 0, VALIDATE_SHADERDESC_UNIFORMBLOCK_NO_MEMBERS);
-            #endif
+#endif
         }
 
         uint32_t texview_slot_mask = 0;
@@ -24374,62 +15585,30 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
                 #if defined(SOKOL_METAL)
                 _SG_VALIDATE(_sg_validate_slot_bits(msl_tex_bits, tex_desc->stage, tex_desc->msl_texture_n), VALIDATE_SHADERDESC_VIEW_TEXTURE_METAL_TEXTURE_SLOT_COLLISION);
                 msl_tex_bits = _sg_validate_set_slot_bit(msl_tex_bits, tex_desc->stage, tex_desc->msl_texture_n);
-                #elif defined(SOKOL_D3D11)
-                _SG_VALIDATE(_sg_validate_slot_bits(hlsl_srv_bits, tex_desc->stage, tex_desc->hlsl_register_t_n), VALIDATE_SHADERDESC_VIEW_TEXTURE_HLSL_REGISTER_T_COLLISION);
-                hlsl_srv_bits = _sg_validate_set_slot_bit(hlsl_srv_bits, tex_desc->stage, tex_desc->hlsl_register_t_n);
-                #elif defined(SOKOL_WGPU)
-                _SG_VALIDATE(_sg_validate_slot_bits(wgsl_group1_bits, SG_SHADERSTAGE_NONE, tex_desc->wgsl_group1_binding_n), VALIDATE_SHADERDESC_VIEW_TEXTURE_WGSL_GROUP1_BINDING_COLLISION);
-                wgsl_group1_bits = _sg_validate_set_slot_bit(wgsl_group1_bits, SG_SHADERSTAGE_NONE, tex_desc->wgsl_group1_binding_n);
-                #elif defined(SOKOL_VULKAN)
-                _SG_VALIDATE(_sg_validate_slot_bits(spirv_set1_bits, SG_SHADERSTAGE_NONE, tex_desc->spirv_set1_binding_n), VALIDATE_SHADERDESC_VIEW_TEXTURE_SPIRV_SET1_BINDING_COLLISION);
-                spirv_set1_bits = _sg_validate_set_slot_bit(spirv_set1_bits, SG_SHADERSTAGE_NONE, tex_desc->spirv_set1_binding_n);
                 #elif defined(SOKOL_DUMMY_BACKEND) || defined(_SOKOL_ANY_GL)
                 _SOKOL_UNUSED(tex_desc);
-                #endif
+#endif
             } else if (view_desc->storage_buffer.stage != SG_SHADERSTAGE_NONE) {
                 const sg_shader_storage_buffer_view* sbuf_desc = &view_desc->storage_buffer;
                 #if defined(SOKOL_METAL)
                 _SG_VALIDATE(_sg_validate_slot_bits(msl_buf_bits, sbuf_desc->stage, sbuf_desc->msl_buffer_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_METAL_BUFFER_SLOT_COLLISION);
                 msl_buf_bits = _sg_validate_set_slot_bit(msl_buf_bits, sbuf_desc->stage, sbuf_desc->msl_buffer_n);
-                #elif defined(SOKOL_D3D11)
-                if (sbuf_desc->readonly) {
-                    _SG_VALIDATE(_sg_validate_slot_bits(hlsl_srv_bits, sbuf_desc->stage, sbuf_desc->hlsl_register_t_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_HLSL_REGISTER_T_COLLISION);
-                    hlsl_srv_bits = _sg_validate_set_slot_bit(hlsl_srv_bits, sbuf_desc->stage, sbuf_desc->hlsl_register_t_n);
-                } else {
-                    _SG_VALIDATE(_sg_validate_slot_bits(hlsl_uav_bits, sbuf_desc->stage, sbuf_desc->hlsl_register_u_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_HLSL_REGISTER_U_COLLISION);
-                    hlsl_uav_bits = _sg_validate_set_slot_bit(hlsl_uav_bits, sbuf_desc->stage, sbuf_desc->hlsl_register_u_n);
-                }
                 #elif defined(_SOKOL_ANY_GL)
                 _SG_VALIDATE(_sg_validate_slot_bits(glsl_sbuf_bnd_bits, SG_SHADERSTAGE_NONE, sbuf_desc->glsl_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_GLSL_BINDING_COLLISION);
                 glsl_sbuf_bnd_bits = _sg_validate_set_slot_bit(glsl_sbuf_bnd_bits, SG_SHADERSTAGE_NONE, sbuf_desc->glsl_binding_n);
-                #elif defined(SOKOL_WGPU)
-                _SG_VALIDATE(_sg_validate_slot_bits(wgsl_group1_bits, SG_SHADERSTAGE_NONE, sbuf_desc->wgsl_group1_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_WGSL_GROUP1_BINDING_COLLISION);
-                wgsl_group1_bits = _sg_validate_set_slot_bit(wgsl_group1_bits, SG_SHADERSTAGE_NONE, sbuf_desc->wgsl_group1_binding_n);
-                #elif defined(SOKOL_VULKAN)
-                _SG_VALIDATE(_sg_validate_slot_bits(spirv_set1_bits, SG_SHADERSTAGE_NONE, sbuf_desc->spirv_set1_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEBUFFER_SPIRV_SET1_BINDING_COLLISION);
-                spirv_set1_bits = _sg_validate_set_slot_bit(spirv_set1_bits, SG_SHADERSTAGE_NONE, sbuf_desc->spirv_set1_binding_n);
                 #elif defined(SOKOL_DUMMY_BACKEND)
                 _SOKOL_UNUSED(sbuf_desc);
-                #endif
+#endif
             } else if (view_desc->storage_image.stage != SG_SHADERSTAGE_NONE) {
                 const sg_shader_storage_image_view* simg_desc = &view_desc->storage_image;
                 _SG_VALIDATE(simg_desc->stage == SG_SHADERSTAGE_COMPUTE, VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_EXPECT_COMPUTE_STAGE);
                 #if defined(SOKOL_METAL)
                 _SG_VALIDATE(_sg_validate_slot_bits(msl_tex_bits, simg_desc->stage, simg_desc->msl_texture_n), VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_METAL_TEXTURE_SLOT_COLLISION);
                 msl_tex_bits = _sg_validate_set_slot_bit(msl_tex_bits, simg_desc->stage, simg_desc->msl_texture_n);
-                #elif defined(SOKOL_D3D11)
-                _SG_VALIDATE(_sg_validate_slot_bits(hlsl_uav_bits, simg_desc->stage, simg_desc->hlsl_register_u_n), VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_HLSL_REGISTER_U_COLLISION);
-                hlsl_uav_bits = _sg_validate_set_slot_bit(hlsl_uav_bits, simg_desc->stage, simg_desc->hlsl_register_u_n);
                 #elif defined(_SOKOL_ANY_GL)
                 _SG_VALIDATE(_sg_validate_slot_bits(glsl_simg_bnd_bits, SG_SHADERSTAGE_NONE, simg_desc->glsl_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_GLSL_BINDING_COLLISION);
                 glsl_simg_bnd_bits = _sg_validate_set_slot_bit(glsl_simg_bnd_bits, SG_SHADERSTAGE_NONE, simg_desc->glsl_binding_n);
-                #elif defined(SOKOL_WGPU)
-                _SG_VALIDATE(_sg_validate_slot_bits(wgsl_group1_bits, SG_SHADERSTAGE_NONE, simg_desc->wgsl_group1_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_WGSL_GROUP1_BINDING_COLLISION);
-                wgsl_group1_bits = _sg_validate_set_slot_bit(wgsl_group1_bits, SG_SHADERSTAGE_NONE, simg_desc->wgsl_group1_binding_n);
-                #elif defined(SOKOL_VULKAN)
-                _SG_VALIDATE(_sg_validate_slot_bits(spirv_set1_bits, SG_SHADERSTAGE_NONE, simg_desc->spirv_set1_binding_n), VALIDATE_SHADERDESC_VIEW_STORAGEIMAGE_SPIRV_SET1_BINDING_COLLISION);
-                spirv_set1_bits = _sg_validate_set_slot_bit(spirv_set1_bits, SG_SHADERSTAGE_NONE, simg_desc->spirv_set1_binding_n);
-                #endif
+#endif
             }
         }
 
@@ -24443,16 +15622,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
             #if defined(SOKOL_METAL)
             _SG_VALIDATE(_sg_validate_slot_bits(msl_smp_bits, smp_desc->stage, smp_desc->msl_sampler_n), VALIDATE_SHADERDESC_SAMPLER_METAL_SAMPLER_SLOT_COLLISION);
             msl_smp_bits = _sg_validate_set_slot_bit(msl_smp_bits, smp_desc->stage, smp_desc->msl_sampler_n);
-            #elif defined(SOKOL_D3D11)
-            _SG_VALIDATE(_sg_validate_slot_bits(hlsl_smp_bits, smp_desc->stage, smp_desc->hlsl_register_s_n), VALIDATE_SHADERDESC_SAMPLER_HLSL_REGISTER_S_COLLISION);
-            hlsl_smp_bits = _sg_validate_set_slot_bit(hlsl_smp_bits, smp_desc->stage, smp_desc->hlsl_register_s_n);
-            #elif defined(SOKOL_WGPU)
-            _SG_VALIDATE(_sg_validate_slot_bits(wgsl_group1_bits, SG_SHADERSTAGE_NONE, smp_desc->wgsl_group1_binding_n), VALIDATE_SHADERDESC_SAMPLER_WGSL_GROUP1_BINDING_COLLISION);
-            wgsl_group1_bits = _sg_validate_set_slot_bit(wgsl_group1_bits, SG_SHADERSTAGE_NONE, smp_desc->wgsl_group1_binding_n);
-            #elif defined(SOKOL_VULKAN)
-            _SG_VALIDATE(_sg_validate_slot_bits(spirv_set1_bits, SG_SHADERSTAGE_NONE, smp_desc->spirv_set1_binding_n), VALIDATE_SHADERDESC_SAMPLER_SPIRV_SET1_BINDING_COLLISION);
-            spirv_set1_bits = _sg_validate_set_slot_bit(spirv_set1_bits, SG_SHADERSTAGE_NONE, smp_desc->spirv_set1_binding_n);
-            #endif
+#endif
         }
 
         uint32_t ref_texview_slot_mask = 0;
@@ -24464,7 +15634,7 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
             }
             #if defined(_SOKOL_ANY_GL)
             _SG_VALIDATE(tex_smp_desc->glsl_name != 0, VALIDATE_SHADERDESC_TEXTURE_SAMPLER_PAIR_GLSL_NAME);
-            #endif
+#endif
             const bool view_slot_in_range = tex_smp_desc->view_slot < SG_MAX_VIEW_BINDSLOTS;
             const bool smp_slot_in_range = tex_smp_desc->sampler_slot < SG_MAX_SAMPLER_BINDSLOTS;
             _SG_VALIDATE(view_slot_in_range, VALIDATE_SHADERDESC_TEXTURE_SAMPLER_PAIR_VIEW_SLOT_OUT_OF_RANGE);
@@ -24494,14 +15664,14 @@ _SOKOL_PRIVATE bool _sg_validate_shader_desc(const sg_shader_desc* desc) {
         _SG_VALIDATE(smp_slot_mask == ref_smp_slot_mask, VALIDATE_SHADERDESC_SAMPLER_NOT_REFERENCED_BY_TEXTURE_SAMPLER_PAIRS);
 
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_pipeline_desc(const sg_pipeline_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24540,10 +15710,6 @@ _SOKOL_PRIVATE bool _sg_validate_pipeline_desc(const sg_pipeline_desc* desc) {
                     if (a_state->format == SG_VERTEXFORMAT_INT10_N2) {
                         _SG_VALIDATE(_sg.features.vertexformat_int10_n2, VALIDATE_PIPELINEDESC_ATTR_VERTEXFORMAT_INT10_N2_NOT_SUPPORTED);
                     }
-                    #if defined(SOKOL_D3D11)
-                    // on D3D11, semantic names (and semantic indices) must be provided
-                    _SG_VALIDATE(!_sg_strempty(&shd->d3d11.attrs[attr_index].sem_name), VALIDATE_PIPELINEDESC_ATTR_SEMANTICS);
-                    #endif
                 }
                 // must only use readonly storage buffer bindings in render pipelines
                 for (size_t i = 0; i < SG_MAX_VIEW_BINDSLOTS; i++) {
@@ -24583,14 +15749,14 @@ _SOKOL_PRIVATE bool _sg_validate_pipeline_desc(const sg_pipeline_desc* desc) {
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_view_desc(const sg_view_desc* desc) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24734,14 +15900,14 @@ _SOKOL_PRIVATE bool _sg_validate_view_desc(const sg_view_desc* desc) {
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_begin_pass(const sg_pass* pass) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(pass);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -24775,50 +15941,7 @@ _SOKOL_PRIVATE bool _sg_validate_begin_pass(const sg_pass* pass) {
                 } else {
                     _SG_VALIDATE(pass->swapchain.metal.msaa_color_texture == 0, VALIDATE_BEGINPASS_SWAPCHAIN_METAL_EXPECT_MSAACOLORTEXTURE_NOTSET);
                 }
-            #elif defined(SOKOL_D3D11)
-                _SG_VALIDATE(pass->swapchain.d3d11.render_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_RENDERVIEW);
-                if (pass->swapchain.depth_format == SG_PIXELFORMAT_NONE) {
-                    _SG_VALIDATE(pass->swapchain.d3d11.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.d3d11.depth_stencil_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_DEPTHSTENCILVIEW);
-                }
-                if (pass->swapchain.sample_count > 1) {
-                    _SG_VALIDATE(pass->swapchain.d3d11.resolve_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_RESOLVEVIEW);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.d3d11.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_RESOLVEVIEW_NOTSET);
-                }
-            #elif defined(SOKOL_WGPU)
-                _SG_VALIDATE(pass->swapchain.wgpu.render_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_RENDERVIEW);
-                if (pass->swapchain.depth_format == SG_PIXELFORMAT_NONE) {
-                    _SG_VALIDATE(pass->swapchain.wgpu.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.wgpu.depth_stencil_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_DEPTHSTENCILVIEW);
-                }
-                if (pass->swapchain.sample_count > 1) {
-                    _SG_VALIDATE(pass->swapchain.wgpu.resolve_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_RESOLVEVIEW);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.wgpu.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_RESOLVEVIEW_NOTSET);
-                }
-            #elif defined(SOKOL_VULKAN)
-                _SG_VALIDATE(pass->swapchain.vulkan.render_image != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERIMAGE);
-                _SG_VALIDATE(pass->swapchain.vulkan.render_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERVIEW);
-                if (pass->swapchain.depth_format == SG_PIXELFORMAT_NONE) {
-                    _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_image == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILIMAGE_NOTSET);
-                    _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_image != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILIMAGE);
-                    _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILVIEW);
-                }
-                if (pass->swapchain.sample_count > 1) {
-                    _SG_VALIDATE(pass->swapchain.vulkan.resolve_image != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEIMAGE);
-                    _SG_VALIDATE(pass->swapchain.vulkan.resolve_view != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEVIEW);
-                } else {
-                    _SG_VALIDATE(pass->swapchain.vulkan.resolve_image == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEIMAGE_NOTSET);
-                    _SG_VALIDATE(pass->swapchain.vulkan.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEVIEW_NOTSET);
-                }
-                _SG_VALIDATE(pass->swapchain.vulkan.render_finished_semaphore != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERFINISHEDSEMAPHORE);
-                _SG_VALIDATE(pass->swapchain.vulkan.present_complete_semaphore != 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_PRESENTCOMPLETESEMAPHORE);
-            #endif
+#endif
         } else {
             // this is an 'offscreen pass'
             bool has_color_atts = false;
@@ -24933,29 +16056,12 @@ _SOKOL_PRIVATE bool _sg_validate_begin_pass(const sg_pass* pass) {
                 _SG_VALIDATE(pass->swapchain.metal.current_drawable == 0, VALIDATE_BEGINPASS_SWAPCHAIN_METAL_EXPECT_CURRENTDRAWABLE_NOTSET);
                 _SG_VALIDATE(pass->swapchain.metal.depth_stencil_texture == 0, VALIDATE_BEGINPASS_SWAPCHAIN_METAL_EXPECT_DEPTHSTENCILTEXTURE_NOTSET);
                 _SG_VALIDATE(pass->swapchain.metal.msaa_color_texture == 0, VALIDATE_BEGINPASS_SWAPCHAIN_METAL_EXPECT_MSAACOLORTEXTURE_NOTSET);
-            #elif defined(SOKOL_D3D11)
-                _SG_VALIDATE(pass->swapchain.d3d11.render_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_RENDERVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.d3d11.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.d3d11.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_D3D11_EXPECT_RESOLVEVIEW_NOTSET);
-            #elif defined(SOKOL_WGPU)
-                _SG_VALIDATE(pass->swapchain.wgpu.render_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_RENDERVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.wgpu.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.wgpu.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_WGPU_EXPECT_RESOLVEVIEW_NOTSET);
             #elif defined(_SOKOL_ANY_GL)
                 _SG_VALIDATE(pass->swapchain.gl.framebuffer == 0, VALIDATE_BEGINPASS_SWAPCHAIN_GL_EXPECT_FRAMEBUFFER_NOTSET);
-            #elif defined(SOKOL_VULKAN)
-                _SG_VALIDATE(pass->swapchain.vulkan.render_image == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERIMAGE_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.render_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_image == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILIMAGE_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.depth_stencil_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_DEPTHSTENCILVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.resolve_image == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEIMAGE_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.resolve_view == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RESOLVEVIEW_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.render_finished_semaphore == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_RENDERFINISHEDSEMAPHORE_NOTSET);
-                _SG_VALIDATE(pass->swapchain.vulkan.present_complete_semaphore == 0, VALIDATE_BEGINPASS_SWAPCHAIN_VULKAN_EXPECT_PRESENTCOMPLETESEMAPHORE_NOTSET);
-            #endif
+#endif
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_apply_viewport(int x, int y, int width, int height, bool origin_top_left) {
@@ -24966,14 +16072,14 @@ _SOKOL_PRIVATE bool _sg_validate_apply_viewport(int x, int y, int width, int hei
     _SOKOL_UNUSED(origin_top_left);
     #if !defined(SOKOL_DEBUG)
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
         _sg_validate_begin();
         _SG_VALIDATE(_sg.cur_pass.in_pass && !_sg.cur_pass.is_compute, VALIDATE_AVP_RENDERPASS_EXPECTED);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_apply_scissor_rect(int x, int y, int width, int height, bool origin_top_left) {
@@ -24984,21 +16090,21 @@ _SOKOL_PRIVATE bool _sg_validate_apply_scissor_rect(int x, int y, int width, int
     _SOKOL_UNUSED(origin_top_left);
     #if !defined(SOKOL_DEBUG)
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
         _sg_validate_begin();
         _SG_VALIDATE(_sg.cur_pass.in_pass && !_sg.cur_pass.is_compute, VALIDATE_ASR_RENDERPASS_EXPECTED);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_apply_pipeline(sg_pipeline pip_id) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(pip_id);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25074,14 +16180,14 @@ _SOKOL_PRIVATE bool _sg_validate_apply_pipeline(sg_pipeline pip_id) {
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_apply_bindings(const sg_bindings* bindings) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(bindings);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25314,7 +16420,7 @@ _SOKOL_PRIVATE bool _sg_validate_apply_bindings(const sg_bindings* bindings) {
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_apply_uniforms(int ub_slot, const sg_range* data) {
@@ -25322,7 +16428,7 @@ _SOKOL_PRIVATE bool _sg_validate_apply_uniforms(int ub_slot, const sg_range* dat
         _SOKOL_UNUSED(ub_slot);
         _SOKOL_UNUSED(data);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25349,7 +16455,7 @@ _SOKOL_PRIVATE bool _sg_validate_apply_uniforms(int ub_slot, const sg_range* dat
             }
         }
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_draw(int base_element, int num_elements, int num_instances) {
@@ -25358,7 +16464,7 @@ _SOKOL_PRIVATE bool _sg_validate_draw(int base_element, int num_elements, int nu
         _SOKOL_UNUSED(num_elements);
         _SOKOL_UNUSED(num_instances);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25371,7 +16477,7 @@ _SOKOL_PRIVATE bool _sg_validate_draw(int base_element, int num_elements, int nu
         _SG_VALIDATE(!_sg.validate.write_buffer_transient_missing, VALIDATE_DRAW_WRITE_BUFFER_TRANSIENT_MISSING);
         _SG_VALIDATE(!_sg.validate.write_image_transient_missing, VALIDATE_DRAW_WRITE_IMAGE_TRANSIENT_MISSING);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_draw_ex(int base_element, int num_elements, int num_instances, int base_vertex, int base_instance) {
@@ -25382,7 +16488,7 @@ _SOKOL_PRIVATE bool _sg_validate_draw_ex(int base_element, int num_elements, int
         _SOKOL_UNUSED(base_vertex);
         _SOKOL_UNUSED(base_instance);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25410,7 +16516,7 @@ _SOKOL_PRIVATE bool _sg_validate_draw_ex(int base_element, int num_elements, int
         _SG_VALIDATE(!_sg.validate.write_buffer_transient_missing, VALIDATE_DRAW_WRITE_BUFFER_TRANSIENT_MISSING);
         _SG_VALIDATE(!_sg.validate.write_image_transient_missing, VALIDATE_DRAW_WRITE_IMAGE_TRANSIENT_MISSING);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_dispatch(int num_groups_x, int num_groups_y, int num_groups_z) {
@@ -25419,7 +16525,7 @@ _SOKOL_PRIVATE bool _sg_validate_dispatch(int num_groups_x, int num_groups_y, in
         _SOKOL_UNUSED(num_groups_y);
         _SOKOL_UNUSED(num_groups_z);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25432,7 +16538,7 @@ _SOKOL_PRIVATE bool _sg_validate_dispatch(int num_groups_x, int num_groups_y, in
         _SG_VALIDATE(!_sg.validate.write_buffer_transient_missing, VALIDATE_DISPATCH_WRITE_BUFFER_TRANSIENT_MISSING);
         _SG_VALIDATE(!_sg.validate.write_image_transient_missing, VALIDATE_DISPATCH_WRITE_IMAGE_TRANSIENT_MISSING);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_update_buffer(const _sg_buffer_t* buf, const sg_range* data) {
@@ -25440,7 +16546,7 @@ _SOKOL_PRIVATE bool _sg_validate_update_buffer(const _sg_buffer_t* buf, const sg
         _SOKOL_UNUSED(buf);
         _SOKOL_UNUSED(data);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25451,7 +16557,7 @@ _SOKOL_PRIVATE bool _sg_validate_update_buffer(const _sg_buffer_t* buf, const sg
         _SG_VALIDATE(buf->cmn.update_frame_index != _sg.frame_index, VALIDATE_UPDATEBUF_ONCE);
         _SG_VALIDATE(buf->cmn.append_frame_index != _sg.frame_index, VALIDATE_UPDATEBUF_APPEND);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_append_buffer(const _sg_buffer_t* buf, const sg_range* data) {
@@ -25459,7 +16565,7 @@ _SOKOL_PRIVATE bool _sg_validate_append_buffer(const _sg_buffer_t* buf, const sg
         _SOKOL_UNUSED(buf);
         _SOKOL_UNUSED(data);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25469,7 +16575,7 @@ _SOKOL_PRIVATE bool _sg_validate_append_buffer(const _sg_buffer_t* buf, const sg
         _SG_VALIDATE(buf->cmn.size >= (buf->cmn.append_pos + (int)data->size), VALIDATE_APPENDBUF_SIZE);
         _SG_VALIDATE(buf->cmn.update_frame_index != _sg.frame_index, VALIDATE_APPENDBUF_UPDATE);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_update_image(const _sg_image_t* img, const sg_image_data* data) {
@@ -25477,7 +16583,7 @@ _SOKOL_PRIVATE bool _sg_validate_update_image(const _sg_image_t* img, const sg_i
         _SOKOL_UNUSED(img);
         _SOKOL_UNUSED(data);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25492,7 +16598,7 @@ _SOKOL_PRIVATE bool _sg_validate_update_image(const _sg_image_t* img, const sg_i
             img->cmn.num_mipmaps,
             img->cmn.num_slices);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 #if defined(SOKOL_DEBUG)
@@ -25510,7 +16616,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_buffer_transient(const _sg_buffer_t* buf,
         _SOKOL_UNUSED(buf);
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25523,7 +16629,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_buffer_transient(const _sg_buffer_t* buf,
         _SG_VALIDATE(_sg_multiple_u64(desc->dst.offset, 4), VALIDATE_WRITEBUFFERTRANSIENT_DST_OFFSET_ALIGNMENT);
         _sg_validate_write_buffer_common(buf, desc);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_write_buffer_unsealed(const _sg_buffer_t* buf, const sg_write_buffer_desc* desc) {
@@ -25531,7 +16637,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_buffer_unsealed(const _sg_buffer_t* buf, 
         _SOKOL_UNUSED(buf);
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25541,7 +16647,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_buffer_unsealed(const _sg_buffer_t* buf, 
         _SG_VALIDATE(buf->slot.state == SG_RESOURCESTATE_UNSEALED, VALIDATE_WRITEBUFFERUNSEALED_RESOURCESTATE);
         _sg_validate_write_buffer_common(buf, desc);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 #if defined(SOKOL_DEBUG)
@@ -25574,7 +16680,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_image_transient(const _sg_image_t* img, c
         _SOKOL_UNUSED(img);
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25585,7 +16691,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_image_transient(const _sg_image_t* img, c
         _SG_VALIDATE(img->cmn.bind_frame_index != _sg.frame_index, VALIDATE_WRITEIMAGETRANSIENT_WRITE_BEFORE_BIND);
         _sg_validate_write_image_common(img, desc);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_write_image_unsealed(const _sg_image_t* img, const sg_write_image_desc* desc) {
@@ -25593,7 +16699,7 @@ _SOKOL_PRIVATE bool _sg_validate_write_image_unsealed(const _sg_image_t* img, co
         _SOKOL_UNUSED(img);
         _SOKOL_UNUSED(desc);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25603,14 +16709,14 @@ _SOKOL_PRIVATE bool _sg_validate_write_image_unsealed(const _sg_image_t* img, co
         _SG_VALIDATE(img->slot.state == SG_RESOURCESTATE_UNSEALED, VALIDATE_WRITEIMAGEUNSEALED_RESOURCESTATE);
         _sg_validate_write_image_common(img, desc);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_seal_buffer(const _sg_buffer_t* buf) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(buf);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25618,14 +16724,14 @@ _SOKOL_PRIVATE bool _sg_validate_seal_buffer(const _sg_buffer_t* buf) {
         _sg_validate_begin();
         _SG_VALIDATE(buf->slot.state == SG_RESOURCESTATE_UNSEALED, VALIDATE_SEALBUFFER_RESOURCESTATE);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_seal_image(const _sg_image_t* img) {
     #if !defined(SOKOL_DEBUG)
         _SOKOL_UNUSED(img);
         return true;
-    #else
+#else
         if (_sg.desc.disable_validation) {
             return true;
         }
@@ -25633,7 +16739,7 @@ _SOKOL_PRIVATE bool _sg_validate_seal_image(const _sg_image_t* img) {
         _sg_validate_begin();
         _SG_VALIDATE(img->slot.state == SG_RESOURCESTATE_UNSEALED, VALIDATE_SEALIMAGE_RESOURCESTATE);
         return _sg_validate_end();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE bool _sg_validate_shader_binding_limits(const sg_shader_desc* desc) {
@@ -25838,22 +16944,11 @@ _SOKOL_PRIVATE sg_shader_desc _sg_shader_desc_defaults(const sg_shader_desc* des
         def.vertex_func.entry = _sg_def(def.vertex_func.entry, "_main");
         def.fragment_func.entry = _sg_def(def.fragment_func.entry, "_main");
         def.compute_func.entry = _sg_def(def.compute_func.entry, "_main");
-    #else
+#else
         def.vertex_func.entry = _sg_def(def.vertex_func.entry, "main");
         def.fragment_func.entry = _sg_def(def.fragment_func.entry, "main");
         def.compute_func.entry = _sg_def(def.compute_func.entry, "main");
-    #endif
-    #if defined(SOKOL_D3D11)
-        if (def.vertex_func.source) {
-            def.vertex_func.d3d11_target = _sg_def(def.vertex_func.d3d11_target, "vs_4_0");
-        }
-        if (def.fragment_func.source) {
-            def.fragment_func.d3d11_target = _sg_def(def.fragment_func.d3d11_target, "ps_4_0");
-        }
-        if (def.compute_func.source) {
-            def.compute_func.d3d11_target = _sg_def(def.fragment_func.d3d11_target,"cs_5_0");
-        }
-    #endif
+#endif
     def.mtl_threads_per_threadgroup.y = _sg_def(desc->mtl_threads_per_threadgroup.y, 1);
     def.mtl_threads_per_threadgroup.z = _sg_def(desc->mtl_threads_per_threadgroup.z, 1);
     for (size_t ub_index = 0; ub_index < SG_MAX_UNIFORMBLOCK_BINDSLOTS; ub_index++) {
@@ -26353,13 +17448,11 @@ _SOKOL_PRIVATE sg_desc _sg_desc_defaults(const sg_desc* desc) {
         it cannot be a default compile-time constant.
     */
     sg_desc res = *desc;
-    #if defined(SOKOL_WGPU)
-        SOKOL_ASSERT(SG_PIXELFORMAT_NONE < res.environment.defaults.color_format);
-    #elif defined(SOKOL_METAL) || defined(SOKOL_D3D11)
+#if defined(SOKOL_METAL) || defined(SOKOL_D3D11)
         res.environment.defaults.color_format = _sg_def(res.environment.defaults.color_format, SG_PIXELFORMAT_BGRA8);
-    #else
+#else
         res.environment.defaults.color_format = _sg_def(res.environment.defaults.color_format, SG_PIXELFORMAT_RGBA8);
-    #endif
+#endif
     res.environment.defaults.depth_format = _sg_def(res.environment.defaults.depth_format, SG_PIXELFORMAT_DEPTH_STENCIL);
     res.environment.defaults.sample_count = _sg_def(res.environment.defaults.sample_count, 1);
     res.buffer_pool_size = _sg_def(res.buffer_pool_size, _SG_DEFAULT_BUFFER_POOL_SIZE);
@@ -26579,10 +17672,10 @@ SOKOL_API_IMPL sg_trace_hooks sg_install_trace_hooks(const sg_trace_hooks* trace
     #if defined(SOKOL_TRACE_HOOKS)
         sg_trace_hooks old_hooks = _sg.hooks;
         _sg.hooks = *trace_hooks;
-    #else
+#else
         static sg_trace_hooks old_hooks;
         _SG_WARN(TRACE_HOOKS_NOT_ENABLED);
-    #endif
+#endif
     return old_hooks;
 }
 
@@ -27247,7 +18340,7 @@ SOKOL_API_IMPL void sg_apply_viewport(int x, int y, int width, int height, bool 
     if (!_sg_validate_apply_viewport(x, y, width, height, origin_top_left)) {
         return;
     }
-    #endif
+#endif
     _sg_apply_viewport(x, y, width, height, origin_top_left);
 }
 
@@ -27266,7 +18359,7 @@ SOKOL_API_IMPL void sg_apply_scissor_rect(int x, int y, int width, int height, b
     if (!_sg_validate_apply_scissor_rect(x, y, width, height, origin_top_left)) {
         return;
     }
-    #endif
+#endif
     _sg_apply_scissor_rect(x, y, width, height, origin_top_left);
 }
 
@@ -27430,7 +18523,7 @@ SOKOL_API_IMPL void sg_draw(int base_element, int num_elements, int num_instance
     if (!_sg_validate_draw(base_element, num_elements, num_instances)) {
         return;
     }
-    #endif
+#endif
     _sg_draw(base_element, num_elements, num_instances, 0, 0);
 }
 
@@ -27445,7 +18538,7 @@ SOKOL_API_IMPL void sg_draw_ex(int base_element, int num_elements, int num_insta
     if (!_sg_validate_draw_ex(base_element, num_elements, num_instances, base_vertex, base_instance)) {
         return;
     }
-    #endif
+#endif
     _sg_draw(base_element, num_elements, num_instances, base_vertex, base_instance);
 }
 
@@ -27467,7 +18560,7 @@ SOKOL_API_IMPL void sg_dispatch(int num_groups_x, int num_groups_y, int num_grou
     if (!_sg_validate_dispatch(num_groups_x, num_groups_y, num_groups_z)) {
         return;
     }
-    #endif
+#endif
     _sg_dispatch(num_groups_x, num_groups_y, num_groups_z);
 }
 
@@ -27767,13 +18860,8 @@ SOKOL_API_IMPL sg_buffer_info sg_query_buffer_info(sg_buffer buf_id) {
         info.append_frame_index = buf->cmn.append_frame_index;
         info.append_pos = buf->cmn.append_pos;
         info.append_overflow = buf->cmn.append_overflow;
-        #if defined(SOKOL_D3D11)
-        info.num_slots = 1;
-        info.active_slot = 0;
-        #else
         info.num_slots = buf->cmn.num_slots;
         info.active_slot = buf->cmn.active_slot;
-        #endif
     }
     return info;
 }
@@ -27787,13 +18875,8 @@ SOKOL_API_IMPL sg_image_info sg_query_image_info(sg_image img_id) {
         info.slot.res_id = img->slot.id;
         info.slot.uninit_count = img->slot.uninit_count;
         info.upd_frame_index = img->cmn.upd_frame_index;
-        #if defined(SOKOL_D3D11)
-        info.num_slots = 1;
-        info.active_slot = 0;
-        #else
         info.num_slots = img->cmn.num_slots;
         info.active_slot = img->cmn.active_slot;
-        #endif
     }
     return info;
 }
@@ -28166,112 +19249,52 @@ SOKOL_API_IMPL sg_view_desc sg_query_view_defaults(const sg_view_desc* desc) {
 }
 
 SOKOL_API_IMPL const void* sg_d3d11_device(void) {
-    #if defined(SOKOL_D3D11)
-        return (const void*) _sg.d3d11.dev;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL const void* sg_d3d11_device_context(void) {
-    #if defined(SOKOL_D3D11)
-        return (const void*) _sg.d3d11.ctx;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL sg_d3d11_buffer_info sg_d3d11_query_buffer_info(sg_buffer buf_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_buffer_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_buffer_t* buf = _sg_lookup_buffer(buf_id.id);
-        if (buf) {
-            res.buf = (const void*) buf->d3d11.buf;
-        }
-    #else
         _SOKOL_UNUSED(buf_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_d3d11_image_info sg_d3d11_query_image_info(sg_image img_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_image_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_image_t* img = _sg_lookup_image(img_id.id);
-        if (img) {
-            res.tex2d = (const void*) img->d3d11.tex2d;
-            res.tex3d = (const void*) img->d3d11.tex3d;
-            res.res = (const void*) img->d3d11.res;
-        }
-    #else
         _SOKOL_UNUSED(img_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_d3d11_sampler_info sg_d3d11_query_sampler_info(sg_sampler smp_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_sampler_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_sampler_t* smp = _sg_lookup_sampler(smp_id.id);
-        if (smp) {
-            res.smp = (const void*) smp->d3d11.smp;
-        }
-    #else
         _SOKOL_UNUSED(smp_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_d3d11_shader_info sg_d3d11_query_shader_info(sg_shader shd_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_shader_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_shader_t* shd = _sg_lookup_shader(shd_id.id);
-        if (shd) {
-            for (size_t i = 0; i < SG_MAX_UNIFORMBLOCK_BINDSLOTS; i++) {
-                res.cbufs[i] = (const void*) shd->d3d11.all_cbufs[i];
-            }
-            res.vs = (const void*) shd->d3d11.vs;
-            res.fs = (const void*) shd->d3d11.fs;
-        }
-    #else
         _SOKOL_UNUSED(shd_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_d3d11_pipeline_info sg_d3d11_query_pipeline_info(sg_pipeline pip_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_pipeline_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_pipeline_t* pip = _sg_lookup_pipeline(pip_id.id);
-        if (pip) {
-            res.il = (const void*) pip->d3d11.il;
-            res.rs = (const void*) pip->d3d11.rs;
-            res.dss = (const void*) pip->d3d11.dss;
-            res.bs = (const void*) pip->d3d11.bs;
-        }
-    #else
         _SOKOL_UNUSED(pip_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_d3d11_view_info sg_d3d11_query_view_info(sg_view view_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_d3d11_view_info, res);
-    #if defined(SOKOL_D3D11)
-        const _sg_view_t* view = _sg_lookup_view(view_id.id);
-        res.srv = (const void*) view->d3d11.srv;
-        res.uav = (const void*) view->d3d11.uav;
-        res.rtv = (const void*) view->d3d11.rtv;
-        res.dsv = (const void*) view->d3d11.dsv;
-    #else
         _SOKOL_UNUSED(view_id);
-    #endif
     return res;
 }
 
@@ -28282,9 +19305,9 @@ SOKOL_API_IMPL const void* sg_mtl_device(void) {
         } else {
             return 0;
         }
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sg_mtl_render_command_encoder(void) {
@@ -28294,9 +19317,9 @@ SOKOL_API_IMPL const void* sg_mtl_render_command_encoder(void) {
         } else {
             return 0;
         }
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sg_mtl_compute_command_encoder(void) {
@@ -28306,9 +19329,9 @@ SOKOL_API_IMPL const void* sg_mtl_compute_command_encoder(void) {
         } else {
             return 0;
         }
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sg_mtl_command_queue(void) {
@@ -28318,9 +19341,9 @@ SOKOL_API_IMPL const void* sg_mtl_command_queue(void) {
         } else {
             return 0;
         }
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL sg_mtl_buffer_info sg_mtl_query_buffer_info(sg_buffer buf_id) {
@@ -28336,9 +19359,9 @@ SOKOL_API_IMPL sg_mtl_buffer_info sg_mtl_query_buffer_info(sg_buffer buf_id) {
             }
             res.active_slot = buf->cmn.active_slot;
         }
-    #else
+#else
         _SOKOL_UNUSED(buf_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28355,9 +19378,9 @@ SOKOL_API_IMPL sg_mtl_image_info sg_mtl_query_image_info(sg_image img_id) {
             }
             res.active_slot = img->cmn.active_slot;
         }
-    #else
+#else
         _SOKOL_UNUSED(img_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28371,9 +19394,9 @@ SOKOL_API_IMPL sg_mtl_sampler_info sg_mtl_query_sampler_info(sg_sampler smp_id) 
                 res.smp = (__bridge void*) _sg_mtl_id(smp->mtl.sampler_state);
             }
         }
-    #else
+#else
         _SOKOL_UNUSED(smp_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28400,9 +19423,9 @@ SOKOL_API_IMPL sg_mtl_shader_info sg_mtl_query_shader_info(sg_shader shd_id) {
                 res.fragment_func = (__bridge void*) _sg_mtl_id(fragment_func);
             }
         }
-    #else
+#else
         _SOKOL_UNUSED(shd_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28419,136 +19442,71 @@ SOKOL_API_IMPL sg_mtl_pipeline_info sg_mtl_query_pipeline_info(sg_pipeline pip_i
                 res.dss = (__bridge void*) _sg_mtl_id(pip->mtl.dss);
             }
         }
-    #else
+#else
         _SOKOL_UNUSED(pip_id);
-    #endif
+#endif
     return res;
 }
 
 SOKOL_API_IMPL const void* sg_wgpu_device(void) {
-    #if defined(SOKOL_WGPU)
-        return (const void*) _sg.wgpu.dev;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL const void* sg_wgpu_queue(void) {
-    #if defined(SOKOL_WGPU)
-        return (const void*) _sg.wgpu.queue;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL const void* sg_wgpu_command_encoder(void) {
-    #if defined(SOKOL_WGPU)
-        return (const void*) _sg.wgpu.cmd_enc;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL const void* sg_wgpu_render_pass_encoder(void) {
-    #if defined(SOKOL_WGPU)
-        return (const void*) _sg.wgpu.rpass_enc;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL const void* sg_wgpu_compute_pass_encoder(void) {
-    #if defined(SOKOL_WGPU)
-        return (const void*) _sg.wgpu.cpass_enc;
-    #else
         return 0;
-    #endif
 }
 
 SOKOL_API_IMPL sg_wgpu_buffer_info sg_wgpu_query_buffer_info(sg_buffer buf_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_buffer_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_buffer_t* buf = _sg_lookup_buffer(buf_id.id);
-        if (buf) {
-            res.buf = (const void*) buf->wgpu.buf;
-        }
-    #else
         _SOKOL_UNUSED(buf_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_wgpu_image_info sg_wgpu_query_image_info(sg_image img_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_image_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_image_t* img = _sg_lookup_image(img_id.id);
-        if (img) {
-            res.tex = (const void*) img->wgpu.tex;
-        }
-    #else
         _SOKOL_UNUSED(img_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_wgpu_sampler_info sg_wgpu_query_sampler_info(sg_sampler smp_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_sampler_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_sampler_t* smp = _sg_lookup_sampler(smp_id.id);
-        if (smp) {
-            res.smp = (const void*) smp->wgpu.smp;
-        }
-    #else
         _SOKOL_UNUSED(smp_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_wgpu_shader_info sg_wgpu_query_shader_info(sg_shader shd_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_shader_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_shader_t* shd = _sg_lookup_shader(shd_id.id);
-        if (shd) {
-            res.vs_mod = (const void*) shd->wgpu.vertex_func.module;
-            res.fs_mod = (const void*) shd->wgpu.fragment_func.module;
-            res.bgl = (const void*) shd->wgpu.bgl_view_smp;
-        }
-    #else
         _SOKOL_UNUSED(shd_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_wgpu_pipeline_info sg_wgpu_query_pipeline_info(sg_pipeline pip_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_pipeline_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_pipeline_t* pip = _sg_lookup_pipeline(pip_id.id);
-        if (pip) {
-            res.render_pipeline = (const void*) pip->wgpu.rpip;
-            res.compute_pipeline = (const void*) pip->wgpu.cpip;
-        }
-    #else
         _SOKOL_UNUSED(pip_id);
-    #endif
     return res;
 }
 
 SOKOL_API_IMPL sg_wgpu_view_info sg_wgpu_query_view_info(sg_view view_id) {
     SOKOL_ASSERT(_sg.valid);
     _SG_STRUCT(sg_wgpu_view_info, res);
-    #if defined(SOKOL_WGPU)
-        const _sg_view_t* view = _sg_lookup_view(view_id.id);
-        if (view) {
-            res.view = (const void*) view->wgpu.view;
-        }
-    #else
         _SOKOL_UNUSED(view_id);
-    #endif
     return res;
 }
 
@@ -28563,9 +19521,9 @@ SOKOL_API_IMPL sg_gl_buffer_info sg_gl_query_buffer_info(sg_buffer buf_id) {
             }
             res.active_slot = buf->cmn.active_slot;
         }
-    #else
+#else
         _SOKOL_UNUSED(buf_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28581,9 +19539,9 @@ SOKOL_API_IMPL sg_gl_image_info sg_gl_query_image_info(sg_image img_id) {
             res.tex_target = img->gl.target;
             res.active_slot = img->cmn.active_slot;
         }
-    #else
+#else
         _SOKOL_UNUSED(img_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28595,9 +19553,9 @@ SOKOL_API_IMPL sg_gl_sampler_info sg_gl_query_sampler_info(sg_sampler smp_id) {
         if (smp) {
             res.smp = smp->gl.smp;
         }
-    #else
+#else
         _SOKOL_UNUSED(smp_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28609,9 +19567,9 @@ SOKOL_API_IMPL sg_gl_shader_info sg_gl_query_shader_info(sg_shader shd_id) {
         if (shd) {
             res.prog = shd->gl.prog;
         }
-    #else
+#else
         _SOKOL_UNUSED(shd_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28627,9 +19585,9 @@ SOKOL_API_IMPL sg_gl_view_info sg_gl_query_view_info(sg_view view_id) {
             res.msaa_render_buffer = view->gl.msaa_render_buffer;
             res.msaa_resolve_frame_buffer = view->gl.msaa_resolve_frame_buffer;
         }
-    #else
+#else
         _SOKOL_UNUSED(view_id);
-    #endif
+#endif
     return res;
 }
 
@@ -28637,4 +19595,4 @@ SOKOL_API_IMPL sg_gl_view_info sg_gl_query_view_info(sg_view view_id) {
 #pragma warning(pop)
 #endif
 
-#endif // SOKOL_GFX_IMPL
+#endif

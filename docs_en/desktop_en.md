@@ -51,5 +51,5 @@ fx_label_new(percent("0.02,0.01","0.98,0.09"), title("fxtk demo · tab page"));
 ## v2.5: multi-window (experimental)
 
 See [docs_en/multi_window_en.md](multi_window_en.md) and [docs/multi-window.md](../docs/multi-window.md) (Chinese):
-client-area alignment, no per-frame resizing, vsync off for serial SwapBuffers, close-any-window = quit.
+client-area alignment, no per-frame resizing, vsync off for serial SwapBuffers, closing one window destroys only that window (`fxtk_win_alive(id)` checks liveness); Esc or closing the last window quits.
 

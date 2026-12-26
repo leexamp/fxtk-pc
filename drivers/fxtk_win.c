@@ -40,5 +40,6 @@ void fxtk_win_screen(int *w, int *h)
     if (w) *w = 0; if (h) *h = 0;
     if (s_b && s_b->screen_size) s_b->screen_size(w, h);
 }
+int  fxtk_win_alive(int id) { if (!s_b) return 0; if (s_b->alive) return s_b->alive(id) ? 1 : 0; return (id >= 0 && id < fxtk_win_count()) ? 1 : 0; }
 int  fxtk_win_quit(void) { return (s_b && s_b->quit_requested) ? s_b->quit_requested() : 0; }
 double fxtk_win_time(void) { return (s_b && s_b->time) ? s_b->time() : 0.0; }

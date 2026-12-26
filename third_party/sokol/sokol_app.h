@@ -1,3 +1,4 @@
+/* 本项目本地修改 (v2.5.8): 物理移除未使用的 Emscripten/HTML5 平台代码分支; macOS Cocoa 与 PC X11/Win32 平台代码保留。 */
 #if defined(SOKOL_IMPL) && !defined(SOKOL_APP_IMPL)
 #define SOKOL_APP_IMPL
 #endif
@@ -2305,7 +2306,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
 
 #endif
 
-#endif // SOKOL_APP_INCLUDED
+#endif
 
 // ██ ███    ███ ██████  ██      ███████ ███    ███ ███████ ███    ██ ████████  █████  ████████ ██  ██████  ███    ██
 // ██ ████  ████ ██   ██ ██      ██      ████  ████ ██      ████   ██    ██    ██   ██    ██    ██ ██    ██ ████   ██
@@ -2346,8 +2347,8 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #if !defined(__cplusplus)
         #if __has_feature(objc_arc) && !__has_feature(objc_arc_fields)
             #error "sokol_app.h requires __has_feature(objc_arc_field) if ARC is enabled (use a more recent compiler version)"
-        #endif
-    #endif
+#endif
+#endif
     #define _SAPP_APPLE (1)
     #include <TargetConditionals.h>
     #if defined(TARGET_OS_IPHONE) && !TARGET_OS_IPHONE
@@ -2355,54 +2356,48 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
         #define _SAPP_MACOS (1)
         #if !defined(SOKOL_METAL) && !defined(SOKOL_GLCORE) && !defined(SOKOL_WGPU)
         #error("sokol_app.h: unknown 3D API selected for MacOS, must be SOKOL_METAL, SOKOL_GLCORE or SOKOL_WGPU")
-        #endif
-    #else
+#endif
+#else
         // iOS or iOS Simulator
         #define _SAPP_IOS (1)
         #if !defined(SOKOL_METAL) && !defined(SOKOL_GLES3)
         #error("sokol_app.h: unknown 3D API selected for iOS, must be SOKOL_METAL or SOKOL_GLES3")
-        #endif
+#endif
         #if TARGET_OS_TV
         #define _SAPP_TVOS (1)
-        #endif
-    #endif
-#elif defined(__EMSCRIPTEN__)
-    // Emscripten
-    #define _SAPP_EMSCRIPTEN (1)
-    #if !defined(SOKOL_GLES3) && !defined(SOKOL_WGPU)
-    #error("sokol_app.h: unknown 3D API selected for emscripten, must be SOKOL_GLES3 or SOKOL_WGPU")
-    #endif
+#endif
+#endif
 #elif defined(_WIN32)
     // Windows (D3D11 or GL)
     #define _SAPP_WIN32 (1)
     #if !defined(SOKOL_D3D11) && !defined(SOKOL_GLCORE) && !defined(SOKOL_WGPU) && !defined(SOKOL_VULKAN) && !defined(SOKOL_NOAPI)
     #error("sokol_app.h: unknown 3D API selected for Win32, must be SOKOL_D3D11, SOKOL_GLCORE, SOKOL_WGPU, SOKOL_VULKAN or SOKOL_NOAPI")
-    #endif
+#endif
     #if defined(SOKOL_VULKAN)
     #define VK_USE_PLATFORM_WIN32_KHR
     #include <vulkan/vulkan.h>
-    #endif
+#endif
 #elif defined(__ANDROID__)
     // Android
     #define _SAPP_ANDROID (1)
     #if !defined(SOKOL_GLES3)
     #error("sokol_app.h: unknown 3D API selected for Android, must be SOKOL_GLES3")
-    #endif
+#endif
     #if defined(SOKOL_NO_ENTRY)
     #error("sokol_app.h: SOKOL_NO_ENTRY is not supported on Android")
-    #endif
+#endif
 #elif defined(__linux__) || defined(__unix__)
     // Linux
     #define _SAPP_LINUX (1)
     #if !defined(SOKOL_GLCORE) && !defined(SOKOL_GLES3) && !defined(SOKOL_WGPU) && !defined(SOKOL_VULKAN)
         #error("sokol_app.h: unknown 3D API selected for Linux, must be SOKOL_GLCORE, SOKOL_GLES3, SOKOL_WGPU or SOKOL_VULKAN")
-    #endif
+#endif
     #if defined(SOKOL_GLCORE)
         #if defined(SOKOL_FORCE_EGL)
             #define _SAPP_EGL (1)
-        #else
+#else
             #define _SAPP_GLX (1)
-        #endif
+#endif
         #define GL_GLEXT_PROTOTYPES
         #include <GL/gl.h>
     #elif defined(SOKOL_GLES3)
@@ -2412,7 +2407,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #elif defined(SOKOL_VULKAN)
         #define VK_USE_PLATFORM_XLIB_KHR
         #include <vulkan/vulkan.h>
-    #endif
+#endif
 #else
 #error "sokol_app.h: Unknown platform"
 #endif
@@ -2427,7 +2422,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
 #ifndef SOKOL_DEBUG
     #ifndef NDEBUG
         #define SOKOL_DEBUG
-    #endif
+#endif
 #endif
 #ifndef SOKOL_ASSERT
     #include <assert.h>
@@ -2440,9 +2435,9 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
 #ifndef _SOKOL_PRIVATE
     #if defined(__GNUC__) || defined(__clang__)
         #define _SOKOL_PRIVATE __attribute__((unused)) static
-    #else
+#else
         #define _SOKOL_PRIVATE static
-    #endif
+#endif
 #endif
 #ifndef _SOKOL_UNUSED
     #define _SOKOL_UNUSED(x) (void)(x)
@@ -2452,13 +2447,13 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #include <webgpu/webgpu.h>
     #if !defined(__EMSCRIPTEN__)
         #define _SAPP_WGPU_HAS_WAIT (1)
-    #endif
+#endif
 #endif
 
 #if defined(_SAPP_APPLE)
     #ifndef GL_SILENCE_DEPRECATION
     #define GL_SILENCE_DEPRECATION
-    #endif
+#endif
     #if defined(_SAPP_MACOS)
         #import <AppKit/AppKit.h>
         #if defined(SOKOL_METAL)
@@ -2470,7 +2465,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
             #import <QuartzCore/CADisplayLink.h>
         #elif defined(_SAPP_ANY_GL)
             #include <OpenGL/gl3.h>
-        #endif
+#endif
     #elif defined(_SAPP_IOS)
         #import <UIKit/UIKit.h>
         #if defined(SOKOL_METAL)
@@ -2480,14 +2475,14 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
         #elif defined(_SAPP_ANY_GL)
             #import <GLKit/GLKit.h>
             #include <OpenGLES/ES3/gl.h>
-        #endif
-    #endif
+#endif
+#endif
     #include <AvailabilityMacros.h>
     #include <mach/mach_time.h>
 #elif defined(_SAPP_EMSCRIPTEN)
     #if defined(SOKOL_GLES3)
         #include <GLES3/gl3.h>
-    #endif
+#endif
     #include <emscripten/emscripten.h>
     #include <emscripten/html5.h>
 #elif defined(_SAPP_WIN32)
@@ -2499,13 +2494,13 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
         #pragma warning(disable:4055)   /* 'type cast': from data pointer */
         #pragma warning(disable:4505)   /* unreferenced local function has been removed */
         #pragma warning(disable:4115)   /* /W4: 'ID3D11ModuleInstance': named type definition in parentheses (in d3d11.h) */
-    #endif
+#endif
     #ifndef WIN32_LEAN_AND_MEAN
         #define WIN32_LEAN_AND_MEAN
-    #endif
+#endif
     #ifndef NOMINMAX
         #define NOMINMAX
-    #endif
+#endif
     #include <windows.h>
     #include <windowsx.h>
     #include <shellapi.h>
@@ -2513,7 +2508,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #if defined(__GNUC__)
         #pragma GCC diagnostic push
         #pragma GCC diagnostic ignored "-Wunknown-pragmas"
-    #endif
+#endif
 
     #if !defined(SOKOL_NO_ENTRY)    // if SOKOL_NO_ENTRY is defined, it's the application's responsibility to use the right subsystem
 
@@ -2521,10 +2516,10 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
             // If both are defined, it's the application's responsibility to use the right subsystem
         #elif defined(SOKOL_WIN32_FORCE_MAIN)
             #pragma comment (linker, "/subsystem:console")
-        #else
+#else
             #pragma comment (linker, "/subsystem:windows")
-        #endif
-    #endif
+#endif
+#endif
     #include <stdio.h>  /* freopen_s() */
     #include <wchar.h>  /* wcslen() */
 
@@ -2535,27 +2530,27 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #if defined(SOKOL_D3D11)
         #pragma comment (lib, "dxgi")
         #pragma comment (lib, "d3d11")
-    #endif
+#endif
 
     #if defined(__GNUC__)
         #pragma GCC diagnostic pop
-    #endif
+#endif
 
     #if defined(SOKOL_D3D11)
         #ifndef D3D11_NO_HELPERS
             #define D3D11_NO_HELPERS
-        #endif
+#endif
         #include <d3d11.h>
         #include <dxgi.h>
         // DXGI_SWAP_EFFECT_FLIP_DISCARD is only defined in newer Windows SDKs, so don't depend on it
         #define _SAPP_DXGI_SWAP_EFFECT_FLIP_DISCARD (4)
-    #endif
+#endif
     #ifndef WM_MOUSEHWHEEL /* see https://github.com/floooh/sokol/issues/138 */
         #define WM_MOUSEHWHEEL (0x020E)
-    #endif
+#endif
     #ifndef WM_DPICHANGED
         #define WM_DPICHANGED (0x02E0)
-    #endif
+#endif
 #elif defined(_SAPP_ANDROID)
     #include <pthread.h>
     #include <unistd.h>
@@ -2564,7 +2559,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #include <android/looper.h>
     #if __ANDROID_API__ >= 29
         #include <android/choreographer.h>
-    #endif
+#endif
     #include <EGL/egl.h>
     #include <GLES3/gl3.h>
 #elif defined(_SAPP_LINUX)
@@ -2581,7 +2576,7 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     #include <X11/Xmd.h> /* CARD32 */
     #if defined(_SAPP_EGL)
         #include <EGL/egl.h>
-    #endif
+#endif
     #include <dlfcn.h> /* dlopen, dlsym, dlclose */
     #include <limits.h> /* LONG_MAX */
     #include <pthread.h>    /* only used a linker-guard, search for _sapp_linux_run() and see first comment */
@@ -2593,9 +2588,9 @@ inline void sapp_run(const sapp_desc& desc) { return sapp_run(&desc); }
     // this is ARC compatible
     #if defined(__cplusplus)
         #define _SAPP_CLEAR_ARC_STRUCT(type, item) { item = type(); }
-    #else
+#else
         #define _SAPP_CLEAR_ARC_STRUCT(type, item) { item = (type) { 0 }; }
-    #endif
+#endif
 #else
     #define _SAPP_CLEAR_ARC_STRUCT(type, item) { _sapp_clear(&item, sizeof(item)); }
 #endif
@@ -2621,17 +2616,17 @@ typedef struct {
             LARGE_INTEGER freq;
             LARGE_INTEGER start;
         } win;
-    #else // Linux, Android, ...
+#else
         #ifdef CLOCK_MONOTONIC
         #define _SAPP_CLOCK_MONOTONIC CLOCK_MONOTONIC
-        #else
+#else
         // on some embedded platforms, CLOCK_MONOTONIC isn't defined
         #define _SAPP_CLOCK_MONOTONIC (1)
-        #endif
+#endif
         struct {
             uint64_t start;
         } posix;
-    #endif
+#endif
 } _sapp_timestamp_t;
 
 _SOKOL_PRIVATE int64_t _sapp_int64_muldiv(int64_t value, int64_t numer, int64_t denom) {
@@ -2649,11 +2644,11 @@ _SOKOL_PRIVATE void _sapp_timestamp_init(_sapp_timestamp_t* ts) {
     #elif defined(_SAPP_WIN32)
         QueryPerformanceFrequency(&ts->win.freq);
         QueryPerformanceCounter(&ts->win.start);
-    #else
+#else
         struct timespec tspec;
         clock_gettime(_SAPP_CLOCK_MONOTONIC, &tspec);
         ts->posix.start = (uint64_t)tspec.tv_sec*1000000000 + (uint64_t)tspec.tv_nsec;
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE double _sapp_timestamp_now(_sapp_timestamp_t* ts) {
@@ -2670,12 +2665,12 @@ _SOKOL_PRIVATE double _sapp_timestamp_now(_sapp_timestamp_t* ts) {
         QueryPerformanceCounter(&qpc);
         const uint64_t now = (uint64_t)_sapp_int64_muldiv(qpc.QuadPart - ts->win.start.QuadPart, 1000000000, ts->win.freq.QuadPart);
         return (double)now / 1000000000.0;
-    #else
+#else
         struct timespec tspec;
         clock_gettime(_SAPP_CLOCK_MONOTONIC, &tspec);
         const uint64_t now = ((uint64_t)tspec.tv_sec*1000000000 + (uint64_t)tspec.tv_nsec) - ts->posix.start;
         return (double)now / 1000000000.0;
-    #endif
+#endif
 }
 
 typedef struct {
@@ -2785,7 +2780,7 @@ typedef struct {
     VkInstance instance;
     #if defined(SOKOL_DEBUG)
         VkDebugUtilsMessengerEXT debug_utils_messenger;
-    #endif
+#endif
     VkSurfaceKHR surface;
     VkSurfaceFormatKHR surface_format;
     VkPhysicalDevice physical_device;
@@ -2829,7 +2824,7 @@ typedef struct {
     } timing;
     #if defined(_SAPP_MACOS)
     NSTimer* obscured_timer;
-    #endif
+#endif
 } _sapp_metal_t;
 #endif
 
@@ -2849,7 +2844,7 @@ typedef struct {
     @interface _sapp_macos_view : NSOpenGLView
     - (void)timerFired:(id)sender;
     @end
-#endif // SOKOL_GLCORE
+#endif
 
 typedef struct {
     uint32_t flags_changed_store;
@@ -2867,10 +2862,10 @@ typedef struct {
         CAMetalLayer* mtl_layer;
         CADisplayLink* display_link;
     } wgpu;
-    #endif
+#endif
 } _sapp_macos_t;
 
-#endif // _SAPP_MACOS
+#endif
 
 #if defined(_SAPP_IOS)
 
@@ -2897,14 +2892,14 @@ typedef struct {
     _sapp_textfield_dlg* textfield_dlg;
     #if defined(SOKOL_METAL)
         UIViewController* view_ctrl;
-    #else
+#else
         GLKViewController* view_ctrl;
         EAGLContext* eagl_ctx;
-    #endif
+#endif
     bool suspended;
 } _sapp_ios_t;
 
-#endif // _SAPP_IOS
+#endif
 
 #if defined(_SAPP_EMSCRIPTEN)
 
@@ -2912,7 +2907,7 @@ typedef struct {
     bool mouse_lock_requested;
     uint16_t mouse_buttons;
 } _sapp_emsc_t;
-#endif // _SAPP_EMSCRIPTEN
+#endif
 
 #if defined(SOKOL_D3D11) && defined(_SAPP_WIN32)
 typedef struct {
@@ -2944,7 +2939,7 @@ typedef enum MONITOR_DPI_TYPE {
     MDT_RAW_DPI = 2,
     MDT_DEFAULT = MDT_EFFECTIVE_DPI
 } MONITOR_DPI_TYPE;
-#endif // DPI_ENUMS_DECLARED
+#endif
 
 typedef struct {
     bool aware;
@@ -3049,9 +3044,9 @@ typedef struct {
     HWND msg_hwnd;
     HDC msg_dc;
 } _sapp_wgl_t;
-#endif // SOKOL_GLCORE
+#endif
 
-#endif // _SAPP_WIN32
+#endif
 
 #if defined(_SAPP_ANDROID)
 typedef enum {
@@ -3097,10 +3092,10 @@ typedef struct {
     #if __ANDROID_API__ >= 29
     AChoreographer* choreographer;
     bool frame_callback_in_flight;
-    #endif
+#endif
 } _sapp_android_t;
 
-#endif // _SAPP_ANDROID
+#endif
 
 #if defined(_SAPP_LINUX)
 
@@ -3251,7 +3246,7 @@ typedef struct {
     bool ARB_create_context;
     bool ARB_create_context_profile;
 } _sapp_glx_t;
-#endif // _SAPP_GLX
+#endif
 
 #if defined(_SAPP_EGL)
 typedef struct {
@@ -3259,8 +3254,8 @@ typedef struct {
     EGLContext context;
     EGLSurface surface;
 } _sapp_egl_t;
-#endif // _SAPP_EGL
-#endif // _SAPP_LINUX
+#endif
+#endif
 
 #if defined(_SAPP_ANY_GL)
 typedef struct {
@@ -3319,13 +3314,13 @@ typedef struct {
     _sapp_timing_t timing;
     #if defined(SOKOL_WGPU)
         _sapp_wgpu_t wgpu;
-    #endif
+#endif
     #if defined(SOKOL_VULKAN)
         _sapp_vk_t vk;
-    #endif
+#endif
     #if defined(SOKOL_METAL)
         _sapp_metal_t mtl;
-    #endif
+#endif
     #if defined(_SAPP_MACOS)
         _sapp_macos_t macos;
     #elif defined(_SAPP_IOS)
@@ -3338,7 +3333,7 @@ typedef struct {
             _sapp_d3d11_t d3d11;
         #elif defined(SOKOL_GLCORE)
             _sapp_wgl_t wgl;
-        #endif
+#endif
     #elif defined(_SAPP_ANDROID)
         _sapp_android_t android;
     #elif defined(_SAPP_LINUX)
@@ -3347,11 +3342,11 @@ typedef struct {
             _sapp_glx_t glx;
         #elif defined(_SAPP_EGL)
             _sapp_egl_t egl;
-        #endif
-    #endif
+#endif
+#endif
     #if defined(_SAPP_ANY_GL)
         _sapp_gl_t gl;
-    #endif
+#endif
     char html5_canvas_selector[_SAPP_MAX_TITLE_LENGTH];
     char window_title[_SAPP_MAX_TITLE_LENGTH];      // UTF-8
     wchar_t window_title_wide[_SAPP_MAX_TITLE_LENGTH];   // UTF-32 or UCS-2 */
@@ -3373,7 +3368,7 @@ static const char* _sapp_log_messages[] = {
     _SAPP_LOG_ITEMS
 };
 #undef _SAPP_LOGITEM_XMACRO
-#endif // SOKOL_DEBUG
+#endif
 
 #define _SAPP_PANIC(code) _sapp_log(SAPP_LOGITEM_ ##code, 0, 0, __LINE__)
 #define _SAPP_ERROR(code) _sapp_log(SAPP_LOGITEM_ ##code, 1, 0, __LINE__)
@@ -3392,7 +3387,7 @@ static void _sapp_log(sapp_log_item log_item, uint32_t log_level, const char* ms
             if (0 == msg) {
                 msg = _sapp_log_messages[log_item];
             }
-        #endif
+#endif
         _sapp.desc.logger.func("sapp", log_level, (uint32_t)log_item, msg, line_nr, filename, _sapp.desc.logger.user_data);
     } else {
         // for log level PANIC it would be 'undefined behaviour' to continue
@@ -3564,17 +3559,17 @@ _SOKOL_PRIVATE sapp_desc _sapp_desc_defaults(const sapp_desc* desc) {
             res.gl.major_version = 4;
             #if defined(_SAPP_APPLE)
                 res.gl.minor_version = 1;
-            #else
+#else
                 res.gl.minor_version = 3;
-            #endif
+#endif
         #elif defined(SOKOL_GLES3)
             res.gl.major_version = 3;
             #if defined(_SAPP_ANDROID) || defined(_SAPP_LINUX)
                 res.gl.minor_version = 1;
-            #else
+#else
                 res.gl.minor_version = 0;
-            #endif
-        #endif
+#endif
+#endif
     }
     res.html5.canvas_selector = _sapp_def(res.html5.canvas_selector, "#canvas");
     res.clipboard_size = _sapp_def(res.clipboard_size, 8192);
@@ -3885,9 +3880,9 @@ _SOKOL_PRIVATE WGPUStringView _sapp_wgpu_stringview(const char* str) {
 _SOKOL_PRIVATE WGPUCallbackMode _sapp_wgpu_callbackmode(void) {
     #if defined(_SAPP_WGPU_HAS_WAIT)
         return WGPUCallbackMode_WaitAnyOnly;
-    #else
+#else
         return WGPUCallbackMode_AllowProcessEvents;
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_wgpu_await(WGPUFuture future) {
@@ -3897,11 +3892,11 @@ _SOKOL_PRIVATE void _sapp_wgpu_await(WGPUFuture future) {
         wait_info.future = future;
         WGPUWaitStatus res = wgpuInstanceWaitAny(_sapp.wgpu.instance, 1, &wait_info, UINT64_MAX);
         SOKOL_ASSERT(res == WGPUWaitStatus_Success); _SOKOL_UNUSED(res);
-    #else
+#else
         // this code path should never be called
         _SOKOL_UNUSED(future);
         SOKOL_ASSERT(false);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE WGPUTextureFormat _sapp_wgpu_pick_render_format(size_t count, const WGPUTextureFormat* formats) {
@@ -3985,9 +3980,9 @@ _SOKOL_PRIVATE void _sapp_wgpu_create_swapchain(bool called_from_resize) {
             from_xlib.display = _sapp.x11.display;
             from_xlib.window = _sapp.x11.window;
             surf_desc.nextInChain = &from_xlib.chain;
-        #else
+#else
         #error "sokol_app.h: unsupported WebGPU platform"
-        #endif
+#endif
         _sapp.wgpu.surface = wgpuInstanceCreateSurface(_sapp.wgpu.instance, &surf_desc);
         if (0 == _sapp.wgpu.surface) {
             _SAPP_PANIC(WGPU_SWAPCHAIN_CREATE_SURFACE_FAILED);
@@ -4201,7 +4196,7 @@ _SOKOL_PRIVATE void _sapp_wgpu_request_device_cb(WGPURequestDeviceStatus status,
         _SAPP_STRUCT(WGPULoggingCallbackInfo, cb_info);
         cb_info.callback = _sapp_wgpu_device_logging_cb;
         wgpuDeviceSetLoggingCallback(_sapp.wgpu.device, cb_info);
-    #endif
+#endif
     _sapp_wgpu_create_swapchain(false);
     _sapp.wgpu.init_done = true;
 }
@@ -4271,9 +4266,9 @@ _SOKOL_PRIVATE void _sapp_wgpu_create_device_and_swapchain(void) {
     WGPUFuture future = wgpuAdapterRequestDevice(_sapp.wgpu.adapter, &dev_desc, cb_info);
     #if defined(_SAPP_WGPU_HAS_WAIT)
         _sapp_wgpu_await(future);
-    #else
+#else
         _SOKOL_UNUSED(future);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_wgpu_request_adapter_cb(WGPURequestAdapterStatus status, WGPUAdapter adapter, WGPUStringView msg, void* userdata1, void* userdata2) {
@@ -4292,7 +4287,7 @@ _SOKOL_PRIVATE void _sapp_wgpu_request_adapter_cb(WGPURequestAdapterStatus statu
     #if !defined(_SAPP_WGPU_HAS_WAIT)
         // chain device creation
         _sapp_wgpu_create_device_and_swapchain();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_wgpu_create_adapter(void) {
@@ -4304,9 +4299,9 @@ _SOKOL_PRIVATE void _sapp_wgpu_create_adapter(void) {
     WGPUFuture future = wgpuInstanceRequestAdapter(_sapp.wgpu.instance, 0, cb_info);
     #if defined(_SAPP_WGPU_HAS_WAIT)
         _sapp_wgpu_await(future);
-    #else
+#else
         _SOKOL_UNUSED(future);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_wgpu_init(void) {
@@ -4320,7 +4315,7 @@ _SOKOL_PRIVATE void _sapp_wgpu_init(void) {
         };
         desc.requiredFeatureCount = 1;
         desc.requiredFeatures = inst_features;
-    #endif
+#endif
     _sapp.wgpu.instance = wgpuCreateInstance(&desc);
     if (0 == _sapp.wgpu.instance) {
         _SAPP_PANIC(WGPU_CREATE_INSTANCE_FAILED);
@@ -4330,7 +4325,7 @@ _SOKOL_PRIVATE void _sapp_wgpu_init(void) {
     #if defined(_SAPP_WGPU_HAS_WAIT)
         _sapp_wgpu_create_device_and_swapchain();
         SOKOL_ASSERT(_sapp.wgpu.init_done);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_wgpu_discard(void) {
@@ -4359,10 +4354,10 @@ _SOKOL_PRIVATE void _sapp_wgpu_frame(void) {
         }
         #if !defined(_SAPP_EMSCRIPTEN)
         wgpuSurfacePresent(_sapp.wgpu.surface);
-        #endif
+#endif
     }
 }
-#endif // SOKOL_WGPU
+#endif
 
 // ██    ██ ██    ██ ██      ██   ██  █████  ███    ██
 // ██    ██ ██    ██ ██      ██  ██  ██   ██ ████   ██
@@ -4397,7 +4392,7 @@ _SOKOL_PRIVATE void _sapp_vk_load_instance_ext_funcs(void) {
         if (0 == _sapp.vk.ext.destroy_debug_utils_messenger_ext) {
             _SAPP_PANIC(VULKAN_REQUIRED_INSTANCE_EXTENSION_FUNCTION_MISSING);
         }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_vk_set_object_label(VkObjectType obj_type, uint64_t obj_handle, const char* label) {
@@ -4414,11 +4409,11 @@ _SOKOL_PRIVATE void _sapp_vk_set_object_label(VkObjectType obj_type, uint64_t ob
             VkResult res = _sapp.vk.ext.set_debug_utils_object_name_ext(_sapp.vk.device, &name_info);
             SOKOL_ASSERT(res == VK_SUCCESS);
         }
-    #else
+#else
         _SOKOL_UNUSED(obj_type);
         _SOKOL_UNUSED(obj_handle);
         _SOKOL_UNUSED(label);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE int _sapp_vk_mem_find_memory_type_index(uint32_t type_filter, VkMemoryPropertyFlags props) {
@@ -4448,18 +4443,18 @@ _SOKOL_PRIVATE void _sapp_vk_create_instance(void) {
     #if defined(SOKOL_DEBUG)
         layer_names[layer_count++] = "VK_LAYER_KHRONOS_validation";
         SOKOL_ASSERT(layer_count <= 32);
-    #endif
+#endif
 
     _SAPP_VK_ZERO_COUNT_AND_ARRAY(32, const char*, ext_count, ext_names);
     ext_names[ext_count++] = VK_KHR_SURFACE_EXTENSION_NAME;
     #if defined(SOKOL_DEBUG)
         ext_names[ext_count++] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
-    #endif
+#endif
     #if defined(VK_USE_PLATFORM_XLIB_KHR)
         ext_names[ext_count++] = VK_KHR_XLIB_SURFACE_EXTENSION_NAME;
     #elif defined(VK_USE_PLATFORM_WIN32_KHR)
         ext_names[ext_count++] = VK_KHR_WIN32_SURFACE_EXTENSION_NAME;
-    #endif
+#endif
     SOKOL_ASSERT(ext_count <= 32);
 
     _SAPP_STRUCT(VkInstanceCreateInfo, create_info);
@@ -4548,7 +4543,7 @@ _SOKOL_PRIVATE void _sapp_vk_destroy_debug_utils_messenger(void) {
     _sapp.vk.ext.destroy_debug_utils_messenger_ext(_sapp.vk.instance, _sapp.vk.debug_utils_messenger, 0);
     _sapp.vk.debug_utils_messenger = 0;
 }
-#endif // SOKOL_DEBUG
+#endif
 
 _SOKOL_PRIVATE uint32_t _sapp_vk_required_device_extensions(const char** out_names, uint32_t max_count) {
     SOKOL_ASSERT(out_names && (max_count > 0));
@@ -4760,9 +4755,9 @@ _SOKOL_PRIVATE void _sapp_vk_create_surface(void) {
         win32_info.hinstance = GetModuleHandleW(NULL);
         win32_info.hwnd = _sapp.win32.hwnd;
         res = vkCreateWin32SurfaceKHR(_sapp.vk.instance, &win32_info, 0, &_sapp.vk.surface);
-    #else
+#else
     #error "sokol_app.h: unsupported Vulkan platform"
-    #endif
+#endif
     if (res != VK_SUCCESS) {
         _SAPP_PANIC(VULKAN_CREATE_SURFACE_FAILED);
     }
@@ -5180,10 +5175,10 @@ _SOKOL_PRIVATE void _sapp_vk_recreate_swapchain(void) {
         if (_sapp.vk.swapchain_valid && !_sapp.first_frame) {
             #if defined(_SAPP_LINUX)
             _sapp_x11_app_event(SAPP_EVENTTYPE_RESIZED);
-            #endif
+#endif
             #if defined(_SAPP_WIN32)
             _sapp_win32_app_event(SAPP_EVENTTYPE_RESIZED);
-            #endif
+#endif
         }
     }
 }
@@ -5193,7 +5188,7 @@ _SOKOL_PRIVATE void _sapp_vk_init(void) {
     _sapp_vk_load_instance_ext_funcs();
     #if defined(SOKOL_DEBUG)
     _sapp_vk_create_debug_utils_messenger();
-    #endif
+#endif
     _sapp_vk_create_surface();
     _sapp_vk_pick_physical_device();
     _sapp_vk_create_device();
@@ -5208,7 +5203,7 @@ _SOKOL_PRIVATE void _sapp_vk_discard(void) {
     _sapp_vk_destroy_surface();
     #if defined(SOKOL_DEBUG)
     _sapp_vk_destroy_debug_utils_messenger();
-    #endif
+#endif
     _sapp_vk_destroy_instance();
 }
 
@@ -5289,7 +5284,7 @@ _SOKOL_PRIVATE void _sapp_vk_frame(void) {
     }
 }
 
-#endif // SOKOL_VULKAN
+#endif
 
 //  █████  ██████  ██████  ██      ███████
 // ██   ██ ██   ██ ██   ██ ██      ██
@@ -5329,9 +5324,9 @@ _SOKOL_PRIVATE id<MTLTexture> _sapp_mtl_create_texture(int width, int height, MT
     if (mtl_tex) {
         mtl_tex.label = [NSString stringWithUTF8String:label];
     }
-    #else
+#else
         _SOKOL_UNUSED(label);
-    #endif
+#endif
     return mtl_tex;
 }
 
@@ -5807,7 +5802,7 @@ _SOKOL_PRIVATE void _sapp_macos_discard_state(void) {
         _sapp_macos_gl_discard_state();
     #elif defined(SOKOL_WGPU)
         _sapp_macos_wgpu_discard_state();
-    #endif
+#endif
     _SAPP_OBJC_RELEASE(_sapp.macos.window);
 }
 
@@ -5868,7 +5863,7 @@ int main(int argc, char* argv[]) {
     _sapp_macos_run(&desc);
     return 0;
 }
-#endif /* SOKOL_NO_ENTRY */
+#endif
 
 _SOKOL_PRIVATE uint32_t _sapp_macos_mods(NSEvent* ev) {
     const NSEventModifierFlags f = (ev == nil) ? NSEvent.modifierFlags : ev.modifierFlags;
@@ -5966,7 +5961,7 @@ _SOKOL_PRIVATE void _sapp_macos_update_dimensions(void) {
         bool dim_changed = _sapp_macos_gl_update_framebuffer_dimensions(bounds);
     #elif defined(SOKOL_WGPU)
         bool dim_changed = _sapp_macos_wgpu_update_framebuffer_dimensions(bounds);
-    #endif
+#endif
     if (dim_changed && !_sapp.first_frame) {
         _sapp_macos_app_event(SAPP_EVENTTYPE_RESIZED);
     }
@@ -6170,20 +6165,20 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
     _sapp_timing_update(&_sapp.timing, 0.0);
     #if defined(SOKOL_METAL)
     _sapp_macos_mtl_timing_update();
-    #endif
+#endif
     #if defined(_SAPP_ANY_GL)
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint*)&_sapp.gl.framebuffer);
-    #endif
+#endif
     @autoreleasepool {
         #if defined(SOKOL_WGPU)
         _sapp_wgpu_frame();
-        #else
+#else
         _sapp_frame();
-        #endif
+#endif
     }
     #if defined(_SAPP_ANY_GL)
     [[_sapp.macos.view openGLContext] flushBuffer];
-    #endif
+#endif
     if (_sapp.quit_requested || _sapp.quit_ordered) {
         [_sapp.macos.window performClose:nil];
     }
@@ -6226,7 +6221,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
         _sapp_macos_gl_init(window_rect);
     #elif defined(SOKOL_WGPU)
         _sapp_macos_wgpu_init();
-    #endif
+#endif
     _sapp.macos.window.contentView = _sapp.macos.view;
     [_sapp.macos.window makeFirstResponder:_sapp.macos.view];
     [_sapp.macos.window center];
@@ -6303,7 +6298,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
             placement = resizing_from_top ? NSViewLayerContentsPlacementBottomLeft : NSViewLayerContentsPlacementTopLeft;
         }
         _sapp.macos.view.layerContentsPlacement = placement;
-    #endif
+#endif
 }
 
 - (void)windowDidResize:(NSNotification*)notification {
@@ -6320,7 +6315,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
     _SOKOL_UNUSED(notification);
     #if defined(SOKOL_METAL)
     _sapp_macos_mtl_transition_to_occluded();
-    #endif
+#endif
     _sapp_macos_app_event(SAPP_EVENTTYPE_ICONIFIED);
 }
 
@@ -6328,7 +6323,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
     _SOKOL_UNUSED(notification);
     #if defined(SOKOL_METAL)
     _sapp_macos_mtl_transition_to_visible();
-    #endif
+#endif
     _sapp_macos_app_event(SAPP_EVENTTYPE_RESTORED);
 }
 
@@ -6339,7 +6334,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
     } else {
         _sapp_macos_mtl_transition_to_occluded();
     }
-    #endif
+#endif
 }
 
 - (void)windowDidBecomeKey:(NSNotification*)notification {
@@ -6371,7 +6366,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
     if (self = [super initWithContentRect:contentRect styleMask:style backing:backingStoreType defer:flag]) {
         #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 101300
             [self registerForDraggedTypes:[NSArray arrayWithObject:NSPasteboardTypeFileURL]];
-        #endif
+#endif
     }
     return self;
 }
@@ -6412,7 +6407,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
         }
         return YES;
     }
-    #endif
+#endif
     return NO;
 }
 @end
@@ -6486,7 +6481,7 @@ _SOKOL_PRIVATE void _sapp_macos_frame(void) {
 static void _sapp_gl_make_current(void) {
     #if defined(SOKOL_GLCORE)
     [[_sapp.macos.view openGLContext] makeCurrentContext];
-    #endif
+#endif
 }
 
 - (void)mouseEntered:(NSEvent*)event {
@@ -6688,7 +6683,7 @@ static void _sapp_gl_make_current(void) {
 }
 @end
 
-#endif // macOS
+#endif
 
 // ██  ██████  ███████
 // ██ ██    ██ ██
@@ -6752,7 +6747,7 @@ _SOKOL_PRIVATE void _sapp_ios_mtl_init(UIWindowScene* windowScene) {
     _sapp.ios.view.userInteractionEnabled = YES;
     #if !defined(_SAPP_TVOS)
         _sapp.ios.view.multipleTouchEnabled = YES;
-    #endif
+#endif
 
     _sapp.mtl.layer = [CAMetalLayer layer];
     _sapp.mtl.layer.device = _sapp.mtl.device;
@@ -6768,7 +6763,7 @@ _SOKOL_PRIVATE void _sapp_ios_mtl_init(UIWindowScene* windowScene) {
         // NOTE: CAMetalLayer.wantsExtendedDynamicRangeContent not available on tvOS
         _sapp.mtl.layer.wantsExtendedDynamicRangeContent = YES;
     }
-    #endif
+#endif
     // NOTE: CAMetalLayer.displaySyncEnabled doesn't exist on iOS
     _sapp.mtl.layer.frame = _sapp.ios.view.layer.frame;
 
@@ -6875,9 +6870,9 @@ _SOKOL_PRIVATE void _sapp_ios_discard_state(void) {
     _SAPP_OBJC_RELEASE(_sapp.ios.textfield);
     #if defined(SOKOL_METAL)
         _sapp_ios_mtl_discard_state();
-    #else
+#else
         _sapp_ios_gles3_discard_state();
-    #endif
+#endif
     _SAPP_OBJC_RELEASE(_sapp.ios.view);
     _SAPP_OBJC_RELEASE(_sapp.ios.window);
 }
@@ -6896,7 +6891,7 @@ int main(int argc, char* argv[]) {
     _sapp_ios_run(&desc);
     return 0;
 }
-#endif /* SOKOL_NO_ENTRY */
+#endif
 
 _SOKOL_PRIVATE void _sapp_ios_app_event(sapp_event_type type) {
     if (_sapp_events_enabled()) {
@@ -6960,9 +6955,9 @@ _SOKOL_PRIVATE void _sapp_ios_update_dimensions(void) {
     _sapp.window_height = _sapp_roundf_gzero(screen_rect.size.height);
     #if defined(SOKOL_METAL)
         bool dim_changed = _sapp_ios_mtl_update_framebuffer_dimensions(screen_rect);
-    #else
+#else
         bool dim_changed = _sapp_ios_gles3_update_framebuffer_dimensions(screen_rect);
-    #endif
+#endif
     if (dim_changed && !_sapp.first_frame) {
         _sapp_ios_app_event(SAPP_EVENTTYPE_RESIZED);
     }
@@ -6972,10 +6967,10 @@ _SOKOL_PRIVATE void _sapp_ios_frame(void) {
     _sapp_timing_update(&_sapp.timing, 0.0);
     #if defined(SOKOL_METAL)
     _sapp_ios_mtl_timing_update();
-    #endif
+#endif
     #if defined(_SAPP_ANY_GL)
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint*)&_sapp.gl.framebuffer);
-    #endif
+#endif
     @autoreleasepool {
         _sapp_ios_update_dimensions();
         _sapp_frame();
@@ -7042,9 +7037,9 @@ _SOKOL_PRIVATE void _sapp_ios_show_keyboard(bool shown) {
     _sapp.framebuffer_height = _sapp_roundf_gzero(_sapp.window_height * _sapp.dpi_scale);
     #if defined(SOKOL_METAL)
         _sapp_ios_mtl_init(windowScene);
-    #else
+#else
         _sapp_ios_gles3_init(windowScene);
-    #endif
+#endif
     [_sapp.ios.window makeKeyAndVisible];
     _sapp.valid = true;
 }
@@ -7060,7 +7055,7 @@ _SOKOL_PRIVATE void _sapp_ios_show_keyboard(bool shown) {
         if (nil != _sapp.mtl.display_link) {
             _sapp.mtl.display_link.paused = YES;
         }
-        #endif
+#endif
         _sapp_ios_app_event(SAPP_EVENTTYPE_SUSPENDED);
     }
 }
@@ -7072,7 +7067,7 @@ _SOKOL_PRIVATE void _sapp_ios_show_keyboard(bool shown) {
         if (nil != _sapp.mtl.display_link) {
             _sapp.mtl.display_link.paused = NO;
         }
-        #endif
+#endif
         _sapp_ios_app_event(SAPP_EVENTTYPE_RESUMED);
     }
 }
@@ -7209,9 +7204,9 @@ _SOKOL_PRIVATE void _sapp_ios_show_keyboard(bool shown) {
     _sapp_ios_touch_event(SAPP_EVENTTYPE_TOUCHES_CANCELLED, touches, event);
 }
 @end
-#endif /* TARGET_OS_IPHONE */
+#endif
 
-#endif /* _SAPP_APPLE */
+#endif
 
 // ███████ ███    ███ ███████  ██████ ██████  ██ ██████  ████████ ███████ ███    ██
 // ██      ████  ████ ██      ██      ██   ██ ██ ██   ██    ██    ██      ████   ██
@@ -7831,7 +7826,7 @@ _SOKOL_PRIVATE EM_BOOL _sapp_emsc_size_changed(int event_type, const EmscriptenU
     #if defined(SOKOL_WGPU)
         // on WebGPU: recreate size-dependent rendering surfaces
         _sapp_wgpu_swapchain_size_changed();
-    #endif
+#endif
     if (_sapp_events_enabled()) {
         _sapp_init_event(SAPP_EVENTTYPE_RESIZED);
         _sapp_call_event(&_sapp.event);
@@ -8270,7 +8265,7 @@ _SOKOL_PRIVATE void _sapp_emsc_register_eventhandlers(void) {
     #if defined(SOKOL_GLES3)
         emscripten_set_webglcontextlost_callback(_sapp.html5_canvas_selector, 0, true, _sapp_emsc_webgl_context_cb);
         emscripten_set_webglcontextrestored_callback(_sapp.html5_canvas_selector, 0, true, _sapp_emsc_webgl_context_cb);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_emsc_unregister_eventhandlers(void) {
@@ -8305,7 +8300,7 @@ _SOKOL_PRIVATE void _sapp_emsc_unregister_eventhandlers(void) {
     #if defined(SOKOL_GLES3)
         emscripten_set_webglcontextlost_callback(_sapp.html5_canvas_selector, 0, true, 0);
         emscripten_set_webglcontextrestored_callback(_sapp.html5_canvas_selector, 0, true, 0);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE EM_BOOL _sapp_emsc_frame_animation_loop(double time, void* userData) {
@@ -8314,9 +8309,9 @@ _SOKOL_PRIVATE EM_BOOL _sapp_emsc_frame_animation_loop(double time, void* userDa
 
     #if defined(SOKOL_WGPU)
         _sapp_wgpu_frame();
-    #else
+#else
         _sapp_frame();
-    #endif
+#endif
 
     // quit-handling
     if (_sapp.quit_requested) {
@@ -8330,7 +8325,7 @@ _SOKOL_PRIVATE EM_BOOL _sapp_emsc_frame_animation_loop(double time, void* userDa
         _sapp_emsc_unregister_eventhandlers();
         #if defined(SOKOL_WGPU)
             _sapp_wgpu_discard();
-        #endif
+#endif
         _sapp_call_cleanup();
         _sapp_discard_state();
         return EM_FALSE;
@@ -8370,7 +8365,7 @@ _SOKOL_PRIVATE void _sapp_emsc_run(const sapp_desc* desc) {
         _sapp_emsc_webgl_init();
     #elif defined(SOKOL_WGPU)
         _sapp_wgpu_init();
-    #endif
+#endif
     _sapp.valid = true;
     _sapp_emsc_register_eventhandlers();
     sapp_set_icon(&desc->icon);
@@ -8391,8 +8386,8 @@ int main(int argc, char* argv[]) {
     _sapp_emsc_run(&desc);
     return 0;
 }
-#endif /* SOKOL_NO_ENTRY */
-#endif /* _SAPP_EMSCRIPTEN */
+#endif
+#endif
 
 //  ██████  ██          ██   ██ ███████ ██      ██████  ███████ ██████  ███████
 // ██       ██          ██   ██ ██      ██      ██   ██ ██      ██   ██ ██
@@ -8759,7 +8754,7 @@ _SOKOL_PRIVATE void _sapp_win32_init_keytable(void) {
     _sapp.keycodes[0x037] = SAPP_KEYCODE_KP_MULTIPLY;
     _sapp.keycodes[0x04A] = SAPP_KEYCODE_KP_SUBTRACT;
 }
-#endif // _SAPP_WIN32
+#endif
 
 #if defined(_SAPP_WIN32)
 
@@ -8783,97 +8778,97 @@ static const IID _sapp_IID_IDXGIFactory    = { 0x7b7166ec,0x21c7,0x44ae, {0xb2,0
 static inline HRESULT _sapp_dxgi_GetBuffer(IDXGISwapChain* self, UINT Buffer, REFIID riid, void** ppSurface) {
     #if defined(__cplusplus)
         return self->GetBuffer(Buffer, riid, ppSurface);
-    #else
+#else
         return self->lpVtbl->GetBuffer(self, Buffer, riid, ppSurface);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_d3d11_QueryInterface(ID3D11Device* self, REFIID riid, void** ppvObject) {
     #if defined(__cplusplus)
         return self->QueryInterface(riid, ppvObject);
-    #else
+#else
         return self->lpVtbl->QueryInterface(self, riid, ppvObject);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_d3d11_CreateRenderTargetView(ID3D11Device* self, ID3D11Resource *pResource, const D3D11_RENDER_TARGET_VIEW_DESC* pDesc, ID3D11RenderTargetView** ppRTView) {
     #if defined(__cplusplus)
         return self->CreateRenderTargetView(pResource, pDesc, ppRTView);
-    #else
+#else
         return self->lpVtbl->CreateRenderTargetView(self, pResource, pDesc, ppRTView);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_d3d11_CreateTexture2D(ID3D11Device* self, const D3D11_TEXTURE2D_DESC* pDesc, const D3D11_SUBRESOURCE_DATA* pInitialData, ID3D11Texture2D** ppTexture2D) {
     #if defined(__cplusplus)
         return self->CreateTexture2D(pDesc, pInitialData, ppTexture2D);
-    #else
+#else
         return self->lpVtbl->CreateTexture2D(self, pDesc, pInitialData, ppTexture2D);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_d3d11_CreateDepthStencilView(ID3D11Device* self, ID3D11Resource* pResource, const D3D11_DEPTH_STENCIL_VIEW_DESC* pDesc, ID3D11DepthStencilView** ppDepthStencilView) {
     #if defined(__cplusplus)
         return self->CreateDepthStencilView(pResource, pDesc, ppDepthStencilView);
-    #else
+#else
         return self->lpVtbl->CreateDepthStencilView(self, pResource, pDesc, ppDepthStencilView);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_ResizeBuffers(IDXGISwapChain* self, UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags) {
     #if defined(__cplusplus)
         return self->ResizeBuffers(BufferCount, Width, Height, NewFormat, SwapChainFlags);
-    #else
+#else
         return self->lpVtbl->ResizeBuffers(self, BufferCount, Width, Height, NewFormat, SwapChainFlags);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_Present(IDXGISwapChain* self, UINT SyncInterval, UINT Flags) {
     #if defined(__cplusplus)
         return self->Present(SyncInterval, Flags);
-    #else
+#else
         return self->lpVtbl->Present(self, SyncInterval, Flags);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_GetFrameStatistics(IDXGISwapChain* self, DXGI_FRAME_STATISTICS* pStats) {
     #if defined(__cplusplus)
         return self->GetFrameStatistics(pStats);
-    #else
+#else
         return self->lpVtbl->GetFrameStatistics(self, pStats);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_SetMaximumFrameLatency(IDXGIDevice1* self, UINT MaxLatency) {
     #if defined(__cplusplus)
         return self->SetMaximumFrameLatency(MaxLatency);
-    #else
+#else
         return self->lpVtbl->SetMaximumFrameLatency(self, MaxLatency);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_GetAdapter(IDXGIDevice1* self, IDXGIAdapter** pAdapter) {
     #if defined(__cplusplus)
         return self->GetAdapter(pAdapter);
-    #else
+#else
         return self->lpVtbl->GetAdapter(self, pAdapter);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_GetParent(IDXGIObject* self, REFIID riid, void** ppParent) {
     #if defined(__cplusplus)
         return self->GetParent(riid, ppParent);
-    #else
+#else
         return self->lpVtbl->GetParent(self, riid, ppParent);
-    #endif
+#endif
 }
 
 static inline HRESULT _sapp_dxgi_MakeWindowAssociation(IDXGIFactory* self, HWND WindowHandle, UINT Flags) {
     #if defined(__cplusplus)
         return self->MakeWindowAssociation(WindowHandle, Flags);
-    #else
+#else
         return self->lpVtbl->MakeWindowAssociation(self, WindowHandle, Flags);
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE DXGI_FORMAT _sapp_d3d11_swapchain_color_format(void) {
@@ -8934,7 +8929,7 @@ _SOKOL_PRIVATE void _sapp_d3d11_create_device_and_swapchain(void) {
     UINT create_flags = D3D11_CREATE_DEVICE_SINGLETHREADED | D3D11_CREATE_DEVICE_BGRA_SUPPORT;
     #if defined(SOKOL_DEBUG)
         create_flags |= D3D11_CREATE_DEVICE_DEBUG;
-    #endif
+#endif
     D3D_FEATURE_LEVEL requested_feature_levels[] = { D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0 };
     D3D_FEATURE_LEVEL result_feature_level;
     HRESULT hr = D3D11CreateDeviceAndSwapChain(
@@ -8978,7 +8973,7 @@ _SOKOL_PRIVATE void _sapp_d3d11_create_device_and_swapchain(void) {
             &result_feature_level,          /* pFeatureLevel */
             &_sapp.d3d11.device_context);   /* ppImmediateContext */
     }
-    #endif
+#endif
     SOKOL_ASSERT(SUCCEEDED(hr) && _sapp.d3d11.swap_chain && _sapp.d3d11.device && _sapp.d3d11.device_context);
 
     // minimize frame latency, disable Alt-Enter
@@ -9106,7 +9101,7 @@ _SOKOL_PRIVATE void _sapp_d3d11_present(bool from_winproc) {
     _sapp_dxgi_Present(_sapp.d3d11.swap_chain, swap_interval, flags);
 }
 
-#endif /* SOKOL_D3D11 */
+#endif
 
 #if defined(SOKOL_GLCORE)
 _SOKOL_PRIVATE void _sapp_wgl_init(void) {
@@ -9421,7 +9416,7 @@ _SOKOL_PRIVATE void _sapp_wgl_swap_buffers(void) {
     /* FIXME: DwmIsCompositionEnabled? (see GLFW) */
     SwapBuffers(_sapp.win32.dc);
 }
-#endif /* SOKOL_GLCORE */
+#endif
 
 _SOKOL_PRIVATE bool _sapp_win32_wide_to_utf8(const wchar_t* src, char* dst, int dst_num_bytes) {
     SOKOL_ASSERT(src && dst && (dst_num_bytes > 1));
@@ -9459,12 +9454,12 @@ _SOKOL_PRIVATE bool _sapp_win32_update_dimensions(void) {
                 _sapp.framebuffer_height = fb_height;
                 return true;
             }
-        #endif
+#endif
     } else {
         _sapp.window_width = _sapp.window_height = 1;
         #if !defined(SOKOL_VULKAN)
         _sapp.framebuffer_width = _sapp.framebuffer_height = 1;
-        #endif
+#endif
     }
     return false;
 }
@@ -9909,15 +9904,15 @@ _SOKOL_PRIVATE void _sapp_win32_frame(bool from_winproc) {
         _sapp_wgpu_frame();
     #elif defined(SOKOL_VULKAN)
         _sapp_vk_frame();
-    #else
+#else
         _sapp_frame();
-    #endif
+#endif
     #if defined(SOKOL_D3D11)
         _sapp_d3d11_present(from_winproc);
-    #endif
+#endif
     #if defined(SOKOL_GLCORE)
         _sapp_wgl_swap_buffers();
-    #endif
+#endif
     if (!from_winproc) {
         if (IsIconic(_sapp.win32.hwnd)) {
             Sleep((DWORD)(16 * _sapp.desc.swap_interval));
@@ -9959,6 +9954,17 @@ _SOKOL_PRIVATE LRESULT CALLBACK _sapp_win32_wndproc(HWND hWnd, UINT uMsg, WPARAM
                         return 0;
                 }
                 break;
+            case WM_GETMINMAXINFO:
+                /* 本项目本地修改 (v2.5.8): Win32 最小客户区尺寸 (按 DPI 缩放, 与 X11 最小尺寸一致) */
+                {
+                    long *mm = (long*)lParam;
+                    float wsc = _sapp.win32.dpi.window_scale > 0.1f ? _sapp.win32.dpi.window_scale : 1.0f;
+                    if (mm) {
+                        mm[6] = (long)(480.0f * wsc + 0.5f);
+                        mm[7] = (long)(272.0f * wsc + 0.5f);
+                    }
+                    return 0;
+                }
             case WM_ERASEBKGND:
                 return 1;
             case WM_SIZE:
@@ -10124,7 +10130,7 @@ _SOKOL_PRIVATE LRESULT CALLBACK _sapp_win32_wndproc(HWND hWnd, UINT uMsg, WPARAM
                     _sapp_d3d11_resize_default_render_target();
                     #elif defined(SOKOL_WGPU)
                     _sapp_wgpu_swapchain_size_changed();
-                    #endif
+#endif
                     _sapp_win32_app_event(SAPP_EVENTTYPE_RESIZED);
                 }
                 */
@@ -10295,7 +10301,7 @@ _SOKOL_PRIVATE void _sapp_win32_init_dpi(void) {
             fn_setprocessdpiawareness(PROCESS_DPI_UNAWARE);
             init_dpi_awareness = false;
         }
-    #endif
+#endif
     if (init_dpi_awareness) {
         if (fn_setprocessdpiawareness) {
             // first try the Win10 Creator Update per-monitor-dpi awareness, if that fails, fall back to system-dpi-awareness
@@ -10530,7 +10536,7 @@ _SOKOL_PRIVATE void _sapp_win32_run(const sapp_desc* desc) {
         _sapp_wgpu_init();
     #elif defined(SOKOL_VULKAN)
         _sapp_vk_init();
-    #endif
+#endif
     _sapp.valid = true;
 
     bool done = false;
@@ -10555,7 +10561,7 @@ _SOKOL_PRIVATE void _sapp_win32_run(const sapp_desc* desc) {
             _sapp_d3d11_resize_default_render_target();
             #elif defined(SOKOL_WGPU)
             _sapp_wgpu_swapchain_size_changed();
-            #endif
+#endif
             _sapp_win32_app_event(SAPP_EVENTTYPE_RESIZED);
         }
         if (_sapp.quit_requested) {
@@ -10576,7 +10582,7 @@ _SOKOL_PRIVATE void _sapp_win32_run(const sapp_desc* desc) {
         _sapp_wgpu_discard();
     #elif defined(SOKOL_VULKAN)
         _sapp_vk_discard();
-    #endif
+#endif
     _sapp_win32_destroy_window();
     _sapp_win32_destroy_icons();
     _sapp_win32_restore_console();
@@ -10644,7 +10650,7 @@ int main(int argc, char* argv[]) {
     _sapp_win32_run(&desc);
     return 0;
 }
-#endif /* SOKOL_WIN32_FORCE_MAIN */
+#endif
 #if defined(SOKOL_WIN32_FORCE_WINMAIN) || !defined(SOKOL_WIN32_FORCE_MAIN)
 int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPSTR lpCmdLine, _In_ int nCmdShow) {
     _SOKOL_UNUSED(hInstance);
@@ -10658,14 +10664,14 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
     _sapp_free(argv_utf8);
     return 0;
 }
-#endif /* SOKOL_WIN32_FORCE_WINMAIN */
-#endif /* SOKOL_NO_ENTRY */
+#endif
+#endif
 
 #ifdef _MSC_VER
     #pragma warning(pop)
 #endif
 
-#endif /* _SAPP_WIN32 */
+#endif
 
 //  █████  ███    ██ ██████  ██████   ██████  ██ ██████
 // ██   ██ ████   ██ ██   ██ ██   ██ ██    ██ ██ ██   ██
@@ -11131,9 +11137,9 @@ _SOKOL_PRIVATE void* _sapp_android_loop(void* arg) {
         } else {
             _SAPP_INFO(ANDROID_CHOREOGRAPHER_UNAVAILABLE);
         }
-    #else
+#else
         _SAPP_INFO(ANDROID_CHOREOGRAPHER_UNAVAILABLE);
-    #endif
+#endif
 
     /* signal start to main thread */
     pthread_mutex_lock(&_sapp.android.pt.mutex);
@@ -11157,7 +11163,7 @@ _SOKOL_PRIVATE void* _sapp_android_loop(void* arg) {
                 ALooper_pollOnce(-1, NULL, NULL, NULL);
                 continue;
             }
-        #endif
+#endif
         // sokol frame -- fallback if not updating frames from choreographer callbacks
         if (_sapp_android_should_update()) {
             _sapp_android_frame(0.0);
@@ -11397,7 +11403,7 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void* saved_state, size
     /* NOT A BUG: do NOT call sapp_discard_state() */
 }
 
-#endif /* _SAPP_ANDROID */
+#endif
 
 // ██      ██ ███    ██ ██    ██ ██   ██
 // ██      ██ ████   ██ ██    ██  ██ ██
@@ -12642,6 +12648,75 @@ _SOKOL_PRIVATE void _sapp_x11_init_keytable(void) {
     XFree(keysyms);
 }
 
+/* ===== 本项目本地修改 (v2.5.8): 支持从 XSETTINGS 读取 Xft/DPI =====
+ * GNOME/KDE 桌面常把 Xft/DPI 放在 XSETTINGS 管理器属性 (_XSETTINGS_SETTINGS) 里而不写进
+ * Xrm RESOURCE_MANAGER —— 上游只查 Xrm 在这类桌面上拿不到 HiDPI 比例 (退回 96dpi)。
+ * 按 XSETTINGS 规范解析类型 0 (INT32) 的 "Xft/DPI" 项 (值 = dpi * 1024), 带完整越界防护。 */
+_SOKOL_PRIVATE bool _sapp_x11_try_parse_xsettings_dpi(const unsigned char* buf, unsigned long len, bool little, float* out_dpi) {
+    if (!buf || len < 12 || !out_dpi) return false;
+    #define SAPP_XS_RD16(pos) ((unsigned int)(little ? ((unsigned int)buf[pos] | ((unsigned int)buf[(pos)+1] << 8)) : (((unsigned int)buf[pos] << 8) | (unsigned int)buf[(pos)+1])))
+    #define SAPP_XS_RD32(pos) ((unsigned int)(little ? ((unsigned int)buf[pos] | ((unsigned int)buf[(pos)+1] << 8) | ((unsigned int)buf[(pos)+2] << 16) | ((unsigned int)buf[(pos)+3] << 24)) : (((unsigned int)buf[pos] << 24) | ((unsigned int)buf[(pos)+1] << 16) | ((unsigned int)buf[(pos)+2] << 8) | (unsigned int)buf[(pos)+3])))
+    unsigned int count = SAPP_XS_RD32(8);
+    unsigned long off = 12;
+    bool found = false;
+    if (count > 4096) return false;
+    for (unsigned int i = 0; i < count; i++) {
+        if (off + 4 > len) return false;
+        unsigned int type = buf[off];
+        unsigned int name_len = SAPP_XS_RD16(off + 2);
+        unsigned long name_end = off + 4 + (unsigned long)name_len;
+        unsigned long val_off = (name_end + 3UL) & ~3UL;
+        if (val_off + 8 > len || val_off < off) return false;
+        /* val_off 处是 4 字节 last_change_serial, 其后再跟设置值 */
+        if (type == 0 && name_len == 7 && memcmp(&buf[off + 4], "Xft/DPI", 7) == 0) {
+            unsigned int raw = SAPP_XS_RD32(val_off + 4);
+            if (raw >= 49152u && raw <= 786432u) {   /* 48..768 DPI = 96dpi 的 0.5..8.0 倍 */
+                *out_dpi = (float)raw / 1024.0f;
+                found = true;
+            }
+        }
+        if (type == 0) off = val_off + 8;
+        else if (type == 1) {
+            unsigned long slen = (unsigned long)SAPP_XS_RD32(val_off + 4);
+            unsigned long vend = (val_off + 8 + slen + 3UL) & ~3UL;
+            if (vend < val_off || vend > len) return false;
+            off = vend;
+        } else if (type == 2) {
+            if (val_off + 12 > len) return false;
+            off = val_off + 12;
+        } else return false;
+    }
+    #undef SAPP_XS_RD16
+    #undef SAPP_XS_RD32
+    return found;
+}
+
+_SOKOL_PRIVATE bool _sapp_x11_query_xsettings_dpi(float* out_dpi) {
+    Display* dpy = _sapp.x11.display;
+    if (!dpy) return false;
+    char sel_name[64];
+    snprintf(sel_name, sizeof(sel_name), "_XSETTINGS_S%d", _sapp.x11.screen);
+    Atom sel_atom = XInternAtom(dpy, sel_name, False);
+    Window owner = (sel_atom != None) ? XGetSelectionOwner(dpy, sel_atom) : None;
+    if (owner == None) owner = RootWindow(dpy, _sapp.x11.screen);
+    Atom prop = XInternAtom(dpy, "_XSETTINGS_SETTINGS", False);
+    if (prop == None || owner == None) return false;
+    Atom actual_type; int actual_fmt; unsigned long nitems = 0, bytes_after = 0;
+    unsigned char* data = NULL;
+    if (XGetWindowProperty(dpy, owner, prop, 0, 4096, False, AnyPropertyType,
+                           &actual_type, &actual_fmt, &nitems, &bytes_after, &data) != Success || !data) {
+        if (data) XFree(data);
+        return false;
+    }
+    bool ok = false;
+    if (actual_fmt == 8 && nitems >= 12) {
+        ok = _sapp_x11_try_parse_xsettings_dpi(data, (unsigned long)nitems, true, out_dpi) ||
+             _sapp_x11_try_parse_xsettings_dpi(data, (unsigned long)nitems, false, out_dpi);
+    }
+    XFree(data);
+    return ok;
+}
+
 _SOKOL_PRIVATE void _sapp_x11_query_system_dpi(void) {
     /* from GLFW:
 
@@ -12669,6 +12744,14 @@ _SOKOL_PRIVATE void _sapp_x11_query_system_dpi(void) {
                 }
             }
             XrmDestroyDatabase(db);
+        }
+    }
+    /* 本项目本地修改 (v2.5.8): Xrm 没拿到 Xft.dpi 时, 回退查 XSETTINGS 的 Xft/DPI */
+    if (!dpi_ok) {
+        float xd = 0.0f;
+        if (_sapp_x11_query_xsettings_dpi(&xd)) {
+            _sapp.x11.dpi = xd;   /* xd 已是 DPI (如 144), 勿再乘 96 */
+            dpi_ok = true;
         }
     }
     // fallback if querying DPI had failed: assume the standard DPI 96.0f
@@ -12958,7 +13041,7 @@ _SOKOL_PRIVATE void _sapp_glx_swapinterval(int interval) {
     }
 }
 
-#endif // _SAPP_GLX
+#endif
 
 _SOKOL_PRIVATE void _sapp_x11_send_event(Atom type, int a, int b, int c, int d, int e) {
     _SAPP_STRUCT(XEvent, event);
@@ -13014,12 +13097,12 @@ _SOKOL_PRIVATE void _sapp_x11_update_dimensions(int x11_window_width, int x11_wi
         if (dim_changed) {
             #if defined(SOKOL_WGPU)
                 _sapp_wgpu_swapchain_size_changed();
-            #endif
+#endif
             if (!_sapp.first_frame) {
                 _sapp_x11_app_event(SAPP_EVENTTYPE_RESIZED);
             }
         }
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_x11_update_dimensions_from_window_size(void) {
@@ -13413,9 +13496,11 @@ _SOKOL_PRIVATE void _sapp_x11_show_window(void) {
         if (_sapp.desc.width >= 480 && _sapp.desc.height >= 272) {
             XSizeHints* hints = XAllocSizeHints();
             if (hints) {
+                /* 本项目本地修改 (v2.5.8): 最小尺寸按 DPI 比例放大 —— 逻辑最小恒为 480x272 */
+                float sc = _sapp.dpi_scale > 0.1f ? _sapp.dpi_scale : 1.0f;
                 hints->flags = PMinSize;
-                hints->min_width = 480;
-                hints->min_height = 272;
+                hints->min_width = (int)(480.0f * sc + 0.5f);
+                hints->min_height = (int)(272.0f * sc + 0.5f);
                 XSetWMNormalHints(_sapp.x11.display, _sapp.x11.window, hints);
                 XFree(hints);
             }
@@ -14166,11 +14251,11 @@ _SOKOL_PRIVATE void _sapp_egl_init(void) {
         if (!eglBindAPI(EGL_OPENGL_API)) {
             _SAPP_PANIC(LINUX_EGL_BIND_OPENGL_API_FAILED);
         }
-    #else
+#else
         if (!eglBindAPI(EGL_OPENGL_ES_API)) {
             _SAPP_PANIC(LINUX_EGL_BIND_OPENGL_ES_API_FAILED);
         }
-    #endif
+#endif
 
     _sapp.egl.display = eglGetDisplay((EGLNativeDisplayType)_sapp.x11.display);
     if (EGL_NO_DISPLAY == _sapp.egl.display) {
@@ -14200,7 +14285,7 @@ _SOKOL_PRIVATE void _sapp_egl_init(void) {
             EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
         #elif defined(SOKOL_GLES3)
             EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        #endif
+#endif
         EGL_RED_SIZE, 8,
         EGL_GREEN_SIZE, 8,
         EGL_BLUE_SIZE, 8,
@@ -14272,7 +14357,7 @@ _SOKOL_PRIVATE void _sapp_egl_init(void) {
         EGL_CONTEXT_MINOR_VERSION, _sapp.desc.gl.minor_version,
         #if defined(SOKOL_GLCORE)
             EGL_CONTEXT_OPENGL_PROFILE_MASK, EGL_CONTEXT_OPENGL_CORE_PROFILE_BIT,
-        #endif
+#endif
         EGL_NONE,
     };
 
@@ -14312,7 +14397,7 @@ _SOKOL_PRIVATE void _sapp_egl_destroy(void) {
     }
 }
 
-#endif // _SAPP_EGL
+#endif
 
 _SOKOL_PRIVATE void _sapp_linux_frame(void) {
     _sapp_x11_update_dimensions_from_window_size();
@@ -14320,14 +14405,14 @@ _SOKOL_PRIVATE void _sapp_linux_frame(void) {
         _sapp_wgpu_frame();
     #elif defined(SOKOL_VULKAN)
         _sapp_vk_frame();
-    #else
+#else
         _sapp_frame();
         #if defined(_SAPP_GLX)
             _sapp_glx_swap_buffers();
         #elif defined(_SAPP_EGL)
             eglSwapBuffers(_sapp.egl.display, _sapp.egl.surface);
-        #endif
-    #endif
+#endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_linux_run(const sapp_desc* desc) {
@@ -14377,7 +14462,7 @@ _SOKOL_PRIVATE void _sapp_linux_run(const sapp_desc* desc) {
     #elif defined(SOKOL_VULKAN)
         _sapp_x11_create_window(0, 0);
         _sapp_vk_init();
-    #endif
+#endif
     sapp_set_icon(&desc->icon);
     _sapp.valid = true;
     _sapp_x11_show_window();
@@ -14421,7 +14506,7 @@ _SOKOL_PRIVATE void _sapp_linux_run(const sapp_desc* desc) {
         _sapp_wgpu_discard();
     #elif defined(SOKOL_VULKAN)
         _sapp_vk_discard();
-    #endif
+#endif
     _sapp_x11_destroy_window();
     _sapp_x11_destroy_standard_cursors();
     XCloseDisplay(_sapp.x11.display);
@@ -14434,8 +14519,8 @@ int main(int argc, char* argv[]) {
     _sapp_linux_run(&desc);
     return 0;
 }
-#endif /* SOKOL_NO_ENTRY */
-#endif /* _SAPP_LINUX */
+#endif
+#endif
 
 // ██████  ██    ██ ██████  ██      ██  ██████
 // ██   ██ ██    ██ ██   ██ ██      ██ ██
@@ -14457,9 +14542,9 @@ SOKOL_API_IMPL void sapp_run(const sapp_desc* desc) {
         _sapp_win32_run(desc);
     #elif defined(_SAPP_LINUX)
         _sapp_linux_run(desc);
-    #else
+#else
     #error "sapp_run() not supported on this platform"
-    #endif
+#endif
 }
 
 /* this is just a stub so the linker doesn't complain */
@@ -14503,9 +14588,9 @@ SOKOL_API_IMPL double sapp_frame_duration(void) {
             return _sapp_macos_mtl_timing_frame_duration();
         #elif defined(_SAPP_IOS) && defined(SOKOL_METAL)
             return _sapp_ios_mtl_timing_frame_duration();
-        #else
+#else
             return _sapp_timing_get(&_sapp.timing);
-        #endif
+#endif
     }
 }
 
@@ -14589,13 +14674,13 @@ SOKOL_API_IMPL sapp_pixel_format sapp_color_format(void) {
     #elif defined(_SAPP_EMSCRIPTEN)
         // Emscripten + WebGL2: no SRGB framebuffer support
         return SAPP_PIXELFORMAT_RGBA8;
-    #else
+#else
         if (_sapp.desc.srgb) {
             return SAPP_PIXELFORMAT_SRGB8A8;
         } else {
             return SAPP_PIXELFORMAT_RGBA8;
         }
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL sapp_pixel_format sapp_depth_format(void) {
@@ -14620,9 +14705,9 @@ SOKOL_API_IMPL const void* sapp_egl_get_display(void) {
         return _sapp.android.display;
     #elif defined(_SAPP_LINUX) && defined(_SAPP_EGL)
         return _sapp.egl.display;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_egl_get_context(void) {
@@ -14631,9 +14716,9 @@ SOKOL_API_IMPL const void* sapp_egl_get_context(void) {
         return _sapp.android.context;
     #elif defined(_SAPP_LINUX) && defined(_SAPP_EGL)
         return _sapp.egl.context;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL void sapp_show_keyboard(bool show) {
@@ -14641,9 +14726,9 @@ SOKOL_API_IMPL void sapp_show_keyboard(bool show) {
     _sapp_ios_show_keyboard(show);
     #elif defined(_SAPP_ANDROID)
     _sapp_android_show_keyboard(show);
-    #else
+#else
     _SOKOL_UNUSED(show);
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL bool sapp_keyboard_shown(void) {
@@ -14663,7 +14748,7 @@ SOKOL_API_IMPL void sapp_toggle_fullscreen(void) {
     _sapp_x11_toggle_fullscreen();
     #elif defined(_SAPP_EMSCRIPTEN)
     _sapp_emsc_toggle_fullscreen();
-    #endif
+#endif
 }
 
 _SOKOL_PRIVATE void _sapp_update_cursor(sapp_mouse_cursor cursor, bool shown) {
@@ -14675,7 +14760,7 @@ _SOKOL_PRIVATE void _sapp_update_cursor(sapp_mouse_cursor cursor, bool shown) {
     _sapp_x11_update_cursor(cursor, shown);
     #elif defined(_SAPP_EMSCRIPTEN)
     _sapp_emsc_update_cursor(cursor, shown);
-    #endif
+#endif
     _sapp.mouse.current_cursor = cursor;
     _sapp.mouse.shown = shown;
 }
@@ -14700,9 +14785,9 @@ SOKOL_API_IMPL void sapp_lock_mouse(bool lock) {
     _sapp_win32_lock_mouse(lock);
     #elif defined(_SAPP_LINUX)
     _sapp_x11_lock_mouse(lock);
-    #else
+#else
     _sapp.mouse.locked = lock;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL bool sapp_mouse_locked(void) {
@@ -14741,9 +14826,9 @@ SOKOL_API_IMPL sapp_mouse_cursor sapp_bind_mouse_cursor_image(sapp_mouse_cursor 
     res = _sapp_win32_make_custom_mouse_cursor(cursor, desc);
     #elif defined(_SAPP_LINUX)
     res = _sapp_x11_make_custom_mouse_cursor(cursor, desc);
-    #else
+#else
     _SOKOL_UNUSED(desc);
-    #endif
+#endif
     _sapp.custom_cursor_bound[(int)cursor] = res;
 
     // Update the displayed cursor in case the current cursor is the one we just bound.
@@ -14771,7 +14856,7 @@ SOKOL_API_IMPL void sapp_unbind_mouse_cursor_image(sapp_mouse_cursor cursor) {
         _sapp_win32_destroy_custom_mouse_cursor(cursor);
         #elif defined(_SAPP_LINUX)
         _sapp_x11_destroy_custom_mouse_cursor(cursor);
-        #endif
+#endif
     }
 }
 
@@ -14805,9 +14890,9 @@ SOKOL_API_IMPL void sapp_set_clipboard_string(const char* str) {
         _sapp_win32_set_clipboard_string(str);
     #elif defined(_SAPP_LINUX)
         _sapp_x11_set_clipboard_string(str);
-    #else
+#else
         /* not implemented */
-    #endif
+#endif
     _sapp_strcpy(str, _sapp.clipboard.buffer, (size_t)_sapp.clipboard.buf_size);
 }
 
@@ -14823,10 +14908,10 @@ SOKOL_API_IMPL const char* sapp_get_clipboard_string(void) {
         return _sapp_win32_get_clipboard_string();
     #elif defined(_SAPP_LINUX)
         return _sapp_x11_get_clipboard_string();
-    #else
+#else
         /* not implemented */
         return _sapp.clipboard.buffer;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL void sapp_set_window_title(const char* title) {
@@ -14838,7 +14923,7 @@ SOKOL_API_IMPL void sapp_set_window_title(const char* title) {
         _sapp_win32_update_window_title();
     #elif defined(_SAPP_LINUX)
         _sapp_x11_update_window_title();
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL void sapp_set_icon(const sapp_icon_desc* desc) {
@@ -14866,7 +14951,7 @@ SOKOL_API_IMPL void sapp_set_icon(const sapp_icon_desc* desc) {
         _sapp_x11_set_icon(desc, num_images);
     #elif defined(_SAPP_EMSCRIPTEN)
         _sapp_emsc_set_icon(desc, num_images);
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL int sapp_get_num_dropped_files(void) {
@@ -14895,10 +14980,10 @@ SOKOL_API_IMPL uint32_t sapp_html5_get_dropped_file_size(int index) {
             return 0;
         }
         return sapp_js_dropped_file_size(index);
-    #else
+#else
         (void)index;
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL void sapp_html5_fetch_dropped_file(const sapp_html5_fetch_request* request) {
@@ -14932,9 +15017,9 @@ SOKOL_API_IMPL void sapp_html5_fetch_dropped_file(const sapp_html5_fetch_request
                 request->buffer.size,
                 request->user_data);
         }
-    #else
+#else
         (void)request;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL sapp_environment sapp_get_environment(void) {
@@ -14945,21 +15030,21 @@ SOKOL_API_IMPL sapp_environment sapp_get_environment(void) {
     res.defaults.sample_count = sapp_sample_count();
     #if defined(SOKOL_METAL)
         res.metal.device = (__bridge const void*) _sapp.mtl.device;
-    #endif
+#endif
     #if defined(SOKOL_D3D11)
         res.d3d11.device = (const void*) _sapp.d3d11.device;
         res.d3d11.device_context = (const void*) _sapp.d3d11.device_context;
-    #endif
+#endif
     #if defined(SOKOL_WGPU)
         res.wgpu.device = (const void*) _sapp.wgpu.device;
-    #endif
+#endif
     #if defined(SOKOL_VULKAN)
         res.vulkan.instance = (const void*) _sapp.vk.instance;
         res.vulkan.physical_device = (const void*) _sapp.vk.physical_device;
         res.vulkan.device = (const void*) _sapp.vk.device;
         res.vulkan.queue = (const void*) _sapp.vk.queue;
         res.vulkan.queue_family_index = _sapp.vk.queue_family_index;
-    #endif
+#endif
     return res;
 }
 
@@ -14972,11 +15057,11 @@ SOKOL_API_IMPL sapp_swapchain sapp_acquire_swapchain(void) {
                 res.invalid = true;
                 return res;
             }
-        #endif
+#endif
         res.metal.current_drawable = (__bridge const void*) _sapp_mtl_swapchain_next();
         res.metal.depth_stencil_texture = (__bridge const void*) _sapp.mtl.depth_tex;
         res.metal.msaa_color_texture = (__bridge const void*) _sapp.mtl.msaa_tex;
-    #endif
+#endif
     #if defined(SOKOL_D3D11)
         SOKOL_ASSERT(_sapp.d3d11.rtv);
         if (_sapp.desc.sample_count > 1) {
@@ -14987,7 +15072,7 @@ SOKOL_API_IMPL sapp_swapchain sapp_acquire_swapchain(void) {
             res.d3d11.render_view = (const void*) _sapp.d3d11.rtv;
         }
         res.d3d11.depth_stencil_view = (const void*) _sapp.d3d11.dsv;
-    #endif
+#endif
     #if defined(SOKOL_WGPU)
         SOKOL_ASSERT(0 == _sapp.wgpu.swapchain_view);
         if (!_sapp_wgpu_swapchain_next()) {
@@ -15002,7 +15087,7 @@ SOKOL_API_IMPL sapp_swapchain sapp_acquire_swapchain(void) {
             res.wgpu.render_view = (const void*) _sapp.wgpu.swapchain_view;
         }
         res.wgpu.depth_stencil_view = (const void*) _sapp.wgpu.depth_stencil_view;
-    #endif
+#endif
     #if defined(SOKOL_VULKAN)
         _sapp_vk_swapchain_next();
         res.invalid = !_sapp.vk.swapchain_acquired;
@@ -15026,10 +15111,10 @@ SOKOL_API_IMPL sapp_swapchain sapp_acquire_swapchain(void) {
         // be associated with its swapchain image in case the swapchain implementation doesn't return swapchain images in order
         res.vulkan.render_finished_semaphore = _sapp.vk.sync[img_idx].render_finished_sem;
         res.vulkan.present_complete_semaphore = _sapp.vk.sync[_sapp.vk.sync_slot].present_complete_sem;
-    #endif
+#endif
     #if defined(_SAPP_ANY_GL)
         res.gl.framebuffer = _sapp.gl.framebuffer;
-    #endif
+#endif
     res.width = sapp_width();
     res.height = sapp_height();
     res.color_format = sapp_color_format();
@@ -15043,9 +15128,9 @@ SOKOL_API_IMPL const void* sapp_macos_get_window(void) {
         const void* obj = (__bridge const void*) _sapp.macos.window;
         SOKOL_ASSERT(obj);
         return obj;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_ios_get_window(void) {
@@ -15053,9 +15138,9 @@ SOKOL_API_IMPL const void* sapp_ios_get_window(void) {
         const void* obj = (__bridge const void*) _sapp.ios.window;
         SOKOL_ASSERT(obj);
         return obj;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_d3d11_get_swap_chain(void) {
@@ -15071,51 +15156,51 @@ SOKOL_API_IMPL const void* sapp_win32_get_hwnd(void) {
     SOKOL_ASSERT(_sapp.valid);
     #if defined(_SAPP_WIN32)
         return _sapp.win32.hwnd;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL int sapp_gl_get_major_version(void) {
     SOKOL_ASSERT(_sapp.valid);
     #if defined(_SAPP_ANY_GL)
         return _sapp.desc.gl.major_version;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL int sapp_gl_get_minor_version(void) {
     SOKOL_ASSERT(_sapp.valid);
     #if defined(_SAPP_ANY_GL)
         return _sapp.desc.gl.minor_version;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL bool sapp_gl_is_gles(void) {
     #if defined(SOKOL_GLES3)
         return true;
-    #else
+#else
         return false;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_x11_get_window(void) {
     #if defined(_SAPP_LINUX)
         return (void*)_sapp.x11.window;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_x11_get_display(void) {
     #if defined(_SAPP_LINUX)
         return (void*)_sapp.x11.display;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_android_get_native_activity(void) {
@@ -15123,21 +15208,21 @@ SOKOL_API_IMPL const void* sapp_android_get_native_activity(void) {
     // needs to be callable from within sokol_main() (see: https://github.com/floooh/sokol/issues/708)
     #if defined(_SAPP_ANDROID)
         return (void*)_sapp.android.activity;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL const void* sapp_android_get_native_window(void) {
     #if defined(_SAPP_ANDROID)
         return (void*)_sapp.android.current.window;
-    #else
+#else
         return 0;
-    #endif
+#endif
 }
 
 SOKOL_API_IMPL void sapp_html5_ask_leave_site(bool ask) {
     _sapp.html5_ask_leave_site = ask;
 }
 
-#endif /* SOKOL_APP_IMPL */
+#endif

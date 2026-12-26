@@ -58,6 +58,7 @@ Windows（MinGW-w64；Linux 上交叉编译同理加前缀）：
 | `fxtk_win_poll() / quit() / time()` | 事件轮询、退出查询、单调时间 |
 | `fxtk_win_screen(&w,&h)` | 屏幕像素尺寸（应用用来把 1280×720 舞台居中/等比缩放） |
 | `fxtk_win_client_offset(id,&ox,&oy)` | 客户区相对外框偏移（Win32 需要；X11 为 0） |
+| `fxtk_win_alive(id)` | 窗口 id 当前是否存活（销毁后为 0；槽位被新窗口复用后为新窗口的存活状态） |
 
 最小流程：
 
@@ -75,8 +76,10 @@ Windows（MinGW-w64；Linux 上交叉编译同理加前缀）：
 要点：
 
 - 绘制坐标是**窗口客户区逻辑像素**；窗口尺寸不同完全没问题（每窗口独立画布）。
-- 关闭任意窗口（或按 Esc）= 退出整个程序；如需"关某个窗口不退出"，要改后端 `s_quit` 语义。
-- 标题是 UTF-8：Win32 内部转 UTF-16（`CreateWindowExW` + `DefWindowProcW`），X11 写 `_NET_WM_NAME`。
+- **关闭单个窗口只销毁该窗口**（按 Esc 或关闭最后一扇窗口才退出整个程序），不再像旧版那样"关任意窗口就全局退出"。`fxtk_win_count()` 返回已分配槽位上界（0..count-1 为可用槽位 id 空间），遍历窗口时请用 `fxtk_win_alive(id)` 过滤已销毁槽位；被销毁的槽位会被后续 `fxtk_win_create` 优先复用（id 不漂移），对已销毁 id 的 show/move/resize/title/begin/end 操作均为安全空操作。
+- 标题是 UTF-8：Win32 创建和运行时 `title` 更新均经 `MultiByteToWideChar` 转 UTF-16 调 `SetWindowTextW`（旧版运行时标题误用 `SetWindowTextA` 导致中文乱码，已修），X11 写 `_NET_WM_NAME` 与 `XStoreName`。
+- Win32 多窗口自 v2.5.8 启用 PerMonitorV2 DPI 感知，并在 `begin(id)` 时按窗口所在显示器 DPI 更新缩放与字号（支持 `WM_DPICHANGED` 跨屏拖动）。
+- 无边框窗口 `resize` 按实际窗口样式（`WS_POPUP`）计算外框尺寸，不再误套 `WS_OVERLAPPEDWINDOW` 边框偏移。
 - **应用坐标 ≠ 外框坐标**：`fxtk_win_move` 传的是窗口外框位置；想对齐"客户区"用
   `fxtk_win_client_offset` 自行扣掉（Win32 标题栏约 30–40px，X11 由 WM 处理、偏移返回 0）。
 

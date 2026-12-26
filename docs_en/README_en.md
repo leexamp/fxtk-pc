@@ -259,3 +259,10 @@ always use sokol — which is what makes the single-exe Windows build possible.
 ## License
 
 MIT (examples and docs included). Vendored third-party licenses are in the respective file headers.
+
+## Window management, HiDPI & Rust updates (v2.5.8)
+
+- **Binary size**: release builds define `NDEBUG` (disabling sokol's debug validation layer) and strip unused D3D11/WebGPU/Vulkan/Emscripten code from vendored `sokol_gfx.h` (macOS Metal/Cocoa kept intact). `fxtk_sim` drops from ~394KB to **253KiB (258,952B)** on Linux; `fxtk_sokol.exe` is **334KiB (342,016B)** on Windows, linking only system DLLs.
+- **Window management**: X11 `fx_win_move` uses client root-coordinate deltas (no frame-offset drift), `fx_win_center` uses `_NET_WORKAREA` / per-monitor `rcWork`; multi-window supports closing one window without quitting, slot reuse, safe no-op calls on dead ids, and new `fxtk_win_alive(id)` (`make mw-test` under Xvfb).
+- **HiDPI**: X11 XSETTINGS `Xft/DPI` fallback in `sokol_app.h`, DPI-scaled minimum window size (X11 hints + Win32 `WM_GETMINMAXINFO`), macOS Retina mouse coordinate scaling, Win32 multi-window PerMonitorV2 with per-window DPI.
+- **Rust support**: zero-dependency crate at `bindings/rust/fxtk` (`build.rs` uses only std + system `cc`/`ar`; run `cargo test --offline` and `cargo run --example demo` in `bindings/rust/fxtk`).

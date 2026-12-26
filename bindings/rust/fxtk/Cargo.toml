@@ -1,0 +1,14 @@
+[package]
+name = "fxtk"
+version = "2.5.8"
+edition = "2021"
+description = "Rust safe binding for fxtk (C99 attribute-macro GUI, sokol/OpenGL backend)"
+license = "MIT"
+links = "fxtk"
+
+[lib]
+path = "src/lib.rs"
+
+[[example]]
+name = "demo"
+path = "examples/demo.rs"

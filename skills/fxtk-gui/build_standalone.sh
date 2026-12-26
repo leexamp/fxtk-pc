@@ -17,7 +17,7 @@ CORE="$(ls "$ROOT"/components/fxtk/fxtk*.c | grep -v '/fxtk_font\.c$')"
 DRV="$ROOT/drivers/fxtk_app_sokol.c $ROOT/drivers/fxtk_sokol_driver.c $ROOT/drivers/fxtk_font_stb.c"
 
 # shellcheck disable=SC2086
-"$CC" -Os -Wall -Wextra \
+"$CC" -Os -DNDEBUG -Wall -Wextra \
     -I"$ROOT/components/fxtk" -I"$ROOT/drivers" -I"$ROOT/third_party/sokol" \
     "$SRC" $DRV $CORE \
     -o "$OUT" -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm

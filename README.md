@@ -1,7 +1,7 @@
 # fxtk — 用属性宏写界面的轻量 C GUI 框架
 
 > **一行一个控件。** 属性宏直接展开成 C99 复合字面量交给编译器，没有 XML、没有代码生成；
-> 产物是**单文件、零第三方动态库**的 exe（Linux 377KB / Windows 439KB）。
+> 产物是**单文件、零第三方动态库**的 exe（Linux 253KiB / Windows 334KiB）。
 > 另附**可选 Lua 5.4 绑定**：同一套控件/画布/图片 API 可直接用 Lua 写（`bindings/lua` + `demo-lua/`，
 > Lua 源码 vendored，不依赖系统 liblua），C 核心语义不变。
 
@@ -115,6 +115,23 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 - 图片/SVG 是带 `__gc` 的 userdata；挂到控件上会被引用住，删控件自动释放引用。
 - 详细 API 映射、生命周期、迁移步骤与已知边界：**[docs/lua.md](docs/lua.md)**。
 
+## Rust 支持（v2.5.8 新增）
+
+- 位置：`bindings/rust/fxtk` —— 零 crates.io 依赖（`build.rs` 纯 `std` 调系统 `cc`/`ar`），离线可构建；入口为 Rust `main()`（C 侧 `SOKOL_NO_ENTRY`）。
+- 字符串与回调安全：`CString` 保活到 C 拷贝完成，回调闭包用 `catch_unwind` 防跨 FFI 展开，`Widget::delete()` 自动清理闭包注册。
+- 构建与测试（Linux X11/OpenGL 已验证）：
+  ```bash
+  cd bindings/rust/fxtk
+  cargo test --offline      # 无头单测（FFI 布局/字符串生命周期/回调触发与 panic 捕获）
+  cargo run --example demo  # 示例程序
+  ```
+- 详细说明与截图/点击测试钩子：**[bindings/rust/fxtk/README.md](bindings/rust/fxtk/README.md)**。
+
+## 窗口与高 DPI（v2.5.8 更新）
+
+- **窗口管理**：X11 `fx_win_move` 按客户区根坐标增量移动不漂移，`fx_win_center` 按 `_NET_WORKAREA`（Win32 按当前显示器 `rcWork` 工作区）居中；多窗口支持关闭单个窗口而不退出、销毁槽位安全复用、对失效 id 操作安全忽略，新增 `fxtk_win_alive(id)`（见 [docs/multi-window.md](docs/multi-window.md)）。`make mw-test` 在 Xvfb/显示下验证多窗口生命周期。
+- **高 DPI**：X11 `sokol_app` 在 Xrm 之外新增从 XSETTINGS（`_XSETTINGS_SETTINGS`）读取 `Xft/DPI`（GNOME/KDE 常见来源），最小窗口尺寸按 DPI 缩放；macOS Retina 鼠标逻辑坐标换算到帧缓冲物理像素；Win32 多窗口 PerMonitorV2 并按各窗口显示器 DPI 缩放。
+
 ## 一眼看到的样子
 
 画布 / 抗锯齿 / 渐变 / 自定义控件（v2.2 无头渲染示意图，不加载字体，只展示图形与边缘平滑）：
@@ -133,7 +150,7 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 
 ## 体积与依赖
 
-- **Linux 377KB / Windows 439KB 单文件**，`ldd` / `objdump` 里只有系统库；
+- **Linux 253KiB（258,952B）/ Windows 334KiB（342,016B）单文件**，`ldd` / `objdump` 里只有系统库（v2.5.8 裁剪 sokol 未用后端并关闭 release 调试校验层，较上版体积再减约 1/3）；
 - 图片解码（PNG/JPEG/BMP/GIF/TGA/PNM）、PNG 截图、剪贴板、文件对话框、随机数、时间、偏好持久化
   **都在框架内**（sokol 与 stb 以源码形式 vendored，不是动态库）；
 - **运行期内存（v2.5.8 进一步压缩，不削减控件）**：`fx_widget_t` 紧凑排布至 312B，控件池 8192 槽约 2.4MiB；

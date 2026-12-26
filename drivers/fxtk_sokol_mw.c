@@ -12,6 +12,7 @@
 /* 由 fxtk_sokol_driver.c 提供: 设置 fxtk 驱动的画布尺寸 (多窗口每帧切换) */
 void fxtk_sokol_apply_size(int w, int h);
 #include "fxtk_win.h"
+#include "fxtk_backends.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,13 +71,32 @@ static void mw_pend_flush(int id)
 static HGLRC s_ctx; static HDC s_dc0; static int s_pf = 0; static PIXELFORMATDESCRIPTOR s_pfd;
 static int s_quit = 0;
 static int mw_id_of_hwnd(HWND h);   /* 定义在 W[] 之后 */
-static void mw_note_size(int id, int w, int h);   /* v2.5.3: WM_SIZE 同步客户区尺寸, 定义在 W[] 之后 */
+static void mw_note_size(int id, int w, int h);
+static int mw_alive(int id);
+static int mw_count_alive(void);
+static void mw_note_destroyed(HWND hw);
 static LRESULT CALLBACK mw_wndproc(HWND hw, UINT msg, WPARAM wp, LPARAM lp)
 {
     int id = mw_id_of_hwnd(hw);
     switch (msg) {
-    case WM_CLOSE:     s_quit = 1; return 0;        /* 关闭任一窗口 = 退出整个程序 */
-    case WM_DESTROY:   PostQuitMessage(0); return 0;
+    case WM_CLOSE: {
+        /* 关闭单个窗口只销毁该窗口; 关闭最后一扇窗口才请求退出程序 */
+        if (mw_count_alive() <= 1) s_quit = 1;
+        DestroyWindow(hw);
+        return 0;
+    }
+    case WM_DESTROY:   mw_note_destroyed(hw); return 0;
+    case WM_DPICHANGED: {
+        /* 跨 DPI 显示器拖动: 按系统建议外框调整窗口并保持客户区尺寸同步 */
+        const RECT *sr = (const RECT *)lp;
+        if (id >= 0 && sr) {
+            SetWindowPos(hw, NULL, sr->left, sr->top, sr->right - sr->left, sr->bottom - sr->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+            RECT cr;
+            if (GetClientRect(hw, &cr)) mw_note_size(id, cr.right - cr.left, cr.bottom - cr.top);
+        }
+        return 0;
+    }
     case WM_ERASEBKGND: return 1;
     case WM_KEYDOWN: {
         if (wp == VK_ESCAPE) { s_quit = 1; return 0; }
@@ -139,10 +159,36 @@ static mwwin_t W[FXTK_MW_MAX]; static int NW_ = 0, s_cur = -1;
 static int s_inited = 0;
 static int mw_id_of_hwnd(HWND h) { for (int i = 0; i < NW_; i++) if (W[i].hw == h) return i; return -1; }
 static void mw_note_size(int id, int w, int h)
-{ if (id >= 0 && id < NW_ && w > 0 && h > 0) { W[id].w = w; W[id].h = h; } }   /* v2.5.3 */
+{ if (mw_alive(id) && w > 0 && h > 0) { W[id].w = w; W[id].h = h; } }
+static int mw_alive(int id) { return id >= 0 && id < NW_ && W[id].hw != NULL; }
+static int mw_count_alive(void) { int n = 0; for (int i = 0; i < NW_; i++) if (mw_alive(i)) n++; return n; }
+static void mw_note_destroyed(HWND hw)
+{
+    for (int i = 0; i < NW_; i++) if (W[i].hw == hw) {
+        W[i].hw = NULL; W[i].dc = NULL; W[i].w = 0; W[i].h = 0; W[i].shown = 0;
+        s_pend_n[i] = 0; if (s_cur == i) s_cur = -1;
+        break;
+    }
+    if (mw_count_alive() == 0) s_quit = 1;
+}
+
+static float mw_win_dpi(int id)
+{
+    typedef UINT (WINAPI *PFN_GETDPI)(HWND);
+    static PFN_GETDPI pfn = NULL; static int probed = 0;
+    if (!probed) { probed = 1; pfn = (PFN_GETDPI)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "GetDpiForWindow"); }
+    if (pfn && mw_alive(id)) { UINT d = pfn(W[id].hw); if (d >= 48 && d <= 768) return (float)d / 96.0f; }
+    return 1.0f;
+}   /* v2.5.3 */
 
 int fxtk_mw_init(void)
 {
+    /* 开启 PerMonitorV2 DPI 感知: 否则 Windows 对多窗口做位图拉伸模糊显示, 且坐标被虚拟化 */
+    typedef BOOL (WINAPI *PFN_SETCTX)(HANDLE);
+    typedef BOOL (WINAPI *PFN_SETAWARE)(void);
+    PFN_SETCTX set_ctx = (PFN_SETCTX)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDpiAwarenessContext");
+    if (set_ctx) set_ctx((HANDLE)-4);   /* DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 */
+    else { PFN_SETAWARE set_old = (PFN_SETAWARE)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "SetProcessDPIAware"); if (set_old) set_old(); }
     WNDCLASSEXW wc; memset(&wc, 0, sizeof wc);
     wc.cbSize = sizeof wc;
     wc.lpfnWndProc = mw_wndproc; wc.hInstance = GetModuleHandle(NULL);
@@ -163,7 +209,7 @@ int fxtk_mw_init(void)
     s_ctx = wglCreateContext(dc);
     {   /* 多窗口每个窗口都要 SwapBuffers; vsync 会串行等 6 次垂直同步 → 掉到 ~10fps, 关掉 */
         typedef BOOL (WINAPI *PFN_SWAPINT)(int);
-        PFN_SWAPINT pfn=(PFN_SWAPINT)wglGetProcAddress("wglSwapIntervalEXT");
+        PFN_SWAPINT pfn=(PFN_SWAPINT)(void *)wglGetProcAddress("wglSwapIntervalEXT");
         if(pfn) pfn(0);
     }
     if (!s_ctx) return -1;
@@ -173,14 +219,18 @@ int fxtk_mw_init(void)
     fx_sokol_driver.init();
     fxtk_font_init(NULL, 18);
     fx_init(&fx_sokol_driver);
-    { extern void fx_backend_set_screen(int,int,float); fx_backend_set_screen(640, 360, 1.0f); }
+    fx_backend_set_screen(640, 360, 1.0f);
     s_inited = 1;
     return 0;
 }
 int fxtk_mw_window_create(const fxtk_mw_desc *d)
 {
-    if (NW_ >= FXTK_MW_MAX) return -1;
-    int i = NW_++;
+    /* 优先复用已销毁窗口腾出的槽位(保持 id 稳定不漂移), 满了才追加新槽 */
+    int i = -1;
+    for (int k = 0; k < NW_; k++) if (!W[k].hw) { i = k; break; }
+    if (i < 0) { if (NW_ >= FXTK_MW_MAX) return -1; i = NW_++; }
+    memset(&W[i], 0, sizeof(W[i]));
+    s_pend_n[i] = 0;
     int bl = (d->flags & FXTK_MW_BORDERLESS) != 0;
     DWORD style = bl ? WS_POPUP : WS_OVERLAPPEDWINDOW;
     RECT rc = { 0, 0, d->w, d->h };
@@ -192,19 +242,47 @@ int fxtk_mw_window_create(const fxtk_mw_desc *d)
             style, d->x, d->y, rc.right - rc.left, rc.bottom - rc.top,
             NULL, NULL, GetModuleHandle(NULL), NULL); }
     W[i].dc = GetDC(W[i].hw); W[i].w = d->w; W[i].h = d->h; W[i].shown = 0;
+    if (W[i].hw) { RECT cr; if (GetClientRect(W[i].hw, &cr) && cr.right > 0 && cr.bottom > 0) { W[i].w = cr.right - cr.left; W[i].h = cr.bottom - cr.top; } }
     if (s_pf) SetPixelFormat(W[i].dc, s_pf, &s_pfd);   /* 同一像素格式, 共享 GL 上下文所必需 */
     return i;
 }
-void fxtk_mw_window_show(int id, int on) { if (id >= 0 && id < NW_) { ShowWindow(W[id].hw, on ? SW_SHOWNOACTIVATE : SW_HIDE); W[id].shown = on; } }
-void fxtk_mw_window_raise(int id) { if (id >= 0 && id < NW_) SetWindowPos(W[id].hw, HWND_TOP, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE); }
-void fxtk_mw_window_move(int id, int x, int y) { if (id >= 0 && id < NW_) SetWindowPos(W[id].hw, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); }
-void fxtk_mw_window_resize(int id, int w, int h) { if (id >= 0 && id < NW_) { RECT rc = {0,0,w,h}; AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE); SetWindowPos(W[id].hw, NULL, 0, 0, rc.right-rc.left, rc.bottom-rc.top, SWP_NOMOVE|SWP_NOZORDER); W[id].w = w; W[id].h = h; } }
-void fxtk_mw_window_title(int id, const char *t) { if (id >= 0 && id < NW_) SetWindowTextA(W[id].hw, t ? t : "fxtk"); }
-void fxtk_mw_window_destroy(int id) { if (id >= 0 && id < NW_) DestroyWindow(W[id].hw); }
-void fxtk_mw_make_current(int id) { if (id >= 0 && id < NW_) { wglMakeCurrent(W[id].dc, s_ctx); s_cur = id; } }
-void fxtk_mw_present(int id) { if (id >= 0 && id < NW_) SwapBuffers(W[id].dc); }
-int  fxtk_mw_width(int id) { return (id >= 0 && id < NW_) ? W[id].w : 0; }
-int  fxtk_mw_height(int id) { return (id >= 0 && id < NW_) ? W[id].h : 0; }
+void fxtk_mw_window_show(int id, int on) { if (mw_alive(id)) { ShowWindow(W[id].hw, on ? SW_SHOWNOACTIVATE : SW_HIDE); W[id].shown = on; } }
+void fxtk_mw_window_raise(int id) { if (mw_alive(id)) SetWindowPos(W[id].hw, HWND_TOP, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE); }
+void fxtk_mw_window_move(int id, int x, int y) { if (mw_alive(id)) SetWindowPos(W[id].hw, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); }
+void fxtk_mw_window_resize(int id, int w, int h)
+{
+    if (!mw_alive(id) || w <= 0 || h <= 0) return;
+    RECT rc = {0, 0, w, h};
+    DWORD style = (DWORD)GetWindowLongPtrW(W[id].hw, GWL_STYLE);
+    DWORD exstyle = (DWORD)GetWindowLongPtrW(W[id].hw, GWL_EXSTYLE);
+    AdjustWindowRectEx(&rc, style, FALSE, exstyle);   /* 无边框 WS_POPUP 不能再按带框样式扣边框 */
+    SetWindowPos(W[id].hw, NULL, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER);
+    RECT cr;
+    if (GetClientRect(W[id].hw, &cr)) { W[id].w = cr.right - cr.left; W[id].h = cr.bottom - cr.top; }
+    else { W[id].w = w; W[id].h = h; }
+}
+void fxtk_mw_window_title(int id, const char *t)
+{
+    if (!mw_alive(id)) return;
+    wchar_t wt[256];
+    const char *s = t ? t : "fxtk";
+    int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, wt, 256);
+    if (n <= 0) wcscpy(wt, L"fxtk"); else wt[255] = L'\0';
+    SetWindowTextW(W[id].hw, wt);   /* 窗口类是 Unicode W 版: 用 W 接口避免中文标题乱码 */
+}
+void fxtk_mw_window_destroy(int id)
+{
+    if (!mw_alive(id)) return;
+    DestroyWindow(W[id].hw);   /* WM_DESTROY 内同步清槽; 若被钩子拦截也兜底清一次 */
+    for (int i = 0; i < NW_; i++) if (i == id && W[i].hw) {
+        W[i].hw = NULL; W[i].dc = NULL; W[i].w = 0; W[i].h = 0; W[i].shown = 0;
+        s_pend_n[i] = 0; if (s_cur == i) s_cur = -1;
+    }
+}
+void fxtk_mw_make_current(int id) { if (mw_alive(id)) { wglMakeCurrent(W[id].dc, s_ctx); s_cur = id; } }
+void fxtk_mw_present(int id) { if (mw_alive(id)) SwapBuffers(W[id].dc); }
+int  fxtk_mw_width(int id) { return mw_alive(id) ? W[id].w : 0; }
+int  fxtk_mw_height(int id) { return mw_alive(id) ? W[id].h : 0; }
 sg_swapchain fxtk_mw_swapchain(void)
 {
     sg_swapchain sc; memset(&sc, 0, sizeof sc);
@@ -238,13 +316,14 @@ double fxtk_mw_time(void) { return (double)GetTickCount64() / 1000.0; }
 void fxtk_mw_client_offset(int id, int *ox, int *oy)
 {
     int x=0,y=0;
-    if (id >= 0 && id < NW_ && W[id].hw) {
+    if (mw_alive(id)) {
         RECT wr; POINT pt = {0,0};
         GetWindowRect(W[id].hw, &wr);
         ClientToScreen(W[id].hw, &pt);
         x = pt.x - wr.left; y = pt.y - wr.top;
     }
-    if (ox) *ox = x; if (oy) *oy = y;
+    if (ox) *ox = x;
+    if (oy) *oy = y;
 }
 void fxtk_mw_screen_size(int *w, int *h)
 {
@@ -361,10 +440,16 @@ static void x11_set_title(Window w, const char *t)
     Atom utf8 = XInternAtom(dpy, "UTF8_STRING", False);
     XChangeProperty(dpy, w, net, utf8, 8, PropModeReplace, (const unsigned char*)t, (int)strlen(t));
 }
+static int mw_alive(int id) { return id >= 0 && id < NW_ && W[id].win != 0; }
+static int mw_count_alive(void) { int n = 0; for (int i = 0; i < NW_; i++) if (mw_alive(i)) n++; return n; }
+
 int fxtk_mw_window_create(const fxtk_mw_desc *d)
 {
-    if (NW_ >= FXTK_MW_MAX) return -1;
-    int i = NW_++;
+    int i = -1;
+    for (int k = 0; k < NW_; k++) if (!W[k].win) { i = k; break; }
+    if (i < 0) { if (NW_ >= FXTK_MW_MAX) return -1; i = NW_++; }
+    memset(&W[i], 0, sizeof(W[i]));
+    s_pend_n[i] = 0;
     XSetWindowAttributes swa; memset(&swa, 0, sizeof swa);
     swa.colormap = cmap; swa.background_pixel = 0; swa.border_pixel = 0;
     swa.event_mask = ExposureMask | StructureNotifyMask | ButtonPressMask | ButtonReleaseMask |
@@ -381,16 +466,24 @@ int fxtk_mw_window_create(const fxtk_mw_desc *d)
     XFlush(dpy);
     return i;
 }
-void fxtk_mw_window_show(int id, int on) { if (id < 0 || id >= NW_) return; if (on) { XMapWindow(dpy, W[id].win); XRaiseWindow(dpy, W[id].win); } else XUnmapWindow(dpy, W[id].win); W[id].shown = on; XFlush(dpy); }
-void fxtk_mw_window_raise(int id) { if (id >= 0 && id < NW_) { XRaiseWindow(dpy, W[id].win); XFlush(dpy); } }
-void fxtk_mw_window_move(int id, int x, int y) { if (id >= 0 && id < NW_) XMoveWindow(dpy, W[id].win, x, y); }
-void fxtk_mw_window_resize(int id, int w, int h) { if (id >= 0 && id < NW_) { XResizeWindow(dpy, W[id].win, (unsigned)w, (unsigned)h); W[id].w = w; W[id].h = h; } }
-void fxtk_mw_window_title(int id, const char *t) { if (id >= 0 && id < NW_) { XStoreName(dpy, W[id].win, t ? t : "fxtk"); XFlush(dpy); } }
-void fxtk_mw_window_destroy(int id) { if (id >= 0 && id < NW_) XDestroyWindow(dpy, W[id].win); }
-void fxtk_mw_make_current(int id) { if (id < 0 || id >= NW_) return; glXMakeCurrent(dpy, W[id].win, ctx); s_cur = id; }
-void fxtk_mw_present(int id) { if (id >= 0 && id < NW_) glXSwapBuffers(dpy, W[id].win); }
-int fxtk_mw_width(int id) { return (id >= 0 && id < NW_) ? W[id].w : 0; }
-int fxtk_mw_height(int id) { return (id >= 0 && id < NW_) ? W[id].h : 0; }
+void fxtk_mw_window_show(int id, int on) { if (!mw_alive(id)) return; if (on) { XMapWindow(dpy, W[id].win); XRaiseWindow(dpy, W[id].win); } else XUnmapWindow(dpy, W[id].win); W[id].shown = on; XFlush(dpy); }
+void fxtk_mw_window_raise(int id) { if (mw_alive(id)) { XRaiseWindow(dpy, W[id].win); XFlush(dpy); } }
+void fxtk_mw_window_move(int id, int x, int y) { if (mw_alive(id)) { XMoveWindow(dpy, W[id].win, x, y); XFlush(dpy); } }
+void fxtk_mw_window_resize(int id, int w, int h) { if (mw_alive(id) && w > 0 && h > 0) { XResizeWindow(dpy, W[id].win, (unsigned)w, (unsigned)h); W[id].w = w; W[id].h = h; XFlush(dpy); } }
+void fxtk_mw_window_title(int id, const char *t) { if (mw_alive(id)) { x11_set_title(W[id].win, t ? t : "fxtk"); XFlush(dpy); } }
+void fxtk_mw_window_destroy(int id)
+{
+    if (!mw_alive(id)) return;
+    XDestroyWindow(dpy, W[id].win);
+    W[id].win = 0; W[id].w = 0; W[id].h = 0; W[id].shown = 0; s_pend_n[id] = 0;
+    if (s_cur == id) s_cur = -1;
+    if (mw_count_alive() == 0) s_quit = 1;
+    XFlush(dpy);
+}
+void fxtk_mw_make_current(int id) { if (mw_alive(id)) { glXMakeCurrent(dpy, W[id].win, ctx); s_cur = id; } }
+void fxtk_mw_present(int id) { if (mw_alive(id)) glXSwapBuffers(dpy, W[id].win); }
+int fxtk_mw_width(int id) { return mw_alive(id) ? W[id].w : 0; }
+int fxtk_mw_height(int id) { return mw_alive(id) ? W[id].h : 0; }
 sg_swapchain fxtk_mw_swapchain(void)
 {
     sg_swapchain sc; memset(&sc, 0, sizeof sc);
@@ -417,8 +510,22 @@ void fxtk_mw_poll(void)
     while (XPending(dpy)) {
         XEvent e; XNextEvent(dpy, &e);
         if (dbg) fprintf(stderr, "[mw] ev type=%d win=%lu\n", e.type, (unsigned long)e.xany.window);
-        if (e.type == ClientMessage && (Atom)e.xclient.data.l[0] == wm_delete) { s_quit = 1; continue; }
-        if (e.type == DestroyNotify) { s_quit = 1; continue; }
+        if (e.type == ClientMessage && (Atom)e.xclient.data.l[0] == wm_delete) {
+            /* WM 关闭按钮: 只关闭目标窗口, 关到最后一扇才退出 */
+            for (int i = 0; i < NW_; i++) if (W[i].win == (Window)e.xclient.window) { fxtk_mw_window_destroy(i); break; }
+            if (mw_count_alive() == 0) s_quit = 1;
+            continue;
+        }
+        if (e.type == DestroyNotify) {
+            Window dw = e.xdestroywindow.window;
+            for (int i = 0; i < NW_; i++) if (W[i].win == dw) {
+                W[i].win = 0; W[i].w = 0; W[i].h = 0; W[i].shown = 0; s_pend_n[i] = 0;
+                if (s_cur == i) s_cur = -1;
+                break;
+            }
+            if (mw_count_alive() == 0) s_quit = 1;
+            continue;
+        }
         int id = mw_id_of_window(e.xany.window);
         if (id < 0) continue;
         int mod = ((e.xkey.state & ControlMask) ? 1 : 0) | ((e.xkey.state & ShiftMask) ? 2 : 0);
@@ -482,9 +589,22 @@ static int  b_create(int w, int h, int x, int y, const char *title)
     fxtk_mw_desc d = { title, x, y, w, h, 0u };
     return fxtk_mw_window_create(&d);
 }
+static int b_alive(int id)
+{
+    if (id < 0 || id >= NW_) return 0;
+#ifdef _WIN32
+    return W[id].hw != NULL;
+#else
+    return W[id].win != 0;
+#endif
+}
 static void b_begin(int id)
 {
+    if (!b_alive(id)) return;
     fxtk_mw_make_current(id);
+#ifdef _WIN32
+    fx_backend_set_screen(fxtk_mw_width(id), fxtk_mw_height(id), mw_win_dpi(id));
+#endif
     /* 关键: 在该窗口绘制前就把驱动的屏幕尺寸切过来,
      * 否则文本纹理槽/像素层仍按上一个窗口的尺寸分配 → 文字错位/花屏 */
     fxtk_sokol_apply_size(fxtk_mw_width(id), fxtk_mw_height(id));
@@ -494,6 +614,7 @@ static void b_begin(int id)
 }
 static void b_end(int id)
 {
+    if (!b_alive(id)) return;
     int w = fxtk_mw_width(id), h = fxtk_mw_height(id);
     fxtk_sokol_frame(w, h);      /* 驱动: 画布合成 + swapchain pass + sg_commit */
     fxtk_mw_present(id);
@@ -508,6 +629,7 @@ static const fxtk_win_backend s_backend = {
     fxtk_mw_window_destroy, fxtk_mw_window_show, fxtk_mw_window_move,
     fxtk_mw_window_resize, fxtk_mw_window_title, b_begin, b_end,
     fxtk_mw_width, fxtk_mw_height, fxtk_mw_poll, fxtk_mw_quit_requested, fxtk_mw_time,
-    fxtk_mw_window_raise, b_create_ex, fxtk_mw_screen_size, fxtk_mw_client_offset
+    fxtk_mw_window_raise, b_create_ex, fxtk_mw_screen_size, fxtk_mw_client_offset,
+    b_alive
 };
 void fxtk_mw_register(void) { fxtk_win_backend_set(&s_backend); }

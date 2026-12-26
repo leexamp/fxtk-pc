@@ -22,7 +22,7 @@
 #   -Os 优化体积 / LTO+gc-sections 跨编译单元死代码消除 /
 #   去 unwind 表(C 无异常, 失去回溯栈)与 .comment/.note 构建标识。
 #   需要 -O2 调试时: make CFLAGS="-O2 -g" LDFLAGS= -DNDEBUG
-CFLAGS ?= -Os -s -flto -ffunction-sections -fdata-sections \
+CFLAGS ?= -Os -DNDEBUG -s -flto -ffunction-sections -fdata-sections \
           -fno-asynchronous-unwind-tables -fno-unwind-tables \
           -fno-stack-protector -fno-ident
 # v2.4 体积: --gc-sections 已开; 再用 gold 的 --icf=all(相同代码折叠) + --as-needed 压掉冗余
@@ -171,6 +171,14 @@ test-asan:
 
 # ---- v2.5.2: 多真实窗口 + 控件输入闭环 demo ----
 # 一条命令构建: make mw_interactive && ./mw_interactive
+# ---- v2.5.8: 多窗口生命周期测试 (需要显示/Xvfb, 不放入默认无头 test) ----
+.PHONY: mw-test
+mw-test: test/mw_lifecycle_test
+	./test/mw_lifecycle_test
+
+test/mw_lifecycle_test: test/mw_lifecycle_test.c $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c $(HDRS)
+	$(CC) -O2 -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c test/mw_lifecycle_test.c -o $@ -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm
+
 .PHONY: mw_interactive
 mw_interactive: ../examples/mw_interactive.c $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c $(HDRS)
 	$(CC) $(CFLAGS) -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) \
@@ -274,7 +282,8 @@ $(BUILD)/core/%.o: ../components/fxtk/%.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(INC) -c $< -o $@
 
-$(BUILD)/drv/%.o: ../drivers/%.c $(ALL_CORE_HDRS)
+SOKOL_HDRS := $(wildcard ../third_party/sokol/*.h)
+$(BUILD)/drv/%.o: ../drivers/%.c $(ALL_CORE_HDRS) $(SOKOL_HDRS)
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(INC) $(SOKOL_INC) -c $< -o $@
 
@@ -376,7 +385,7 @@ canvas%: ../examples/canvas/canvas%.c $(CORE) $(HDRS) $(DRIVER)
 # 导致测试二进制残留、build/ 里的旧 .o 继续被增量构建复用。
 clean:
 	rm -rf $(BUILD)
-	rm -f test/dirty_test test/dirty_test_asan test/headless_test_asan test/headless_test_asan_stub fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en fxtk_sim_dbg fxtk_lua fxtk_lua_runner \
+	rm -f test/mw_lifecycle_test test/dirty_test test/dirty_test_asan test/headless_test_asan test/headless_test_asan_stub fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en fxtk_sim_dbg fxtk_lua fxtk_lua_runner \
 	      test/headless_test test/headless_test_stub test/headless_test_asan test/headless_test_asan_stub \
 	      test/bench test/lua_host_sdl test/par_test test/uiscale_test test/gesture_test test/flex_test \
 	      test/svg_test test/window_test test/v25_showcase test/v25_evidence test/rt_resize \
