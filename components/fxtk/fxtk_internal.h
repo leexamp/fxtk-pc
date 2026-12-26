@@ -13,7 +13,7 @@
 /* v2.3.1: 允许 -DFX_MAX_WIDGETS=n 覆盖 (此前源内硬定义, 命令行 -D 会被它覆盖) */
 #ifndef FX_MAX_WIDGETS
 /* v2.4.3: 控件池上限。4096 是 ESP 视角的取值; 两端已分化 —— PC 上它是能被真实触发的上限
- * (演示压测页会顶满, 之后新控件直接创建失败)。PC 取 8192(单控件 328B ≈ 2.6MB 静态池, 在 .bss 里;
+ * (演示压测页会顶满, 之后新控件直接创建失败)。PC 取 8192(单控件 312B ≈ 2.5MB 静态池, 在 .bss 里;
  * 注意 .bss 按需分页, 未触碰的页不计常驻内存 —— 极简应用实测常驻约 7.3MB, 见 docs/internals.md),
  * ESP32 保持 4096; 两端都可用 -DFX_MAX_WIDGETS=N 覆盖。 */
 #if !defined(FX_MAX_WIDGETS)
@@ -84,35 +84,36 @@
 #define FXTK_WIDGET_DROP 1
 #endif
 
+/* 按对齐尺寸从大到小紧凑排布: 消除 64 位指针/4B int 交错造成的对齐空洞。
+ * 字段类型、名称、数组容量(title[128]/name[24])与语义全部不变。 */
 struct fx_widget {
-    uint8_t type;
+    /* 8B 指针域 (10 个 = 80B, 连续零填充) */
+    fx_widget_t *parent, *child, *sibling;
+    fx_widget_t *grid_ref;
+    const char *gname;   /* 指向静态字符串(如字面量), 供 fx_layout 晚绑定重解析 */
+    char *text_buf;             /* TEXTEDIT 动态文本 */
+    fx_cb_t cb;
+    void *ud;
+    fx_image_t *img;            /* 图片资源 (FX_W_IMAGE) */
+    uint32_t *offbuf;           /* 离屏画布缓冲 (Canvas) */
+    /* 4B 标量域 */
+    fx_color_t bg, fg;
+    int text_cap, caret, anchor, text_max;
+    /* 2B 标量域 */
     uint16_t flags;
     int16_t x1, y1, x2, y2;
-    uint8_t pos_mode;
     int16_t ox1, oy1, ox2, oy2;
     int16_t px1, py1, px2, py2;
     int16_t gr1, gc1, gr2, gc2;
-    fx_widget_t *grid_ref;
-    const char *gname;   /* v2.3.1: grid 引用名 (须指向静态字符串, 如字面量), 供 fx_layout 晚绑定重解析 */
-    char name[24];
-    char title[128];
-    char *text_buf; int text_cap;
-    int caret, anchor, text_max;
-    int16_t scroll_y, content_h;  /* 滚动偏移 / 内容总高 */  /* 光标/选区锚点/字数上限(0=无限) */  /* TEXTEDIT 动态文本 (可无限长) */
-    fx_cb_t cb;
-    void *ud;
-    fx_color_t bg, fg;
+    int16_t scroll_y, content_h;  /* 滚动偏移 / 内容总高 */
+    int16_t value, page, lines, rows;
+    uint16_t offw, offh;        /* 离屏缓冲尺寸 */
+    /* 1B 标量与字符数组域 */
+    uint8_t type, pos_mode;
     uint8_t border, radius;
     uint8_t tab_side;   /* 标签页侧边栏方位: FX_TAB_TOP/LEFT/RIGHT/BOTTOM */
-    int16_t value;
-    int16_t page;
-    int16_t lines, rows;
-    fx_image_t *img;            /* 图片资源 (FX_W_IMAGE) */
-    fx_widget_t *parent, *child, *sibling;
-    
-    /* 离屏缓冲相关 (Canvas) - 修复内存泄漏核心 */
-    uint32_t *offbuf;
-    uint16_t offw, offh;
+    char name[24];
+    char title[128];
 };
 
 extern fx_widget_t s_root;

@@ -28,7 +28,8 @@ static float s_ui = 1.f;
 
 fx_color_t fx_wm_blendc(fx_color_t a, fx_color_t b, int k)
 {
-    if (k < 0) k = 0; if (k > 255) k = 255;
+    if (k < 0) k = 0;
+    if (k > 255) k = 255;
     int ar=(a>>16)&255, ag=(a>>8)&255, ab=a&255, br=(b>>16)&255, bg=(b>>8)&255, bb=b&255;
     return FX_RGB(ar+(br-ar)*k/255, ag+(bg-ag)*k/255, ab+(bb-ab)*k/255);
 }
@@ -69,15 +70,18 @@ void fx_wm_set_title(int idx, const char *t) { if (idx >= 0 && idx < s_n) snprin
 void fx_wm_set_z(int idx, int z) { if (idx >= 0 && idx < s_n) s_w[idx].z = z; }
 void fx_wm_set_focus(int idx, int f) { if (idx >= 0 && idx < s_n) s_w[idx].focus = f; }
 void fx_wm_set_visible(int idx, int v) { if (idx >= 0 && idx < s_n) s_w[idx].visible = v; }
-void fx_wm_set_rot(int idx, float deg) { (void)deg; }
+void fx_wm_set_rot(int idx, float deg) { (void)idx; (void)deg; }
 void fx_wm_set_ui(float k) { s_ui = k > 0.2f ? k : 0.2f; }
 int fx_wm_count(void) { return s_n; }
 void fx_wm_get(int idx, float *x, float *y, float *w, float *h, int *style, int *focus)
 {
     if (idx < 0 || idx >= s_n) return;
-    if (x) *x = s_w[idx].x; if (y) *y = s_w[idx].y;
-    if (w) *w = s_w[idx].w; if (h) *h = s_w[idx].h;
-    if (style) *style = s_w[idx].style; if (focus) *focus = s_w[idx].focus;
+    if (x) *x = s_w[idx].x;
+    if (y) *y = s_w[idx].y;
+    if (w) *w = s_w[idx].w;
+    if (h) *h = s_w[idx].h;
+    if (style) *style = s_w[idx].style;
+    if (focus) *focus = s_w[idx].focus;
 }
 
 void fx_wm_prepare(fx_wm_content_fn content, void *ud) { (void)content; (void)ud; }

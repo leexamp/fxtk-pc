@@ -34,9 +34,14 @@ jobs:
       - name: Run headless unit tests
         run: make -C demo-main test
 
-      - name: Module self-tests (par / uiscale / gesture / flex / svg)
+      - name: Module self-tests (par / uiscale / gesture / flex / svg / dirty-pixel A/B)
         # v2.5.6: 这五个自检此前只在本地手工跑, CI 从未验过。
         run: make -C demo-main selftest
+
+      - name: Skill anti-hallucination + reference compile gate (fxtk-gui)
+        run: |
+          python3 tools/check_skill.py
+          bash skills/fxtk-gui/verify.sh
 
       - name: Trim-switch consistency (autotrim)
         # v2.5.6: 全关裁剪开关仍能编译 + autotrim 不误裁用到的控件 (两处旧 bug 的回归护栏)。
@@ -66,8 +71,8 @@ jobs:
         # 之前这里漏过 gesture/par/flex/svg/wm, 导致 fx_gesture_feed 等符号未定义、步骤长期是红的。
         run: make -C demo-main headless-canvas
 
-      - name: Warnings report (non-blocking)
-        # v2.5.6: 源清单收进 Makefile 的 warnings-check (复用 CORE/DRIVER, 不再在 YAML 手抄)。
+      - name: Warnings gate (-Wall -Wextra must be zero)
+        # 阻断式 0 告警检查: 覆盖 SDL/Sokol 核心与驱动、中英文 demo 源文件。
         working-directory: demo-main
         run: make warnings-check
 

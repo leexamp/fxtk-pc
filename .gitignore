@@ -65,6 +65,8 @@ demo-main/mw_interactive
 demo-main/fxtk_lua
 demo-main/fxtk_lua_runner
 demo-main/test/lua_host_sdl
+demo-main/test/dirty_test
+demo-main/test/dirty_test_asan
 
 # Lua runner 交叉/本地构建产物 (v2.5.6)
 demo-main/fxtk_lua_runner_*

@@ -62,7 +62,7 @@ For people who want to modify the source / port it. For application development,
 ## Redraw Model
 
 - **Dirty-rect partial redraw (restored in v2.5.6)**: `fx_repaint_rect` merges the rectangle into `s_dirty[]`
-  (≤8 regions, overlaps merged, overflow falls back to a full frame). Before choosing the draw branch,
+  (≤8 regions: already-contained rects return early, overlaps merge, and on overflow the rect is merged into the slot with minimal area growth instead of forcing a full-frame reset). Before choosing the draw branch,
   `fx_poll()` marks every `FX_F_ANIM` widget dirty each frame (canvas callbacks advance phase per call —
   skipping one frame diverges permanently from full redraw), then repaints region by region with the tree
   clipped to each region.

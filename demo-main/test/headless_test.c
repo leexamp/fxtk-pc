@@ -2,7 +2,7 @@
  *   · 本文件用【无头假驱动】直接驱动核心库, 不初始化窗口/字体;
  *   · v2.4.4 起: 假驱动会记录最后一次 fill_rect 的矩形与【颜色】, 并累计 push_pixels 的像素数,
  *     因此已有【颜色/几何契约断言】(见文件末尾三条)与离屏画布推送计数; 但仍【没有逐像素帧缓冲比对】,
- *   · 像素级正确性由 test/golden 的金图(容差 0)负责 —— 但金图目前不在 CI 里跑;
+ *   · 像素级正确性由 test/golden 画布金图(CI 跑, 容差 0)与 test/dirty_test.c (局部/整帧逐像素 A/B)负责;
  *   · 未覆盖: 除少数几个之外的绘图图元、全部图像绘制/变换(含 fx_draw_image_quad/rot)、
  *     list/drop、滚动、textedit 的多数路径、焦点管理、fx_poll、fx_set_aa/fx_set_widget_aa 的实际输出。
  * 补齐计划(下一步):
@@ -772,6 +772,17 @@ int main(void) {
         if (woff >= 138 && woff <= 140) printf("  [ok]   滚轮路由到滚动容器 (100 +40 → %d)\n", woff);
         else { printf("  [FAIL] 滚轮容器 offset=%d 期望≈140\n", woff); fails++; }
         fx_set_touch_mode(0);   /* 恢复桌面基线, 不污染后续测试 */
+
+        /* 列表边界: NULL 字符串被拒绝, clear 后槽位可安全复用 */
+        fx_list_clear(lst);
+        fx_list_add(lst, NULL);
+        fx_list_add(lst, "after_clear");
+        fx_list_clear(lst);
+        fx_list_clear(lst);
+        fx_list_add(lst, "row0");
+        fx_list_add(lst, "row1");
+        if (fx_list_sel(lst) == 0) printf("  [ok]   list NULL 参数与重复 clear/重用安全\n");
+        else { printf("  [FAIL] list clear 后 sel=%d 期望 0\n", fx_list_sel(lst)); fails++; }
     }
 
     /* M3: 控件池耗尽时 list/drop 工厂必须返回 NULL 而不是崩溃 */

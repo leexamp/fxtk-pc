@@ -23,7 +23,8 @@ static void cp_apply(void){
 }
 static int cp_num(const char*n){ if(!n||!n[0])return 0; int v=atoi(n);
 if (v<0)v=0;
-if (v>255)v=255; return v; }
+if (v>255)v=255;
+return v; }
 static void cp_cb(fx_widget_t*w,void*ud){ (void)w;(void)ud;
     s_cr=cp_num(fx_textedit_text(fx_find("cp_br"))); s_cg=cp_num(fx_textedit_text(fx_find("cp_bg"))); s_cb=cp_num(fx_textedit_text(fx_find("cp_bb")));
     s_tr=cp_num(fx_textedit_text(fx_find("cp_tr"))); s_tg=cp_num(fx_textedit_text(fx_find("cp_tg"))); s_tb=cp_num(fx_textedit_text(fx_find("cp_tb")));
@@ -65,19 +66,19 @@ static long now_ms(void) {
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
-static void on_key(fx_widget_t *w, void *ud) {
+static void on_key(fx_widget_t *w, void *ud) { (void)w;
     int id = (int)(intptr_t)ud;
     s_clicks[id]++;
     char buf[48];
     snprintf(buf, sizeof(buf), "第 %d 键 · 累计 %d 次", id + 1, s_clicks[id]);
     fx_set_title(fx_find("info"), buf);
 }
-static void on_speed(fx_widget_t *w, void *ud) {
+static void on_speed(fx_widget_t *w, void *ud) { (void)ud;
     s_speed = fx_get_value(w);
     fx_set_value(fx_find("speed_bar"), s_speed);
 }
-static void on_wave(fx_widget_t *w, void *ud) { s_wave_on = fx_get_value(w) != 0; }
-static void on_reset(fx_widget_t *w, void *ud) {
+static void on_wave(fx_widget_t *w, void *ud) { (void)ud; s_wave_on = fx_get_value(w) != 0; }
+static void on_reset(fx_widget_t *w, void *ud) { (void)w; (void)ud;
     for (int i = 0; i < 9; i++) s_clicks[i] = 0;
     s_phase = 0;
     fx_set_title(fx_find("info"), "已重置 · 点击数字键试试");
@@ -94,8 +95,8 @@ static void on_zoom(fx_widget_t *w, void *ud) {
     (void)ud;
     s_quad_scale = 0.4f + (float)fx_get_value(w) / 100.0f * 1.6f;   /* 0.4x ~ 2.0x */
 }
-static void on_spin(fx_widget_t *w, void *ud) { s_spin = fx_get_value(w); }
-static void on_mode(fx_widget_t *w, void *ud) {
+static void on_spin(fx_widget_t *w, void *ud) { (void)ud; s_spin = fx_get_value(w); }
+static void on_mode(fx_widget_t *w, void *ud) { (void)w; (void)ud;
     s_gfx_mode = (s_gfx_mode + 1) % 4;
     const char *m[4] = { "模式: 全部", "模式: 贴图", "模式: 矢量", "模式: 伪3D(四边形形变)" };
     fx_set_title(fx_find("gfx_info"), m[s_gfx_mode]);
@@ -205,6 +206,7 @@ static void on_img_reset(fx_widget_t *w, void *ud)
 }
 
 static void on_canvas(fx_widget_t *w, void *ud) {
+    (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
@@ -377,7 +379,7 @@ static void p3_scene(int cw, int ch)
     s_p3_cube += 0.020f;
 }
 
-static void on_gfx(fx_widget_t *w, void *ud) {
+static void on_gfx(fx_widget_t *w, void *ud) { (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
@@ -421,18 +423,19 @@ static void on_gfx(fx_widget_t *w, void *ud) {
 }
 
 /* ---------- 3D 页: 光线步进 ---------- */
-static void on_rspeed(fx_widget_t *w, void *ud) { s_rspeed = fx_get_value(w); }
-static void on_rqual(fx_widget_t *w, void *ud) { s_rqual = fx_get_value(w); }
-static void on_oc(fx_widget_t *w, void *ud) {
+static void on_rspeed(fx_widget_t *w, void *ud) { (void)ud; s_rspeed = fx_get_value(w); }
+static void on_rqual(fx_widget_t *w, void *ud) { (void)ud; s_rqual = fx_get_value(w); }
+static void on_oc(fx_widget_t *w, void *ud) { (void)ud;
     s_oc = !s_oc;
     fx_set_title(w, s_oc ? "超频: 开" : "超频: 关");
 }
-static void on_gpu(fx_widget_t *w, void *ud) {
+static void on_gpu(fx_widget_t *w, void *ud) { (void)ud;
     s_gpu = !s_gpu;
     fx_set_title(w, s_gpu ? "GPU: 开" : "GPU: 关");
     fx_repaint();
 }
 static void on_3d(fx_widget_t *w, void *ud) {
+    (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;

@@ -789,7 +789,7 @@ int w = fxtk_text_width_size(16, "大字号");   /* 测宽 */
 | 触发 | 行为 |
 |---|---|
 | `fx_repaint()` | 全量重绘 |
-| `fx_repaint_rect(x1,y1,x2,y2)` | 脏区重绘（当前实现提升为全量，保证无残影） |
+| `fx_repaint_rect(x1,y1,x2,y2)` | 脏区局部重绘（真实局部重绘；`FXTK_FULL_REDRAW=1` 可强制整帧） |
 | 控件属性改动（`fx_set_title` 等） | 自动局部重绘 |
 | `anim(1)` 画布 | **每帧**回调 + 重绘 |
 

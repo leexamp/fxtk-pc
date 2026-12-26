@@ -71,7 +71,8 @@ void fxtk_draw_button(fx_widget_t *w)
     /* P5 审美迭代 1/9: 圆角走设计令牌(4 → FX_TOK_RADIUS_M=6, 边缘更柔和);
      * 按下态不再只压暗顶边, 而是整块略压暗 —— 触摸屏上"按没按到"更容易一眼看出。 */
     int r = FX_TOK_RADIUS_BTN;
-    if (r > ch/2) r = ch/2; if (r > cw/2) r = cw/2;
+    if (r > ch/2) r = ch/2;
+    if (r > cw/2) r = cw/2;
     int amt = button_press_amt(w, pr);
     fx_set_color(amt ? btn_mix(w->bg, FX_BLACK, amt) : w->bg);
     fx_fill_rect_round(w->x1, w->y1, w->x2, w->y2, r);
@@ -185,11 +186,13 @@ void fxtk_draw_slider(fx_widget_t *w)
     int h = w->y2 - w->y1 + 1;
     int cy = w->y1 + h / 2;
     int th = h / 4;
-    if (th < FX_TOK_TRACK_H_MIN) th = FX_TOK_TRACK_H_MIN; if (th > FX_TOK_TRACK_H_MAX) th = FX_TOK_TRACK_H_MAX;
+    if (th < FX_TOK_TRACK_H_MIN) th = FX_TOK_TRACK_H_MIN;
+    if (th > FX_TOK_TRACK_H_MAX) th = FX_TOK_TRACK_H_MAX;
     int ty0 = cy - th / 2, ty1 = ty0 + th - 1;
     int rw = w->x2 - w->x1 + 1;
     int kw = h / 2;
-    if (kw < FX_TOK_KNOB_W_MIN) kw = FX_TOK_KNOB_W_MIN; if (kw > FX_TOK_KNOB_W_MAX) kw = FX_TOK_KNOB_W_MAX;
+    if (kw < FX_TOK_KNOB_W_MIN) kw = FX_TOK_KNOB_W_MIN;
+    if (kw > FX_TOK_KNOB_W_MAX) kw = FX_TOK_KNOB_W_MAX;
     int kx = w->x1 + rw * w->value / 100;
     if (kx < w->x1 + kw / 2) kx = w->x1 + kw / 2;
     if (kx > w->x2 - kw / 2) kx = w->x2 - kw / 2;
@@ -259,13 +262,15 @@ void fxtk_draw_progress(fx_widget_t *w)
     int rw = w->x2 - w->x1 + 1;
     int rh = w->y2 - w->y1 + 1;
     int pr = rh / 2;
-    if (pr > FX_TOK_RADIUS_M) pr = FX_TOK_RADIUS_M; if (pr < 2) pr = 2;
+    if (pr > FX_TOK_RADIUS_M) pr = FX_TOK_RADIUS_M;
+    if (pr < 2) pr = 2;
     fx_set_color(w->fg);
     fx_fill_rect_round(w->x1, w->y1, w->x2, w->y2, pr);
     int filled = rw * progress_anim_value(w) / 100;   /* v2.4.3: 动画开启时用缓动值 */
     if (filled > 0) {
         int fr = pr;
-        if (fr > filled / 2) fr = filled / 2; if (fr < 1) fr = 1;
+        if (fr > filled / 2) fr = filled / 2;
+        if (fr < 1) fr = 1;
         fx_set_color(w->bg);
         fx_fill_rect_round(w->x1, w->y1, w->x1 + filled - 1, w->y2, fr);
     }
@@ -292,7 +297,8 @@ void fxtk_draw_checkbox(fx_widget_t *w)
     /* P5 审美迭代 7/9(复选框): 方框由硬直角改圆角(令牌 S), 与输入框/列表同一套语言;
      * 勾选标记仍是两条线(形状本身没问题), 调用次数不变。 */
     int cbr = FX_TOK_RADIUS_S;
-    if (cbr > box / 3) cbr = box / 3; if (cbr < 1) cbr = 1;
+    if (cbr > box / 3) cbr = box / 3;
+    if (cbr < 1) cbr = 1;
     fx_set_color(w->fg);
     fx_draw_rect_round(w->x1, by, w->x1 + box - 1, by + box - 1, cbr);
     if (w->value) {

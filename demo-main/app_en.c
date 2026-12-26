@@ -63,19 +63,20 @@ static long now_ms(void) {
     return ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
-static void on_key(fx_widget_t *w, void *ud) {
+static void on_key(fx_widget_t *w, void *ud) { (void)w;
     int id = (int)(intptr_t)ud;
     s_clicks[id]++;
     char buf[64];
     snprintf(buf, sizeof(buf), "Key %d · total %d presses", id + 1, s_clicks[id]);
     fx_set_title(fx_find("info"), buf);
 }
-static void on_speed(fx_widget_t *w, void *ud) {
+static void on_speed(fx_widget_t *w, void *ud) { (void)ud;
     s_speed = fx_get_value(w);
     fx_set_value(fx_find("speed_bar"), s_speed);
 }
-static void on_wave(fx_widget_t *w, void *ud) { s_wave_on = fx_get_value(w) != 0; }
-static void on_reset(fx_widget_t *w, void *ud) {
+static void on_wave(fx_widget_t *w, void *ud) { (void)ud; s_wave_on = fx_get_value(w) != 0; }
+static void on_reset(fx_widget_t *w, void *ud) { (void)ud;
+    (void)w;
     for (int i = 0; i < 9; i++) s_clicks[i] = 0;
     s_phase = 0;
     fx_set_title(fx_find("info"), "Reset · Try clicking the number keys");
@@ -180,14 +181,16 @@ static void on_zoom(fx_widget_t *w, void *ud) {
     (void)ud;
     s_quad_scale = 0.4f + (float)fx_get_value(w) / 100.0f * 1.6f;
 }
-static void on_spin(fx_widget_t *w, void *ud) { s_spin = fx_get_value(w); }
-static void on_mode(fx_widget_t *w, void *ud) {
+static void on_spin(fx_widget_t *w, void *ud) { (void)ud; s_spin = fx_get_value(w); }
+static void on_mode(fx_widget_t *w, void *ud) { (void)ud;
+    (void)w;
     s_gfx_mode = (s_gfx_mode + 1) % 3;
     const char *m[3] = { "Mode: All", "Mode: Texture", "Mode: Vector" };
     fx_set_title(fx_find("gfx_info"), m[s_gfx_mode]);
 }
 
 static void on_canvas(fx_widget_t *w, void *ud) {
+    (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
@@ -219,7 +222,7 @@ static const int16_t HEX_PTS[12] = {
      40,    0,   20,   29,  -20,   29,
     -40,    0,  -20,  -29,   20,  -29,
 };
-static void on_gfx(fx_widget_t *w, void *ud) {
+static void on_gfx(fx_widget_t *w, void *ud) { (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
@@ -262,23 +265,25 @@ static void on_gfx(fx_widget_t *w, void *ud) {
 }
 
 /* ---------- 3D page: ray marching ---------- */
-static void on_rspeed(fx_widget_t *w, void *ud) { s_rspeed = fx_get_value(w); }
-static void on_rqual(fx_widget_t *w, void *ud) { s_rqual = fx_get_value(w); }
-static void on_oc(fx_widget_t *w, void *ud) {
+static void on_rspeed(fx_widget_t *w, void *ud) { (void)ud; s_rspeed = fx_get_value(w); }
+static void on_rqual(fx_widget_t *w, void *ud) { (void)ud; s_rqual = fx_get_value(w); }
+static void on_oc(fx_widget_t *w, void *ud) { (void)ud;
     s_oc = !s_oc;
     fx_set_title(w, s_oc ? "OC: ON" : "OC: OFF");
 }
-static void on_gpu(fx_widget_t *w, void *ud) {
+static void on_gpu(fx_widget_t *w, void *ud) { (void)ud;
     s_gpu = !s_gpu;
     fx_set_title(w, s_gpu ? "GPU: ON" : "GPU: OFF");
 }
 static void on_3d(fx_widget_t *w, void *ud) {
+    (void)ud;
     int x1, y1, x2, y2;
     fx_widget_rect(w, &x1, &y1, &x2, &y2);
     int cw = x2 - x1 + 1, ch = y2 - y1 + 1;
     int rw = s_oc ? cw : (cw > 640 ? 640 : cw);
     int rh = s_oc ? ch : (ch > 360 ? 360 : ch);
-    if (rw < 16) rw = 16; if (rh < 16) rh = 16;
+    if (rw < 16) rw = 16;
+    if (rh < 16) rh = 16;
     if (!s_rt || s_rt->w != rw || s_rt->h != rh) {
         if (s_rt) fx_image_free(s_rt);
         s_rt = fx_image_create(rw, rh);
@@ -423,8 +428,10 @@ static void on_pt(fx_widget_t *w, void *ud){
     static const uint32_t cols[6]={FX_RED,FX_GREEN,FX_BLUE,FX_YELLOW,FX_CYAN,FX_MAGENTA};
     for(int i=0;i<s_pt_n;i++){ pt_t*p=&s_pt[i];
         p->x+=p->vx*(float)dt*0.06f; p->y+=p->vy*(float)dt*0.06f;
-        if(p->x<0)p->x+=(float)cw; if(p->x>=cw)p->x-=(float)cw;
-        if(p->y<0)p->y+=(float)ch; if(p->y>=ch)p->y-=(float)ch;
+        if(p->x<0)p->x+=(float)cw;
+        if(p->x>=cw)p->x-=(float)cw;
+        if(p->y<0)p->y+=(float)ch;
+        if(p->y>=ch)p->y-=(float)ch;
         int X=(int)p->x>>1, Y=(int)p->y>>1;
         if(X>=0&&X<hw&&Y>=0&&Y<hh) px[Y*hw+X]=cols[p->c]; }
     fx_draw_image(s_ptimg, 0, 0, cw, ch);   /* GPU 2x blit upscale */

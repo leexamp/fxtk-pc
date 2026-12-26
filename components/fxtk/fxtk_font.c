@@ -17,14 +17,18 @@ extern void fxtk_text_blit(void *tex,int x,int y,int w,int h);
 extern void fxtk_put_px(int x, int y, uint32_t c);   /* v2.3.1: 旧声明是 uint16_t, 与定义(fxtk_draw.c uint32_t)类型冲突 UB, LTO 实证 */
 extern void fxtk_put_px_alpha(int x, int y, uint32_t c, int a);   /* v2.5.1(H3) */
 
-#define TEXT_CACHE_SIZE 64   /* 文本贴图缓存上限(v2.3: 256 减到 64, 省内存; 命中不足会自动重建) */
+/* 4 路组相联: 每次查找只比对同组 4 个槽, 不再线性扫描全部槽位; 容量 64 → 512 减少多文本界面抖动 */
+#define TC_SETS 128
+#define TC_WAYS 4
+#define TEXT_CACHE_SIZE (TC_SETS * TC_WAYS)
 typedef struct {
     TTF_Font *font;
-    char *s;         /* v2.5.1(M4): 保存完整字符串(不再用截断的 key) */
+    char *s;         /* 保存完整字符串 */
     fx_color_t fg, bg;
-    uint32_t hash;   /* v2.3: 键哈希, 命中先比哈希再比字符串 (旧: 每次最多 64 次 strcmp) */
+    uint32_t hash;   /* 键哈希, 命中先比哈希再比字符串 */
     int w, h;
     SDL_Texture *tex;
+    uint32_t *argb;  /* 离屏按需分配的像素副本: 仅离屏绘制过的条目保留, 纯上屏条目只占 GPU 纹理 */
     uint32_t age;
 } tc_entry_t;
 static tc_entry_t s_tc[TEXT_CACHE_SIZE];
@@ -43,12 +47,10 @@ static uint32_t tc_keyhash(TTF_Font *f, const char *s, fx_color_t fg, fx_color_t
     return h;
 }
 
-static tc_entry_t *tc_lookup(TTF_Font *font, const char *s, fx_color_t fg, fx_color_t bg)
+static tc_entry_t *tc_lookup(TTF_Font *font, const char *s, fx_color_t fg, fx_color_t bg, uint32_t h)
 {
-    /* v2.3 性能: 先比 32bit 哈希, 只在哈希相同时才构造键串做 strcmp。
-     * 旧实现每次 lookup 都 snprintf + 最多 64 次 strcmp —— 压测下每帧 1276 次文本绘制。 */
-    uint32_t h = tc_keyhash(font, s, fg, bg);
-    for (int i = 0; i < TEXT_CACHE_SIZE; i++) {
+    int base = (int)(h & (TC_SETS - 1)) * TC_WAYS;
+    for (int i = base; i < base + TC_WAYS; i++) {
         if (s_tc[i].s && s_tc[i].hash == h && s_tc[i].font == font &&
             s_tc[i].fg == fg && s_tc[i].bg == bg && strcmp(s_tc[i].s, s) == 0) {
             s_tc[i].age = ++s_tc_clock;
@@ -57,17 +59,19 @@ static tc_entry_t *tc_lookup(TTF_Font *font, const char *s, fx_color_t fg, fx_co
     }
     return NULL;
 }
-static tc_entry_t *tc_evict(void)
+static tc_entry_t *tc_evict(uint32_t h)
 {
-    for (int i = 0; i < TEXT_CACHE_SIZE; i++)
-        if (!s_tc[i].s) return &s_tc[i];
-    int min_i = 0;
-    for (int i = 1; i < TEXT_CACHE_SIZE; i++)
+    int base = (int)(h & (TC_SETS - 1)) * TC_WAYS;
+    int min_i = base;
+    for (int i = base; i < base + TC_WAYS; i++) {
+        if (!s_tc[i].s) { min_i = i; goto found; }
         if (s_tc[i].age < s_tc[min_i].age) min_i = i;
+    }
     free(s_tc[min_i].s);
+    free(s_tc[min_i].argb);
     if (s_tc[min_i].tex) SDL_DestroyTexture(s_tc[min_i].tex);
-    s_tc[min_i].s = NULL;
-    s_tc[min_i].tex = NULL;
+found:
+    memset(&s_tc[min_i], 0, sizeof(s_tc[min_i]));
     return &s_tc[min_i];
 }
 
@@ -89,6 +93,7 @@ static int font_dev_size(int size)
 
 void fxtk_font_init(const char *unused_path, int size)
 {
+    (void)unused_path;
     if (TTF_Init() == -1) {
         printf("TTF_Init failed: %s\n", TTF_GetError());
         return;
@@ -122,16 +127,16 @@ void fxtk_font_init(const char *unused_path, int size)
  * 旧实现 fx_text_width/fxtk_text_width_size 每次都调 TTF_SizeUTF8; 而按钮/标签每帧都要量文字宽度
  * (2816 控件压测下每帧 1276 次), 该耗时在 libSDL2_ttf 内部, gprof 看不到却是大头。
  * 开放寻址哈希表, 查找 ~50ns, 对比 TTF 的微秒级。 */
-#define WC_SIZE 1024
+#define WC_SIZE 4096
+#define WC_PROBES 16
 typedef struct { TTF_Font *f; char *key; uint32_t hash; int w; } wc_entry_t;
 static wc_entry_t s_wc[WC_SIZE];
-static int s_wc_n = 0;
 static void wc_clear(void)
-{ for (int i = 0; i < WC_SIZE; i++) { free(s_wc[i].key); s_wc[i].key = NULL; } s_wc_n = 0; }
+{ for (int i = 0; i < WC_SIZE; i++) { free(s_wc[i].key); s_wc[i].key = NULL; } }
 static int wc_get(TTF_Font *f, const char *s, int *w)
 {
     uint32_t h = str_hash(s, 2166136261u ^ (uint32_t)(uintptr_t)f);
-    for (int i = 0; i < WC_SIZE; i++) {
+    for (int i = 0; i < WC_PROBES; i++) {
         int k = (int)((h + (uint32_t)i) & (WC_SIZE - 1));
         if (!s_wc[k].key) return 0;
         if (s_wc[k].hash == h && s_wc[k].f == f && strcmp(s_wc[k].key, s) == 0) { *w = s_wc[k].w; return 1; }
@@ -140,18 +145,22 @@ static int wc_get(TTF_Font *f, const char *s, int *w)
 }
 static void wc_put(TTF_Font *f, const char *s, int w)
 {
-    if (s_wc_n * 4 >= WC_SIZE * 3) wc_clear();   /* 负载 >75%: 整体重建 (字符串集通常很小) */
+    /* 有界开放寻址 + 满链覆盖首槽: 不再像旧版 75% 满载就全表清空重建导致测量抖动 */
     uint32_t h = str_hash(s, 2166136261u ^ (uint32_t)(uintptr_t)f);
-    for (int i = 0; i < WC_SIZE; i++) {
+    int victim = -1;
+    for (int i = 0; i < WC_PROBES; i++) {
         int k = (int)((h + (uint32_t)i) & (WC_SIZE - 1));
-        if (!s_wc[k].key) {
-            s_wc[k].key = strdup(s);
-            if (!s_wc[k].key) return;
-            s_wc[k].f = f; s_wc[k].hash = h; s_wc[k].w = w; s_wc_n++;
-            return;
-        }
+        if (!s_wc[k].key) { victim = k; break; }
         if (s_wc[k].hash == h && s_wc[k].f == f && strcmp(s_wc[k].key, s) == 0) { s_wc[k].w = w; return; }
     }
+    if (victim < 0) {
+        victim = (int)(h & (WC_SIZE - 1));
+        free(s_wc[victim].key);
+        s_wc[victim].key = NULL;
+    }
+    s_wc[victim].key = strdup(s);
+    if (!s_wc[victim].key) return;
+    s_wc[victim].f = f; s_wc[victim].hash = h; s_wc[victim].w = w;
 }
 
 int fx_text_width(const char *s)
@@ -165,16 +174,54 @@ int fx_text_width(const char *s)
     return w;
 }
 
+static void blit_argb_pixels(const uint32_t *argb, int w, int h, int x, int y)
+{
+    for (int ty = 0; ty < h; ty++)
+        for (int tx = 0; tx < w; tx++) {
+            uint32_t p = argb[ty*w+tx];
+            unsigned a = (p >> 24) & 0xFF;
+            if (!a) continue;
+            uint32_t rgb = (p >> 16) & 0xFFFFFF;
+            if (a >= 255) fxtk_put_px(x+tx, y+ty, rgb);
+            else fxtk_put_px_alpha(x+tx, y+ty, rgb, (int)a);
+        }
+}
+
+static SDL_Texture *make_argb_tex(SDL_Renderer *ren, const uint32_t *argb, int w, int h, int nobg)
+{
+    SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+    if (tex) {
+        SDL_UpdateTexture(tex, NULL, argb, w * 4);
+        SDL_SetTextureBlendMode(tex, nobg ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
+    }
+    return tex;
+}
+
 void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
 {
     if (!g_font || !s) return;
     SDL_Renderer *ren = fxtk_get_sdl_renderer();
     if (!ren) return;
 
-    tc_entry_t *hit = tc_lookup(g_font, s, fg, bg);
-    if (hit && hit->tex && !fxtk_is_offing()) {
+    int offing = fxtk_is_offing();
+    int nobg = (bg == FX_TEXT_NOBG);
+    uint32_t kh = tc_keyhash(g_font, s, fg, bg);
+    tc_entry_t *hit = tc_lookup(g_font, s, fg, bg, kh);
+    if (hit && offing && hit->argb) {
+        blit_argb_pixels(hit->argb, hit->w, hit->h, x, y);
+        return;
+    }
+    if (hit && hit->tex && !offing) {
         fxtk_text_blit(hit->tex, x, y, hit->w, hit->h);   /* 偏移+裁剪 */
         return;
+    }
+    if (hit && hit->argb && !offing) {
+        /* 离屏缓存条目首次上屏: 直接用已有像素建纹理, 不重跑 TTF */
+        hit->tex = make_argb_tex(ren, hit->argb, hit->w, hit->h, nobg);
+        if (hit->tex) {
+            fxtk_text_blit(hit->tex, x, y, hit->w, hit->h);
+            return;
+        }
     }
 
     /* 24bit RGB 直接取通道 */
@@ -190,7 +237,6 @@ void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
     SDL_FreeSurface(surf);
     if (!fmt_surf) return;
 
-    int nobg = (bg == FX_TEXT_NOBG);   /* v2.5.1(H3): 透明底 */
     uint8_t r_bg = (uint8_t)((bg >> 16) & 0xFF);
     uint8_t g_bg = (uint8_t)((bg >> 8) & 0xFF);
     uint8_t b_bg = (uint8_t)(bg & 0xFF);
@@ -201,61 +247,60 @@ void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
     int pitch = fmt_surf->pitch / 4;
 
     uint32_t *argb_buf = (uint32_t *)malloc((size_t)w * h * 4);
-    if (argb_buf) {
-        for (int ty = 0; ty < h; ty++) {
-            for (int tx = 0; tx < w; tx++) {
-                uint32_t p = src_px[ty * pitch + tx];
-                uint8_t alpha = (p >> 24) & 0xFF;
-                uint8_t r = (p >> 16) & 0xFF;
-                uint8_t g = (p >> 8) & 0xFF;
-                uint8_t b = p & 0xFF;
-                if (nobg) {
-                    argb_buf[ty * w + tx] = ((uint32_t)alpha << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
-                } else {
-                    uint8_t fr = (r * alpha + r_bg * (255 - alpha)) / 255;
-                    uint8_t fg_v = (g * alpha + g_bg * (255 - alpha)) / 255;
-                    uint8_t fb = (b * alpha + b_bg * (255 - alpha)) / 255;
-                    argb_buf[ty * w + tx] = 0xFF000000 | ((uint32_t)fr << 16) | ((uint32_t)fg_v << 8) | fb;
-                }
+    if (!argb_buf) { SDL_FreeSurface(fmt_surf); return; }
+    for (int ty = 0; ty < h; ty++) {
+        for (int tx = 0; tx < w; tx++) {
+            uint32_t p = src_px[ty * pitch + tx];
+            uint8_t alpha = (p >> 24) & 0xFF;
+            uint8_t r = (p >> 16) & 0xFF;
+            uint8_t g = (p >> 8) & 0xFF;
+            uint8_t b = p & 0xFF;
+            if (nobg) {
+                argb_buf[ty * w + tx] = ((uint32_t)alpha << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
+            } else {
+                uint8_t fr = (r * alpha + r_bg * (255 - alpha)) / 255;
+                uint8_t fg_v = (g * alpha + g_bg * (255 - alpha)) / 255;
+                uint8_t fb = (b * alpha + b_bg * (255 - alpha)) / 255;
+                argb_buf[ty * w + tx] = 0xFF000000 | ((uint32_t)fr << 16) | ((uint32_t)fg_v << 8) | fb;
             }
         }
     }
     SDL_FreeSurface(fmt_surf);
-    if (fxtk_is_offing() && argb_buf) {   /* 离屏画布(3D): 像素路径 */
-        for (int ty = 0; ty < h; ty++)
-            for (int tx = 0; tx < w; tx++) {
-                uint32_t p = argb_buf[ty*w+tx];
-                unsigned a = (p >> 24) & 0xFF;
-                if (!a) continue;                                     /* v2.5.1(H3) */
-                uint32_t rgb = (p >> 16) & 0xFFFFFF;
-                if (a >= 255) fxtk_put_px(x+tx, y+ty, rgb);
-                else fxtk_put_px_alpha(x+tx, y+ty, rgb, (int)a);      /* 按 alpha 混合, 不再铺色块 */
-            }
+
+    if (hit) {
+        /* 已有 GPU 纹理但首次走离屏: 原地补上 CPU 像素副本供后续离屏复用, 不淘汰原有纹理 */
+        hit->argb = argb_buf;
+        hit->w = w; hit->h = h;
+        hit->age = ++s_tc_clock;
+        blit_argb_pixels(argb_buf, w, h, x, y);
+        return;
+    }
+
+    tc_entry_t *slot = tc_evict(kh);
+    char *scpy = strdup(s);
+    if (!scpy) {
+        if (offing) blit_argb_pixels(argb_buf, w, h, x, y);
+        else { SDL_Texture *t = make_argb_tex(ren, argb_buf, w, h, nobg); if (t) fxtk_text_blit(t, x, y, w, h); if (t) SDL_DestroyTexture(t); }
         free(argb_buf);
         return;
     }
-    SDL_Texture *tex = NULL;
-    if (argb_buf) {
-        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
-        if (tex) {
-            SDL_UpdateTexture(tex, NULL, argb_buf, w * 4);
-            SDL_SetTextureBlendMode(tex, nobg ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE);
-        }
-        free(argb_buf);
-    }
-    if (tex) fxtk_text_blit(tex, x, y, w, h);
-
-    tc_entry_t *slot = tc_evict();
-    if (slot) {
-        slot->font = g_font;
-        slot->s = strdup(s);                       /* v2.5.1(M4): 完整字符串, 不截断 */
-        slot->fg = fg; slot->bg = bg;
-        slot->hash = tc_keyhash(g_font, s, fg, bg);   /* v2.3: 与 lookup 同步维护 */
-        slot->w = w; slot->h = h;
-        slot->tex = tex;
-        slot->age = ++s_tc_clock;
+    slot->font = g_font;
+    slot->s = scpy;
+    slot->fg = fg; slot->bg = bg;
+    slot->hash = kh;
+    slot->w = w; slot->h = h;
+    slot->age = ++s_tc_clock;
+    if (offing) {
+        slot->argb = argb_buf;
+        slot->tex = NULL;
+        blit_argb_pixels(argb_buf, w, h, x, y);
     } else {
-        if (tex) SDL_DestroyTexture(tex);
+        /* 纯上屏字符串不常驻 CPU 像素缓冲, 建完 GPU 纹理即释放 */
+        slot->argb = NULL;
+        slot->tex = make_argb_tex(ren, argb_buf, w, h, nobg);
+        if (!slot->tex) blit_argb_pixels(argb_buf, w, h, x, y);
+        else fxtk_text_blit(slot->tex, x, y, w, h);
+        free(argb_buf);
     }
 }
 
@@ -289,8 +334,9 @@ void fx_draw_text_c_n(int x, int y, const char *s, int n, fx_color_t fg, fx_colo
 static struct { int size; TTF_Font *f; } s_fc[FC_N];
 static void tc_drop_font(TTF_Font *ft)
 { for(int i=0;i<TEXT_CACHE_SIZE;i++) if(s_tc[i].font==ft){ if(s_tc[i].tex)SDL_DestroyTexture(s_tc[i].tex);
-if (s_tc[i].s)free(s_tc[i].s); s_tc[i].tex=NULL;s_tc[i].s=NULL;s_tc[i].fg=s_tc[i].bg=0;s_tc[i].font=NULL;s_tc[i].age=0;s_tc[i].hash=0; }
-  wc_clear();   /* v2.3: 宽度缓存按字体指针索引, 字体销毁后必须失效 (防指针复用读到旧宽度) */ }
+free(s_tc[i].argb); free(s_tc[i].s);
+s_tc[i].tex=NULL;s_tc[i].argb=NULL;s_tc[i].s=NULL;s_tc[i].fg=s_tc[i].bg=0;s_tc[i].font=NULL;s_tc[i].age=0;s_tc[i].hash=0; }
+  wc_clear();   /* 宽度缓存按字体指针索引, 字体销毁后必须失效 (防指针复用读到旧宽度) */ }
 void fxtk_font_set_size(int size)
 {
     TTF_Font *f = (TTF_Font *)fxtk_font_size(size);
@@ -309,7 +355,8 @@ void *fxtk_font_size(int size)
     int slot=-1; 
     for(int k=0;k<FC_N;k++) if(!s_fc[k].f){slot=k;break;}
     if(slot<0){ slot=0;
-    if (s_fc[0].f!=g_font){ tc_drop_font(s_fc[0].f); TTF_CloseFont(s_fc[0].f); } s_fc[0].f=NULL; s_fc[0].size=0; }   /* 别关正在用的 g_font, 防 use-after-free */
+    if (s_fc[0].f!=g_font){ tc_drop_font(s_fc[0].f); TTF_CloseFont(s_fc[0].f); }
+    s_fc[0].f=NULL; s_fc[0].size=0; }   /* 别关正在用的 g_font, 防 use-after-free */
     s_fc[slot].f=f; s_fc[slot].size=size;
     return f;
 }

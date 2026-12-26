@@ -20,7 +20,7 @@ static fx_image_t *s_pbuf = NULL;
 static fx_color_t s_brush = FX_RED;
 static int s_px = -1, s_py = -1;
 
-static void on_brush(fx_widget_t *w, void *ud) { s_brush = (fx_color_t)(intptr_t)ud; }
+static void on_brush(fx_widget_t *w, void *ud) { (void)w; s_brush = (fx_color_t)(intptr_t)ud; }
 static void on_clear(fx_widget_t *w, void *ud) {
     (void)w; (void)ud;
     if (s_pbuf) for (int i = 0; i < s_pbuf->w * s_pbuf->h; i++) s_pbuf->px[i] = FX_WHITE;
@@ -79,12 +79,12 @@ static void on_keys_view(fx_widget_t *w, void *ud) {
     int mx, my, mp; fx_touch_state(&mx, &my, &mp);
 
     /* 最近事件日志: 环形缓冲, 只在内容变化时入队 */
-    static char s_log[18][64];
+    static char s_log[18][128];
     static int s_log_n = 0, s_have = 0, s_frm = 0;
     s_frm++;
     static fx_keyev_t s_prev_key;
     static int s_prev_mx = -9999, s_prev_my = -9999, s_prev_mp = -1;
-    char ev[64];
+    char ev[96];
     int dirty = 0;
     if (s_have && (k.key != s_prev_key.key || k.utf8[0] != s_prev_key.utf8[0])) {
         if (k.utf8[0]) snprintf(ev, sizeof(ev), "按键  「%s」", k.utf8);
@@ -111,7 +111,7 @@ static void on_keys_view(fx_widget_t *w, void *ud) {
     /* 状态卡 */
     int cardw = (cw - 34) / 2;
     const char *ttl[2] = { "键盘", "鼠标" };
-    char val[2][64];
+    char val[2][80];
     if (k.utf8[0] || k.key) snprintf(val[0], sizeof(val[0]), "%s%s", k.utf8[0] ? "字符 " : "键码 ", k.utf8[0] ? k.utf8 : "");
     else snprintf(val[0], sizeof(val[0]), "等待输入…");
     if (k.utf8[0] == 0 && k.key) snprintf(val[0], sizeof(val[0]), "键码 %d", (int)k.key);
@@ -126,7 +126,8 @@ static void on_keys_view(fx_widget_t *w, void *ud) {
 
     /* 事件日志面板(交替行色, 最新的在最下面) */
     int ly0 = 102, lh = 18, rows = (ch - ly0 - 34) / lh;
-    if (rows < 1) rows = 1; if (rows > 18) rows = 18;
+    if (rows < 1) rows = 1;
+    if (rows > 18) rows = 18;
     if (rows > 0) {
         fx_set_color(CARD); fx_fill_rect_round(10, ly0 - 6, cw - 11, ly0 - 6 + rows * lh + 22, 6);
         fx_set_color(LINE);  fx_draw_rect_round(10, ly0 - 6, cw - 11, ly0 - 6 + rows * lh + 22, 6);
@@ -275,7 +276,7 @@ static void on_scroll_view(fx_widget_t *w, void *ud) {
     for (int i = first; i < 60; i++) {
         int y = i * row_h - off;
         if (y > ch) break;
-        char t[40]; snprintf(t, sizeof(t), "第 %d 行内容 (滚轮/拖动翻我)", i + 1);
+        char t[64]; snprintf(t, sizeof(t), "第 %d 行内容 (滚轮/拖动翻我)", i + 1);
         if (i & 1) {
             fx_set_color(FX_RGB(33, 150, 243));
             fx_fill_rect(10, y + 4, cw - 20, y + row_h - 6);
@@ -404,7 +405,9 @@ static void on_fs_view(fx_widget_t*w,void*ud){ (void)w;(void)ud;
         char tip[160]; snprintf(tip,sizeof(tip),"%s  |  %lld B  |  %s", s_ent[s_hov].name, s_ent[s_hov].size, s_ent[s_hov].date);
         int twd=(fx_text_width(tip)+12<cw-4)?(fx_text_width(tip)+12):(cw-4); int tX=lx+10; int tY=ly+12;
         if(tX+twd>cw)tX=cw-twd-2;
-        if(tX<2)tX=2; if(tY+19>ch)tY=ch-19; if(tY<2)tY=2;   /* 跟鼠标, 窗口内 */
+        if(tX<2)tX=2;
+        if(tY+19>ch)tY=ch-19;
+        if(tY<2)tY=2;   /* 跟鼠标, 窗口内 */
         fx_set_color(FX_RGB(40,40,40)); fx_fill_rect(tX,tY,tX+twd-1,tY+19);
         fx_set_color(FX_WHITE); fx_draw_text_c(tX+5,tY+3,tip,FX_WHITE,FX_RGB(40,40,40));
     }

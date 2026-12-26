@@ -253,7 +253,7 @@ static int sv_numlist(const char *s, int len, float *out, int maxn)
         if (p >= end) break;
         char *e;
         float v = strtof(p, &e);
-        if (e == p) break;
+        if (e == p || e > end) break;
         out[n++] = v;
         p = e;
     }
@@ -344,7 +344,7 @@ static void sv_path(struct fx_svg *d, const char *dstr, int dlen,
             while (q < end && cnt < want) {
                 while (q < end && (isspace((unsigned char)*q) || *q == ',')) q++;
                 if (q >= end) break;
-                char *e2; strtof(q, &e2); if (e2 == q) break; q = e2; cnt++;
+                char *e2; strtof(q, &e2); if (e2 == q || e2 > end) break; q = e2; cnt++;
             }
             p = q;
         }
@@ -506,7 +506,7 @@ fx_svg_t *fx_svg_parse(const char *text)
                             if (ry < 0) ry = rx;
                             if (rx > 0 || ry > 0) {
                                 s->kind = SV_SH_ROUNDRECT;
-                                s->rx = ry = (rx > 0 ? rx : ry) * sc;
+                                s->rx = (rx > 0 ? rx : ry) * sc;
                                 s->ry = s->rx;
                             } else s->kind = SV_SH_RECT;
                             s->native = 1;

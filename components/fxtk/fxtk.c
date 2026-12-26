@@ -15,8 +15,6 @@
 #include <unistd.h>        /* v2.5.5: access() 扫描 /sys/class/input */
 #endif
 
-static const char *TAG = "fxtk";
-
 fx_widget_t s_root;
 /* v2.5.2: 多窗口各自一棵控件树。缺省仍指向 &s_root(单窗口行为不变)。 */
 static fx_widget_t *s_act_root = &s_root;
@@ -214,8 +212,8 @@ typedef struct {
 #endif
 static fx_scroll_state_t s_scroll_pool[FX_MAX_SCROLL_STATES];
 /* v2.4.3: 控件池"高水位"。fxtk_alloc 线性找空槽 → 存活控件总是集中在前面,
- * 所以任何"遍历存活控件"的地方都应只扫到 high, 而不是扫满 FX_MAX_WIDGETS(PC 上 16384)。
- * 动画的每帧扫描就靠它把开销从 16384 次比较降到与存活数同阶。 */
+ * 所以任何"遍历存活控件"的地方都应只扫到 high, 而不是扫满 FX_MAX_WIDGETS(PC 默认 8192)。
+ * 动画的每帧扫描就靠它把开销从 8192 次比较降到与存活数同阶。 */
 static int s_pool_high = 0;   /* v2.3.1: unlink_free/fx_init 也要清它, 故随 typedef 前移至此 */
 static fx_scroll_state_t *scroll_state(fx_widget_t *w);
 static void scroll_drag_to(fx_widget_t *w, int y);
@@ -390,8 +388,10 @@ static int parse_xy(const char *s, int16_t *a, int16_t *b)
     }
     if (x < -32768 || x > 32767 || y < -32768 || y > 32767) {
         fx_log(FX_LOG_WARN, "pixel(): 坐标 \"%s\" 超出设计稿 int16 范围, 已钳制到 [-32768,32767]", s);
-        if (x < -32768) x = -32768; if (x >  32767) x =  32767;
-        if (y < -32768) y = -32768; if (y >  32767) y =  32767;
+        if (x < -32768) x = -32768;
+        if (x >  32767) x =  32767;
+        if (y < -32768) y = -32768;
+        if (y >  32767) y =  32767;
     }
     *a = (int16_t)x; *b = (int16_t)y; return 1;
 }
@@ -505,7 +505,8 @@ fx_widget_t *fx_widget_new_impl(int type, fx_attr_t attrs[])
         w->caret = w->anchor = (int)strlen(w->text_buf ? w->text_buf : "");
     }
     if (type == FX_W_TAB) { int n=1; 
-    for(const char *p=w->title; *p; p++) if (*p==',') n++; w->lines=(int16_t)n; }
+    for(const char *p=w->title; *p; p++) { if (*p==',') n++; }
+    w->lines=(int16_t)n; }
     /* 增量布局: 只算新控件自身 (坐标与兄弟无关), 不再全树重排 */
     layout_one(w);
     if (type == FX_W_CANVAS && (w->flags & FX_F_ANIM)) s_anim_canvas_hint = 1;
@@ -514,7 +515,9 @@ fx_widget_t *fx_widget_new_impl(int type, fx_attr_t attrs[])
         else fx_layout();   /* 悬案超容量: 退回全量兜底 (layout_children 会重解析全部) */
     }
     grid_pending_resolve();   /* 新建的也许正是别人等的 grid */
-    fx_repaint();
+    /* 网格或存在悬案 grid 子件时位置可能牵连其它控件, 退回整帧; 普通新增控件只标脏自身矩形 */
+    if (type == FX_W_GRID || s_grid_pending_n > 0) fx_repaint();
+    else fx_repaint_rect(w->x1, w->y1, w->x2, w->y2);
     if (type == FX_W_CANVAS && fxtk_aa()) fx_canvas_enable_buf(w);   /* v2.2: 开抗锯齿的画布自动离屏, 以便边缘混合 */
     return w;
 }
@@ -584,7 +587,8 @@ void fx_set_fit(fx_widget_t *w,int on){ if(!w)return;
 if (on)w->flags|=FX_F_FIT; else w->flags&=~FX_F_FIT; fx_layout(); }
 int fxtk_max_scale1000(void){return s_maxscale1000;}
 void fx_set_max_scale(float f){ if(f<0.5f)f=0.5f;
-if (f>8)f=8; s_maxscale1000=(int)(f*1000); fx_layout(); }
+if (f>8)f=8;
+s_maxscale1000=(int)(f*1000); fx_layout(); }
 
 /* ================= 设计稿坐标空间 (v2.5.3) =================
  * pixel("x1,y1","x2,y2") 里的数是设计稿坐标, 不是设备像素: 框架按设计稿尺寸把它等比缩放到窗口。
@@ -731,9 +735,10 @@ static fx_widget_t *hit_test(fx_widget_t *w, int x, int y)
             if (c->page==w->value && (c->flags & FX_F_VISIBLE)) r = hit_test(c, x, y);
         return r;
     }
-    for (fx_widget_t *c=w->child; c && !r; c=c->sibling)
+    for (fx_widget_t *c=w->child; c && !r; c=c->sibling) {
         if (c->flags & FX_F_VISIBLE) r = hit_test(c, x, y);
-        if (r) return r;
+    }
+    if (r) return r;
         if (!(w->flags & FX_F_VISIBLE) || w==s_act_root) return NULL;
         if (w->type==FX_W_GRID || w->type==FX_W_PANEL || w->type==FX_W_SCROLL) return NULL;
         if (x>=w->x1 && x<=w->x2 && y>=w->y1 && y<=w->y2) return w;
@@ -751,7 +756,8 @@ void fx_touch_press(int x, int y)
     if(s_ctx_open&&s_ctxpop){ int x1,y1,x2,y2; fx_widget_rect(s_ctxpop,&x1,&y1,&x2,&y2);
     if (x>=x1&&x<=x2&&y>=y1&&y<=y2){ int rh=(y2-y1)/5; int idx=(y-y1)/rh;
     if (idx<0)idx=0;
-    if (idx>4)idx=4; ctx_do(idx); } else { fx_set_visible(s_ctxpop,0); s_ctx_open=0; fx_repaint(); }
+    if (idx>4)idx=4;
+    ctx_do(idx); } else { fx_set_visible(s_ctxpop,0); s_ctx_open=0; fx_repaint(); }
       return; }
 
     s_pressed = hit_test(s_act_root, x, y);
@@ -966,8 +972,10 @@ static void draw_widget_inner(fx_widget_t *w, int cx1, int cy1, int cx2, int cy2
                  * 之前在外面 fx_set_clip 会被它覆盖, 所以换页过渡一直看不到效果。
                  * v2.5.6: 再与传入裁剪求交 —— 脏区局部重绘时若重置成 tab 整 rect, 脏区外的兄弟控件
                  * 也会被重画却没有背景擦除, AA 文字逐帧叠加变深。整帧重绘 cx 为全屏, 求交无副作用。 */
-                if (c1 < cx1) c1 = cx1; if (c2 < cy1) c2 = cy1;
-                if (c3 > cx2) c3 = cx2; if (c4 > cy2) c4 = cy2;
+                if (c1 < cx1) c1 = cx1;
+                if (c2 < cy1) c2 = cy1;
+                if (c3 > cx2) c3 = cx2;
+                if (c4 > cy2) c4 = cy2;
                 for (fx_widget_t *c=w->child; c; c=c->sibling) if (c->page==w->value) draw_widget(c, c1, c2, c3, c4);
             }
             return;
@@ -1155,7 +1163,8 @@ void fx_poll(void)
     if (rx+mw>fx_width())rx=fx_width()-mw;
     if (ry+mh>fx_height())ry=fx_height()-mh;
     if (rx<0)rx=0;
-    if (ry<0)ry=0; fx_widget_set_rect(s_ctxpop,rx,ry,rx+mw,ry+mh); fx_set_visible(s_ctxpop,0); } else { fx_set_visible(s_ctxpop,0); s_ctx_open=0; } fx_repaint(); } }
+    if (ry<0)ry=0;
+    fx_widget_set_rect(s_ctxpop,rx,ry,rx+mw,ry+mh); fx_set_visible(s_ctxpop,0); } else { fx_set_visible(s_ctxpop,0); s_ctx_open=0; } fx_repaint(); } }
     if (s_drv->key_read) {
         fx_keyev_t ev;
         while (s_drv->key_read(&ev)) {
@@ -1168,7 +1177,8 @@ void fx_poll(void)
                     else if (c=='l' && !ro) { if(s_focus->text_buf) s_focus->text_buf[0]=0; s_focus->caret=0; s_focus->anchor=0; }   /* Ctrl+L 清空 (v2.3.1: 只读时禁止) */
                     else if (c=='c'||c=='x') {
                         if (te_sel(s_focus,&a,&b) && s_drv->clip_set) { static char cb[4096]; int n=b-a;
-                        if (n>4095)n=4095; memcpy(cb,s_focus->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb); }
+                        if (n>4095)n=4095;
+                        memcpy(cb,s_focus->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb); }
                         if (c=='x' && !ro && te_sel(s_focus,&a,&b)) te_del_range2(s_focus,a,b);   /* v2.3.1: 只读时禁止剪切删除 */
                     }
                     else if (c=='v' && !ro && s_drv->clip_get) te_insert(s_focus,s_drv->clip_get());   /* v2.5.1(H1): 只读禁止粘贴 */
@@ -1181,7 +1191,8 @@ void fx_poll(void)
                 else if (ev.key==FX_KEY_DELETE&&!ro) { int a,b;
                 if (te_sel(s_focus,&a,&b))te_del_range2(s_focus,a,b); else te_del_range2(s_focus,s_focus->caret,te_next_off(s_focus->text_buf,s_focus->caret)); }
                 else if (ev.key==FX_KEY_UP||ev.key==FX_KEY_DOWN) { te_move_vert(s_focus, ev.key==FX_KEY_UP?-1:1);
-                if (!(ev.mod&2)) s_focus->anchor=s_focus->caret; te_caret_scroll(s_focus); }
+                if (!(ev.mod&2)) s_focus->anchor=s_focus->caret;
+                te_caret_scroll(s_focus); }
                 else if (ev.key==FX_KEY_HOME) { s_focus->caret=0; s_focus->anchor=0; }
                 else if (ev.key==FX_KEY_END) { s_focus->caret=te_len(s_focus); s_focus->anchor=s_focus->caret; }
                 te_caret_scroll(s_focus);
@@ -1237,26 +1248,62 @@ void fx_repaint_rect(int x1,int y1,int x2,int y2)
     if (force_full < 0) force_full = getenv("FXTK_FULL_REDRAW") != NULL;
     if (force_full) { fx_repaint(); return; }
     if (!s_drv) return;
+    /* s_full 已安排下一帧整屏重绘, 无需再合并脏矩形 (旧版会继续收集并反复溢出触发 fx_repaint) */
+    if (s_full) return;
     if (x1<0)x1=0;
     if (y1<0)y1=0;
     if (x2>=s_drv->width)x2=s_drv->width-1;
     if (y2>=s_drv->height)y2=s_drv->height-1;
     if (x1>x2||y1>y2) return;
-    int merged=1;
-    while (merged) { merged=0;
-        for (int i=0;i<s_dirty_n;i++) if (x1<=s_dirty[i][2]&&s_dirty[i][0]<=x2&&y1<=s_dirty[i][3]&&s_dirty[i][1]<=y2) {
-            if (x1<s_dirty[i][0])s_dirty[i][0]=x1;
-            if (y1<s_dirty[i][1])s_dirty[i][1]=y1;
-            if (x2>s_dirty[i][2])s_dirty[i][2]=x2;
-            if (y2>s_dirty[i][3])s_dirty[i][3]=y2;
-            x1=s_dirty[i][0];y1=s_dirty[i][1];x2=s_dirty[i][2];y2=s_dirty[i][3];
-            s_dirty[i][0]=s_dirty[s_dirty_n-1][0];s_dirty[i][1]=s_dirty[s_dirty_n-1][1];
-            s_dirty[i][2]=s_dirty[s_dirty_n-1][2];s_dirty[i][3]=s_dirty[s_dirty_n-1][3];
-            s_dirty_n--; i--; merged=1;
+    s_repaint = 1;
+    /* 已被现有脏矩形完整覆盖: 直接返回, 不做无意义的删除-重插与合并循环 */
+    for (int i=0;i<s_dirty_n;i++)
+        if (x1>=s_dirty[i][0] && y1>=s_dirty[i][1] && x2<=s_dirty[i][2] && y2<=s_dirty[i][3]) return;
+
+    /* 合并相交矩形 (每次合并减少一个槽, 必在有限步内收敛; 保持 s_dirty 两两不交) */
+    for (int i=0;i<s_dirty_n;i++) {
+        if (x1<=s_dirty[i][2]&&s_dirty[i][0]<=x2&&y1<=s_dirty[i][3]&&s_dirty[i][1]<=y2) {
+            if (s_dirty[i][0]<x1)x1=s_dirty[i][0];
+            if (s_dirty[i][1]<y1)y1=s_dirty[i][1];
+            if (s_dirty[i][2]>x2)x2=s_dirty[i][2];
+            if (s_dirty[i][3]>y2)y2=s_dirty[i][3];
+            s_dirty_n--;
+            s_dirty[i][0]=s_dirty[s_dirty_n][0];s_dirty[i][1]=s_dirty[s_dirty_n][1];
+            s_dirty[i][2]=s_dirty[s_dirty_n][2];s_dirty[i][3]=s_dirty[s_dirty_n][3];
+            i--;
         }
     }
-    if (s_dirty_n<FX_DIRTY_MAX) { s_dirty[s_dirty_n][0]=x1;s_dirty[s_dirty_n][1]=y1;s_dirty[s_dirty_n][2]=x2;s_dirty[s_dirty_n][3]=y2;s_dirty_n++;s_repaint=1; }
-    else fx_repaint();
+    if (s_dirty_n<FX_DIRTY_MAX) {
+        s_dirty[s_dirty_n][0]=x1;s_dirty[s_dirty_n][1]=y1;s_dirty[s_dirty_n][2]=x2;s_dirty[s_dirty_n][3]=y2;s_dirty_n++;
+        return;
+    }
+    /* 槽满: 并入外扩面积最小的现有脏矩形 (并保持两两不交), 不退化成整屏清空重绘 */
+    long best_grow = -1; int bi = 0;
+    for (int i=0;i<s_dirty_n;i++) {
+        long ux1=x1<s_dirty[i][0]?x1:s_dirty[i][0], uy1=y1<s_dirty[i][1]?y1:s_dirty[i][1];
+        long ux2=x2>s_dirty[i][2]?x2:s_dirty[i][2], uy2=y2>s_dirty[i][3]?y2:s_dirty[i][3];
+        long grow=(ux2-ux1+1)*(uy2-uy1+1) - (long)(s_dirty[i][2]-s_dirty[i][0]+1)*(s_dirty[i][3]-s_dirty[i][1]+1);
+        if (best_grow<0 || grow<best_grow) { best_grow=grow; bi=i; }
+    }
+    if (s_dirty[bi][0]<x1)x1=s_dirty[bi][0];
+    if (s_dirty[bi][1]<y1)y1=s_dirty[bi][1];
+    if (s_dirty[bi][2]>x2)x2=s_dirty[bi][2];
+    if (s_dirty[bi][3]>y2)y2=s_dirty[bi][3];
+    s_dirty[bi][0]=x1;s_dirty[bi][1]=y1;s_dirty[bi][2]=x2;s_dirty[bi][3]=y2;
+    for (int i=0;i<s_dirty_n;i++) {
+        for (int j=i+1;j<s_dirty_n;) {
+            if (s_dirty[i][0]<=s_dirty[j][2]&&s_dirty[j][0]<=s_dirty[i][2]&&
+                s_dirty[i][1]<=s_dirty[j][3]&&s_dirty[j][1]<=s_dirty[i][3]) {
+                if (s_dirty[j][0]<s_dirty[i][0])s_dirty[i][0]=s_dirty[j][0];
+                if (s_dirty[j][1]<s_dirty[i][1])s_dirty[i][1]=s_dirty[j][1];
+                if (s_dirty[j][2]>s_dirty[i][2])s_dirty[i][2]=s_dirty[j][2];
+                if (s_dirty[j][3]>s_dirty[i][3])s_dirty[i][3]=s_dirty[j][3];
+                s_dirty_n--;
+                s_dirty[j][0]=s_dirty[s_dirty_n][0];s_dirty[j][1]=s_dirty[s_dirty_n][1];
+                s_dirty[j][2]=s_dirty[s_dirty_n][2];s_dirty[j][3]=s_dirty[s_dirty_n][3];
+            } else j++;
+        }
+    }
 }
 void fx_set_bg(fx_color_t c){s_bg=c;s_root.bg=c;fx_repaint();}
 
@@ -1337,7 +1384,8 @@ fx_color_t fx_get_bg(void){return s_bg;}
 /* ================= TEXTEDIT 内核 ================= */
 static int te_next(const char *s,int i){ unsigned char c=(unsigned char)s[i]; int l=1;
 if (c>=0xF0)l=4; else if(c>=0xE0)l=3; else if(c>=0xC0)l=2; i+=l; 
-while(((unsigned char)s[i]&0xC0)==0x80)i++; return i; }
+while(((unsigned char)s[i]&0xC0)==0x80)i++;
+return i; }
 static void te_caret_scroll(fx_widget_t *w){
     const char *txt=w->text_buf?w->text_buf:w->title;
     int len=(int)strlen(txt);
@@ -1362,11 +1410,15 @@ static void te_caret_scroll(fx_widget_t *w){
 
 /* v2.5.2: s_ctxpop/s_ctx_te/s_ctx_root 已提前声明在文件顶部 (root_select 要用) */
 static void ctx_do(int idx){ fx_widget_t *w=s_ctx_te;
-if (!w)return; int a,b; int ro=(w->flags&FX_F_READONLY);
+if (!w)return;
+int a,b; int ro=(w->flags&FX_F_READONLY);
 if (idx==0){ if(te_sel(w,&a,&b)&&s_drv->clip_set){ static char cb[4096]; int n=b-a;
-if (n>4095)n=4095; memcpy(cb,w->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb); } }
+if (n>4095)n=4095;
+memcpy(cb,w->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb); } }
   else if(idx==1){ if(!ro&&te_sel(w,&a,&b)){ if(s_drv->clip_set){ static char cb[4096]; int n=b-a;
-  if (n>4095)n=4095; memcpy(cb,w->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb);} te_del_range2(w,a,b); } }
+  if (n>4095)n=4095;
+  memcpy(cb,w->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(cb);}
+  te_del_range2(w,a,b); } }
   else if(idx==2){ if(!ro&&s_drv->clip_get) te_insert(w,s_drv->clip_get()); }
   else if(idx==3){ w->anchor=0; w->caret=te_len(w); }
   else if(idx==4){ if(!ro&&w->text_buf){ w->text_buf[0]=0; w->caret=0; w->anchor=0; } }
@@ -1374,6 +1426,7 @@ if (n>4095)n=4095; memcpy(cb,w->text_buf+a,(size_t)n); cb[n]=0; s_drv->clip_set(
 }
 static const char *s_ctx_items[5]={"复制","剪切","粘贴","全选","清空"};
 static void ctx_draw(fx_widget_t*w,void*ud){
+  (void)ud;
   int x1=0,y1=0,x2=0,y2=0; fx_widget_rect(w,&x1,&y1,&x2,&y2); int cw=x2-x1,ch=y2-y1,rh=ch/5;
   fx_set_color(FX_WHITE); fx_fill_rect(0,0,cw-1,ch-1);
   fx_set_color(FX_GRAY); fx_draw_rect(0,0,cw-1,ch-1);
@@ -1382,9 +1435,11 @@ static void ctx_draw(fx_widget_t*w,void*ud){
 }
 #define TE_ISW(b) (((unsigned char)(b))>=0x80 || ((b)>='a'&&(b)<='z')||((b)>='A'&&(b)<='Z')||((b)>='0'&&(b)<='9')||(b)=='_')
 static int te_word_start(const char*s,int i){ while(i>0&&!TE_ISW(s[i-1]))i--; 
-while(i>0&&TE_ISW(s[i-1]))i--; return i; }
+while(i>0&&TE_ISW(s[i-1]))i--;
+return i; }
 static int te_word_end(const char*s,int i){ while(s[i]&&!TE_ISW(s[i]))i++; 
-while(s[i]&&TE_ISW(s[i]))i++; return i; }
+while(s[i]&&TE_ISW(s[i]))i++;
+return i; }
 static int te_para_start(const char*s,int i){ while(i>0&&s[i-1]!='\n')i--; return i; }
 static int te_para_end(const char*s,int i){ while(s[i]&&s[i]!='\n')i++; return i; }
 static void te_sel_para(fx_widget_t*w){ const char*s=w->text_buf?w->text_buf:""; int a=te_para_start(s,w->caret); w->anchor=a; w->caret=te_para_end(s,w->caret); }
@@ -1406,7 +1461,8 @@ static int te_next_off(const char *s,int off){ if(!s)return 0; int len=(int)strl
 static int te_sel(fx_widget_t *w,int *a,int *b){int x=w->caret,y=w->anchor;
 if (x>y){int t=x;x=y;y=t;}*a=x;*b=y;return y>x;}
 static void te_del_range2(fx_widget_t *w,int a,int b){char *s=w->text_buf;
-if (!s||a>=b)return;int len=(int)strlen(s);memmove(s+a,s+b,(size_t)(len-b)+1);w->caret=a;w->anchor=a;}
+if (!s||a>=b)return;
+int len=(int)strlen(s);memmove(s+a,s+b,(size_t)(len-b)+1);w->caret=a;w->anchor=a;}
 static void te_insert(fx_widget_t *w,const char *utf8)
 {
     char *s=w->text_buf;
@@ -1465,7 +1521,8 @@ static void te_caret_from_xy(fx_widget_t *w,int x,int y)
     if (L>=nl)L=nl-1;
     int rel=x-(w->x1+6), i=st[L]; acc=0;
     while(i<se[L]){ int j=te_next_off(s,i); int cw=fx_text_width_n(s+i,j-i);
-    if (rel<=acc+cw/2)break; acc+=cw;i=j; }
+    if (rel<=acc+cw/2)break;
+    acc+=cw;i=j; }
     w->caret=i;
 }
 /* v2.5.5: 滚动条拖拽统一走同一套几何(与 scrollbar_draw_abs 完全一致),
@@ -1492,7 +1549,8 @@ static void scroll_drag_to(fx_widget_t *w,int y)
 }
 const char *fx_textedit_get(fx_widget_t *w){return (w&&w->text_buf)?w->text_buf:(w?w->title:"");}
 void fx_textedit_clear(fx_widget_t *w){ if(!w)return;
-if (w->text_buf)w->text_buf[0]=0; w->caret=0;w->anchor=0; fx_repaint_rect(w->x1,w->y1,w->x2,w->y2); }
+if (w->text_buf)w->text_buf[0]=0;
+w->caret=0;w->anchor=0; fx_repaint_rect(w->x1,w->y1,w->x2,w->y2); }
 
 /* ================= 桌面扩展 API ================= */
 void fx_set_focus(fx_widget_t *w){ s_focus=w;
@@ -1507,7 +1565,8 @@ fx_widget_t *fx_pressed(void){return s_pressed;}
 void fx_set_image(fx_widget_t *w,fx_image_t *img){ if(!w)return; w->img=img; fx_repaint_rect(w->x1,w->y1,w->x2,w->y2); }
 void fx_image_set_zoom(fx_widget_t *w,int p){ if(!w||w->type!=FX_W_IMAGE)return;
 if (p<10)p=10;
-if (p>400)p=400; w->value=(int16_t)p; fx_repaint_rect(w->x1,w->y1,w->x2,w->y2); }
+if (p>400)p=400;
+w->value=(int16_t)p; fx_repaint_rect(w->x1,w->y1,w->x2,w->y2); }
 void fx_widget_set_rect(fx_widget_t *w,int x1,int y1,int x2,int y2)
 {
     if (!w) return;

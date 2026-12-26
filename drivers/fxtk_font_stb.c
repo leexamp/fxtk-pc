@@ -19,6 +19,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32) && !defined(ESP_PLATFORM)
+  #include <sys/mman.h>
+  #include <sys/stat.h>
+  #include <fcntl.h>
+  #include <unistd.h>
+#endif
 
 /* 框架钩子 (fxtk_draw.c 提供) */
 extern int  fxtk_is_offing(void);
@@ -36,7 +42,7 @@ typedef struct {
     int size;
     int ok;
     stbtt_fontinfo info;
-    unsigned char *data;      /* TTF 文件内容 (常驻) */
+    unsigned char *data;      /* 指向全字号共享的字体文件数据 (只读, 不归本槽所有) */
     float scale;
     int ascent, descent, linegap;
     adv_ent_t adv_cache[ADV_CACHE];   /* 未缩放字形 advance (font units), 随字号槽 memset 失效 */
@@ -63,11 +69,13 @@ static int font_dev_size(int size)
 
 typedef struct {
     font_t *f;
-    char   *key;
+    uint64_t hash;
     uint32_t age;
     int w, h;
     fxtk_sokol_tex_t tex;
-    unsigned char *px;        /* RGBA, 离屏路径用 */
+    unsigned char *px;        /* 离屏路径用紧凑像素: bpp=1 存 alpha(nobg), bpp=3 存 RGB(非透明底) */
+    fx_color_t fg;            /* bpp=1 时的前景色 */
+    uint8_t bpp;
 } tc_t;
 static tc_t   s_tc[TC_MAX];
 static uint32_t s_clock = 0;
@@ -87,6 +95,29 @@ static const char *default_font_paths[] = {
     NULL
 };
 
+/* 全字号共享同一份字体文件数据: stb_truetype 的 fontinfo 各自持有指针但共享底层字节。
+ * POSIX 优先只读 mmap 文件 —— 未访问的字表页不进入物理内存, 内核内存紧张时可直接回收干净页;
+ * mmap 不可用回退 fx_file_read。0 号槽永不淘汰, 该缓冲随进程生命周期常驻, 各槽均不得 free。 */
+static void *s_font_data = NULL;
+
+static void *load_font_shared(const char *path, int *out_sz)
+{
+#if !defined(_WIN32) && !defined(ESP_PLATFORM)
+    int fd = open(path, O_RDONLY);
+    if (fd >= 0) {
+        struct stat st;
+        if (fstat(fd, &st) == 0 && st.st_size > 0 && st.st_size < 2147483647LL) {
+            void *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+            close(fd);
+            if (m != MAP_FAILED) { *out_sz = (int)st.st_size; return m; }
+        } else {
+            close(fd);
+        }
+    }
+#endif
+    return fx_file_read(path, out_sz);
+}
+
 void fxtk_font_init(const char *unused_path, int size)
 {
     (void)unused_path;
@@ -100,14 +131,15 @@ void fxtk_font_init(const char *unused_path, int size)
 
     for (int i = 0; i < n; i++) {
         int sz = 0;
-        void *data = fx_file_read(try_list[i], &sz);
-        if (!data || sz <= 0) { fx_file_free(data); continue; }
+        void *data = load_font_shared(try_list[i], &sz);
+        if (!data || sz <= 0) continue;
         snprintf(s_path, sizeof(s_path), "%s", try_list[i]);
         /* 首个字号在此加载, 后续字号复用同一份数据 */
         font_t *f = &s_fonts[0];
         s_cur_size = size;                 /* 逻辑字号 (font_dev_size 的缺省值) */
         int devsz = font_dev_size(size);   /* 设备字号 = 逻辑 × dpi */
-        f->data = (unsigned char *)data;
+        s_font_data = data;
+        f->data = (unsigned char *)s_font_data;
         f->ok = stbtt_InitFont(&f->info, f->data, stbtt_GetFontOffsetForIndex(f->data, 0));
         f->size = devsz;
         f->scale = f->ok ? /* v2.4.1: 字号语义对齐 SDL_ttf —— SDL_ttf 的 size 是【EM 大小】,
@@ -120,7 +152,8 @@ void fxtk_font_init(const char *unused_path, int size)
             fx_log(FX_LOG_INFO, "[font-stb] %s (size=%d, ascent=%d)", s_path, devsz, f->ascent);
             return;
         }
-        fx_file_free(data);
+        s_font_data = NULL;
+        f->data = NULL;
         s_path[0] = 0;
     }
     fx_log(FX_LOG_ERROR, "[font-stb] 无法加载任何字体 (可用 FXTK_FONT 指定)");
@@ -131,7 +164,7 @@ static font_t *font_get(int size)
     size = font_dev_size(size);   /* 逻辑字号 → 设备像素 (× dpi), 见 font_dev_size */
     for (int i = 0; i < s_font_n; i++)
         if (s_fonts[i].size == size) return &s_fonts[i];
-    if (!s_path[0]) return s_font_n ? &s_fonts[0] : NULL;
+    if (!s_path[0] || !s_font_data || !s_fonts[0].ok) return s_font_n ? &s_fonts[0] : NULL;
     int slot = s_font_n;
     if (slot >= FONT_MAX) {          /* 满了: 淘汰最久未用的字号(1 号起, 0 号留作默认),
                                       * 旧实现直接退回 16px → 演示里"字号滑杆只能小范围缩放" */
@@ -139,17 +172,15 @@ static font_t *font_get(int size)
         int cur_dev = font_dev_size(s_cur_size);   /* 保留当前逻辑字号对应的设备尺寸 */
         for (int i = 2; i < FONT_MAX; i++)
             if (s_fonts[i].size != cur_dev && s_fonts[i].size < s_fonts[slot].size) slot = i;
-        free(s_fonts[slot].data);
-        memset(&s_fonts[slot], 0, sizeof(font_t));
+        memset(&s_fonts[slot], 0, sizeof(font_t));   /* data 为共享指针, 这里绝不 free */
     } else {
         s_font_n++;
     }
     font_t *f = &s_fonts[slot];
     memset(f, 0, sizeof(*f));
-    f->data = (unsigned char *)fx_file_read(s_path, &(int){0});
-    if (!f->data) return &s_fonts[0];
+    f->data = (unsigned char *)s_font_data;
     f->ok = stbtt_InitFont(&f->info, f->data, stbtt_GetFontOffsetForIndex(f->data, 0));
-    if (!f->ok) { fx_file_free(f->data); return &s_fonts[0]; }
+    if (!f->ok) { memset(f, 0, sizeof(*f)); return &s_fonts[0]; }
     f->size = size;
     f->scale = /* v2.4.1: 字号语义对齐 SDL_ttf —— SDL_ttf 的 size 是【EM 大小】,
              * 而 ScaleForPixelHeight 是让 ascent+descent 等于 size(ascent-descent 通常比 EM 大 ~15%),
@@ -226,7 +257,7 @@ static void tc_free(tc_t *e)
 {
     if (e->tex.view.id != SG_INVALID_ID) sg_destroy_view(e->tex.view);
     if (e->tex.img.id != SG_INVALID_ID) sg_destroy_image(e->tex.img);
-    free(e->key); free(e->px);
+    free(e->px);
     memset(e, 0, sizeof(*e));
 }
 
@@ -291,48 +322,61 @@ static unsigned char *rasterize(font_t *f, const char *s, fx_color_t fg, fx_colo
     return px;
 }
 
-/* v2.5.1(M4): 缓存键用 64 位 FNV-1a(字符串+字号+前景+背景) 的定长十六进制,
- * 不再 snprintf("%s") 截断到 256 字节 —— 两个长前缀字符串不会再共用同一张纹理。 */
-static void tc_make_key(char out[32], font_t *f, const char *s, fx_color_t fg, fx_color_t bg)
+/* 64 位 FNV-1a 哈希直接存槽位 + 4 路组相联: 查找只比同组 4 个整数哈希,
+ * 不再每次 lookup 做 snprintf 格式化和 128 次字符串 strcmp。 */
+#define TC_SETS (TC_MAX / 4)
+static uint64_t tc_hash(font_t *f, const char *s, fx_color_t fg, fx_color_t bg)
 {
     uint64_t h = 1469598103934665603ULL;
     for (const unsigned char *p = (const unsigned char *)s; *p; p++) { h ^= *p; h *= 1099511628211ULL; }
     h ^= (uint64_t)(unsigned)(f ? f->size : 0) * 1099511628211ULL;
     h ^= (uint64_t)(unsigned)fg * 1099511628211ULL;
     h ^= (uint64_t)(unsigned)bg * 1099511628211ULL;
-    snprintf(out, 32, "%016llx", (unsigned long long)h);
+    return h;
 }
-static tc_t *tc_find(font_t *f, const char *s, fx_color_t fg, fx_color_t bg)
+static tc_t *tc_find(font_t *f, uint64_t h)
 {
-    char key[32];
-    tc_make_key(key, f, s, fg, bg);
-    for (int i = 0; i < TC_MAX; i++)
-        if (s_tc[i].key && s_tc[i].f == f && strcmp(s_tc[i].key, key) == 0) { s_tc[i].age = ++s_clock; return &s_tc[i]; }
+    int base = (int)(h & (TC_SETS - 1)) * 4;
+    for (int i = base; i < base + 4; i++)
+        if (s_tc[i].f == f && s_tc[i].hash == h) { s_tc[i].age = ++s_clock; return &s_tc[i]; }
     return NULL;
 }
 
-static tc_t *tc_alloc(void)
+static tc_t *tc_alloc(uint64_t h)
 {
-    for (int i = 0; i < TC_MAX; i++) if (!s_tc[i].key) return &s_tc[i];
-    int oldest = 0;
-    for (int i = 1; i < TC_MAX; i++) if (s_tc[i].age < s_tc[oldest].age) oldest = i;
-    fxtk_text_evicted++;
-    tc_free(&s_tc[oldest]);
+    int base = (int)(h & (TC_SETS - 1)) * 4;
+    int oldest = base;
+    for (int i = base; i < base + 4; i++) {
+        if (!s_tc[i].f) { oldest = i; break; }
+        if (s_tc[i].age < s_tc[oldest].age) oldest = i;
+    }
+    if (s_tc[oldest].f) {
+        fxtk_text_evicted++;
+        tc_free(&s_tc[oldest]);
+    }
     return &s_tc[oldest];
 }
 
 /* ================= 绘制 ================= */
 
-static void draw_pixels_offscreen(const unsigned char *px, int w, int h, int x, int y)
+static void draw_pixels_offscreen(const tc_t *e, int x, int y)
 {
+    int w = e->w, h = e->h;
+    if (!e->px) return;
     for (int j = 0; j < h; j++)
         for (int i = 0; i < w; i++) {
-            const unsigned char *p = &px[((size_t)j * w + i) * 4];
-            unsigned a = p[3];
-            if (!a) continue;                                    /* v2.5.1(H3): 透明像素不写 */
-            uint32_t rgb = ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
-            if (a >= 255) fxtk_put_px(x + i, y + j, rgb);
-            else fxtk_put_px_alpha(x + i, y + j, rgb, (int)a);   /* 抗锯齿边缘按 alpha 混合 */
+            size_t k = (size_t)j * w + i;
+            if (e->bpp == 1) {
+                unsigned a = e->px[k];
+                if (!a) continue;
+                uint32_t rgb = e->fg & 0xFFFFFFu;
+                if (a >= 255) fxtk_put_px(x + i, y + j, rgb);
+                else fxtk_put_px_alpha(x + i, y + j, rgb, (int)a);
+            } else {
+                const unsigned char *p = &e->px[k * 3];
+                uint32_t rgb = ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+                fxtk_put_px(x + i, y + j, rgb);
+            }
         }
 }
 
@@ -342,26 +386,35 @@ void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
     font_t *f = font_get(s_cur_size);
     if (!f || !f->ok) return;
 
-    tc_t *e = tc_find(f, s, fg, bg);
+    uint64_t kh = tc_hash(f, s, fg, bg);
+    tc_t *e = tc_find(f, kh);
     if (!e) {
         int w = 0, h = 0;
-        unsigned char *px = rasterize(f, s, fg, bg, &w, &h);
-        if (!px) return;
-        e = tc_alloc();
-        char key[32];
-        tc_make_key(key, f, s, fg, bg);   /* v2.5.1(M4): 定长哈希键 */
-        e->key = strdup(key);
-        e->f = f; e->w = w; e->h = h; e->px = px; e->age = ++s_clock;
+        unsigned char *rgba = rasterize(f, s, fg, bg, &w, &h);
+        if (!rgba) return;
+        int nobg = (bg == FX_TEXT_NOBG);
+        int bpp = nobg ? 1 : 3;
+        unsigned char *compact = (unsigned char *)malloc((size_t)w * h * (size_t)bpp);
+        if (!compact) { free(rgba); return; }
+        for (int k = 0; k < w * h; k++) {
+            if (nobg) compact[k] = rgba[k * 4 + 3];
+            else { compact[k * 3] = rgba[k * 4]; compact[k * 3 + 1] = rgba[k * 4 + 1]; compact[k * 3 + 2] = rgba[k * 4 + 2]; }
+        }
+        e = tc_alloc(kh);
+        e->hash = kh;
+        e->f = f; e->w = w; e->h = h; e->px = compact; e->bpp = (uint8_t)bpp;
+        e->fg = fg & 0xFFFFFFu; e->age = ++s_clock;
         fxtk_text_created++;
         e->tex.img = sg_make_image(&(sg_image_desc){
             .width = w, .height = h, .pixel_format = SG_PIXELFORMAT_RGBA8,
             .usage.dynamic_update = true, .label = "fxtk-text" });
         e->tex.view = sg_make_view(&(sg_view_desc){ .texture = { .image = e->tex.img }, .label = "fxtk-text-view" });
         e->tex.w = w; e->tex.h = h;
-        sg_update_image(e->tex.img, &(sg_image_data){ .mip_levels[0] = { px, (size_t)w * h * 4 } });
+        sg_update_image(e->tex.img, &(sg_image_data){ .mip_levels[0] = { rgba, (size_t)w * h * 4 } });
+        free(rgba);   /* GPU 纹理已上传; CPU 侧只留紧凑副本供离屏路径使用 */
     }
     if (fxtk_is_offing() || e->tex.img.id == SG_INVALID_ID) {   /* 离屏画布: 走像素路径 */
-        draw_pixels_offscreen(e->px, e->w, e->h, x, y);
+        draw_pixels_offscreen(e, x, y);
         return;
     }
     fxtk_text_blit(&e->tex, x, y, e->w, e->h);

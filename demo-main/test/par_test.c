@@ -96,6 +96,12 @@ int main(void)
     int sizes[] = { 1, 2, 3, 7, 100, 4095, 4096, 4097, 10000, 65537 };
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) run_case(sizes[i]);
 
+    printf("\n-- 请求线程数大于可分块数时的槽位回收边界 --\n");
+    fx_parallel_set_threads(64);
+    run_case(4096);
+    run_case(5000);
+    fx_parallel_set_threads(0);
+
     printf("\n-- 强制串行 / 强制多线程 结果一致 --\n");
     {
         int n = 20000;

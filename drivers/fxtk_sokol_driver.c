@@ -481,12 +481,6 @@ static void fb_ensure(void)
     s_dirty = 0;
 }
 
-static void px_mark(int x, int y)
-{
-    if (x < 0 || y < 0 || x >= s_w || y >= s_h) return;
-    if (s_fb[(size_t)y * s_w + x] == 0) s_fb[(size_t)y * s_w + x] = 0xFF000000u;   /* 标记已写(含透明黑) */
-}
-
 /* 像素层: 脏区子矩形直接 transient 上传 (sokol 允许同帧多次 write_transient, 只要绑定前完成)。
  * 旧实现每帧把整屏(1080p 约 200 万像素)转一遍 RGBA 再上传 4MB —— 拖动滑块时延迟 300ms 级的元凶。 */
 static void px_ensure_img(void)
@@ -794,10 +788,10 @@ static int drv_init(void)
     /* 全屏 blit 用的静态四边形 (NDC + UV) */
     {
         static const vtx_t q[4] = {
-            { -1.0f,  1.0f, 0.0f, 0.0f, 0xFFFFFFFFu },
-            {  1.0f,  1.0f, 1.0f, 0.0f, 0xFFFFFFFFu },
-            {  1.0f, -1.0f, 1.0f, 1.0f, 0xFFFFFFFFu },
-            { -1.0f, -1.0f, 0.0f, 1.0f, 0xFFFFFFFFu },
+            { -1.0f,  1.0f, 0.0f, 0.0f, 0xFFFFFFFFu, 0, 0, 0, 0 },
+            {  1.0f,  1.0f, 1.0f, 0.0f, 0xFFFFFFFFu, 0, 0, 0, 0 },
+            {  1.0f, -1.0f, 1.0f, 1.0f, 0xFFFFFFFFu, 0, 0, 0, 0 },
+            { -1.0f, -1.0f, 0.0f, 1.0f, 0xFFFFFFFFu, 0, 0, 0, 0 },
         };
         static const uint32_t qi[6] = { 0, 1, 2, 0, 2, 3 };
         s_blit_vb = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(q), .usage.vertex_buffer = true, .label = "fxtk-blit-vb" });
@@ -810,6 +804,7 @@ static int drv_init(void)
 
 static void drv_set_window(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1)
 {
+    (void)y1;
     cur_x0 = x0; cur_y0 = y0; cur_w = (uint16_t)(x1 - x0 + 1); cur_idx = 0;
 }
 
@@ -1102,29 +1097,9 @@ static void drv_set_clip_rect(int x1, int y1, int x2, int y2)
 {
     s_clip_x1 = x1; s_clip_y1 = y1; s_clip_x2 = x2; s_clip_y2 = y2;
 }
-/* v2.4.1: 剪贴板 —— sokol_app【没有】剪贴板 API, 之前这里是空桩, 复制/粘贴完全失效(用户反馈)。
- * 方案: 优先调用系统工具(xsel / xclip / wl-copy|wl-paste), 让别的程序也能粘;
- * 工具不存在时退化为【进程内缓冲】—— 至少保证应用内部复制/粘贴永远可用。
- * 顺带: 这也给了中文一个绕行 —— 输入法用不了(见文件末尾说明)时, 可以复制中文再 Ctrl+V 粘进来。 */
+/* 剪贴板统一委托后端服务层 fx_clip_set/fx_clip_get (Windows 系统剪贴板 / POSIX xsel/xclip/wl-copy),
+ * s_clip 保留进程内兜底副本, 后端不可用时应用内部复制/粘贴仍自洽。 */
 static char s_clip[8192];
-static int  s_clip_tool = -1;          /* -1 未探测; 0 无工具; 1 xsel; 2 xclip; 3 wl-copy/paste */
-static int clip_tool(void)
-{
-    if (s_clip_tool < 0) {
-        if (system("command -v xsel >/dev/null 2>&1") == 0)        s_clip_tool = 1;
-        else if (system("command -v xclip >/dev/null 2>&1") == 0)  s_clip_tool = 2;
-        else if (system("command -v wl-copy >/dev/null 2>&1") == 0 &&
-                 system("command -v wl-paste >/dev/null 2>&1") == 0) s_clip_tool = 3;
-        else s_clip_tool = 0;
-    }
-    return s_clip_tool;
-}
-/* v2.4.4 修复(第三方评审 B4, 已核实): 剪贴板委托给后端服务层。
- * 原先这里只有 xsel/xclip/wl-copy —— 全是 X11 工具, Windows 上必然失败(且无 _WIN32 分支),
- * 于是 Windows 单 exe 的系统剪贴板不可用, 而 fxtk_backends.c 里写好的
- * OpenClipboard + CF_UNICODETEXT 反倒成了【零调用者的死代码】。
- * 现在统一走 fx_clip_set/fx_clip_get: POSIX 仍是 xsel/xclip/wl-copy(带进程内兜底),
- * Windows 走真正的系统剪贴板。s_clip 保留为兜底副本。 */
 static void drv_clip_set(const char *s)
 {
     extern int fx_clip_set(const char *text);
@@ -1362,7 +1337,9 @@ void fxtk_sokol_frame(int fb_w, int fb_h)
         static int on = -1, pv = 0, pi = 0, pc = 0, n = 0;
         if (on < 0) on = getenv("FXTK_VBSTAT") != NULL;
         if (on) {
-            if (s_vb_n > pv) pv = s_vb_n; if (s_ib_n > pi) pi = s_ib_n; if (s_cmd_n > pc) pc = s_cmd_n;
+            if (s_vb_n > pv) pv = s_vb_n;
+            if (s_ib_n > pi) pi = s_ib_n;
+            if (s_cmd_n > pc) pc = s_cmd_n;
             if (++n % 60 == 0) { fprintf(stderr, "[vbstat] peak vtx=%d idx=%d cmd=%d (cap %d/%d/%d)\n", pv, pi, pc, VB_MAX, IB_MAX, CMD_MAX); pv = pi = pc = 0; }
         }
     }

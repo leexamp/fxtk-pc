@@ -6,7 +6,7 @@
 > Lua 源码 vendored，不依赖系统 liblua），C 核心语义不变。
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-v2.5.6-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-v2.5.8-blue">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="c" src="https://img.shields.io/badge/language-C99-9cf">
   <img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey">
@@ -136,8 +136,11 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 - **Linux 377KB / Windows 439KB 单文件**，`ldd` / `objdump` 里只有系统库；
 - 图片解码（PNG/JPEG/BMP/GIF/TGA/PNM）、PNG 截图、剪贴板、文件对话框、随机数、时间、偏好持久化
   **都在框架内**（sokol 与 stb 以源码形式 vendored，不是动态库）；
-- **运行期内存**：控件池 8192 槽约 2.6MB；sokol 顶点/索引批缓冲**按需增长**（初始约 0.7MB，
-  帧内不够才翻倍），整个二进制 `.bss` 约 2.9MB；
+- **运行期内存（v2.5.8 进一步压缩，不削减控件）**：`fx_widget_t` 紧凑排布至 312B，控件池 8192 槽约 2.4MiB；
+  所有字号**共享同一份只读 `mmap` 字体文件映射**（旧版每个新字号重复读入一份 ~17MB 字体文件到堆），
+  stb 文本缓存 CPU 像素按 1B alpha / 3B RGB 紧凑存储、SDL 文本像素副本仅离屏按需分配；
+  sokol 顶点/索引批缓冲**按需增长**（初始约 0.7MB，帧内不够才翻倍），整个二进制 `.bss` 约 2.8MiB。
+  实测（含软渲染 GL）：默认 1080p 峰值 RSS 约 140.9MiB → 126.6MiB，全 12 页巡游峰值 RSS 约 195.6MiB → 135.0MiB（-31%）；
 - 体积裁剪：`-DFXTK_WIDGET_XXX=0` 编译期裁掉不用的控件，`tools/autotrim.sh` 扫源码自动生成开关
   （`make trim-check` 守住"不误裁用到的控件"）。
 
@@ -162,14 +165,15 @@ make -C demo-main                 # 12 页演示 fxtk_sim (C)
 make -C demo-main lua             # 通用 Lua runner fxtk_lua_runner (脚本运行时加载)
 make -C demo-main mw_interactive  # 多真实窗口 + 控件输入闭环 demo
 make -C demo-main test            # 无头单元测试（无需窗口/字体）
-make -C demo-main check           # 质量闸门：测试 + 模块自检 + 裁剪一致性 + API 符号/文档 + 版本号 + 脚本权限
-make -C demo-main selftest        # 模块自检：par / uiscale / gesture / flex / svg
+make -C demo-main check           # 质量闸门：测试 + 模块自检 + 脏区像素 A/B + 裁剪一致性 + API 符号/文档 + 版本号 + 脚本权限 + 0 告警
+make -C demo-main selftest        # 模块自检：par / uiscale / gesture / flex / svg / dirty（局部与整帧逐像素一致）
 make -C demo-main trim-check      # 裁剪开关一致性（全关仍可编译 + autotrim 不误裁）
 make -C demo-main test-asan       # ASan+UBSan 跑无头测试（CI 也跑）
 make -C demo-main lua-test        # Lua 绑定无头自检
-make -C demo-main golden          # 画布金图逐像素回归（本地容差 0）
+make -C demo-main golden          # 金图回归（设 GOLDEN_SKIP_DEMO=1 只跑纯软件画布部分，跨机可复现）
 make -C demo-main headless-canvas # 一组画布示例无头渲染（抓 resize 崩溃）
-make -C demo-main warnings-check  # -Wall -Wextra 告警报告（非阻断）
+make -C demo-main warnings-check  # -Wall -Wextra 0 告警闸门（阻断，CI 必过）
+make -C demo-main skill-check    # skill 防幻觉符号/参数检查 + 参考程序 0 告警编译
 make -C demo-main bench           # 渲染吞吐基准（无头、无 vsync）
 
 make -C demo-main ex01_hello      # 任意独立示例

@@ -6,7 +6,7 @@
 > API from scripts (`bindings/lua` + `demo-lua/`, Lua vendored, no system liblua); the C core is unchanged.
 
 <p>
-  <img alt="version" src="https://img.shields.io/badge/version-v2.5.6-blue">
+  <img alt="version" src="https://img.shields.io/badge/version-v2.5.8-blue">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
   <img alt="c" src="https://img.shields.io/badge/language-C99-9cf">
   <img alt="platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey">
@@ -162,14 +162,15 @@ make -C demo-main                 # 12-page demo (fxtk_sim, C)
 make -C demo-main lua             # generic Lua runner fxtk_lua_runner (scripts load at runtime)
 make -C demo-main mw_interactive  # multi-window + widget input demo
 make -C demo-main test            # headless unit tests (no window, no font)
-make -C demo-main check           # quality gate: tests + module self-tests + trim consistency + API symbols/docs + version + script modes
-make -C demo-main selftest        # module self-tests: par / uiscale / gesture / flex / svg
+make -C demo-main check           # quality gates: tests + self-tests + dirty-pixel A/B + trim + API docs + version + modes + zero warnings
+make -C demo-main selftest        # module self-tests: par / uiscale / gesture / flex / svg / dirty (partial vs full redraw)
 make -C demo-main trim-check      # trim switches consistent (all-off still compiles; autotrim never trims used widgets)
 make -C demo-main test-asan       # ASan+UBSan headless tests (CI)
 make -C demo-main lua-test        # Lua binding self-test (headless)
-make -C demo-main golden          # canvas golden-image regression (local tolerance 0)
+make -C demo-main golden          # golden regression (GOLDEN_SKIP_DEMO=1 runs the portable software-canvas subset)
 make -C demo-main headless-canvas # render a set of canvas examples headlessly (catches resize crashes)
-make -C demo-main warnings-check  # -Wall -Wextra report (advisory)
+make -C demo-main warnings-check  # blocking -Wall -Wextra gate (must be zero warnings)
+make -C demo-main skill-check    # skill anti-hallucination checks + 0-warning reference build
 make -C demo-main bench           # headless render benchmark (no vsync)
 
 make -C demo-main ex01_hello      # any standalone example

@@ -468,7 +468,8 @@ int fx_canvas_enable_buf(fx_widget_t *cv)
 void fx_canvas_size(fx_widget_t *cv, int *w, int *h)
 {
     if (!cv) { if (w) *w = 0;
-    if (h) *h = 0; return; }
+    if (h) *h = 0;
+    return; }
     int x1, y1, x2, y2;
     fx_widget_rect(cv, &x1, &y1, &x2, &y2);
     if (w) *w = x2 - x1 + 1;
@@ -559,13 +560,20 @@ void fx_draw_pixel(int x, int y)
 
 void fx_draw_hline(int x1, int x2, int y)
 {
-    if (!s_drv) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
+    if (!s_drv) return;
     if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
     if (x1 < s_clip_x1) x1 = s_clip_x1;
     if (x2 > s_clip_x2) x2 = s_clip_x2;
     if (y < s_clip_y1 || y > s_clip_y2 || x1 > x2) return;
     if (!s_offing && s_drv->fill_rect) {
-        s_drv->fill_rect((uint16_t)(x1+s_ox),(uint16_t)(y+s_oy),(uint16_t)(x2+s_ox),(uint16_t)(y+s_oy), s_color);
+        int ax1 = x1 + s_ox, ax2 = x2 + s_ox, ay = y + s_oy;
+        if (ax1 < 0) ax1 = 0;
+        if (ax2 >= s_drv->width) ax2 = s_drv->width - 1;
+        if (ay < 0) ay = 0;
+        if (ay >= s_drv->height) ay = s_drv->height - 1;
+        if (ax2 < ax1) return;
+        flush_line();
+        s_drv->fill_rect((uint16_t)ax1, (uint16_t)ay, (uint16_t)ax2, (uint16_t)ay, s_color);
         return;
     }
     for (int x = x1; x <= x2; x++) fxtk_put_px(x, y, s_color);
@@ -573,13 +581,20 @@ void fx_draw_hline(int x1, int x2, int y)
 
 void fx_draw_vline(int x, int y1, int y2)
 {
-    if (!s_drv) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
+    if (!s_drv) return;
     if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
     if (y1 < s_clip_y1) y1 = s_clip_y1;
     if (y2 > s_clip_y2) y2 = s_clip_y2;
     if (x < s_clip_x1 || x > s_clip_x2 || y1 > y2) return;
     if (!s_offing && s_drv->fill_rect) {
-        s_drv->fill_rect((uint16_t)(x+s_ox),(uint16_t)(y1+s_oy),(uint16_t)(x+s_ox),(uint16_t)(y2+s_oy), s_color);
+        int ax = x + s_ox, ay1 = y1 + s_oy, ay2 = y2 + s_oy;
+        if (ax < 0) ax = 0;
+        if (ax >= s_drv->width) ax = s_drv->width - 1;
+        if (ay1 < 0) ay1 = 0;
+        if (ay2 >= s_drv->height) ay2 = s_drv->height - 1;
+        if (ay2 < ay1) return;
+        flush_line();
+        s_drv->fill_rect((uint16_t)ax, (uint16_t)ay1, (uint16_t)ax, (uint16_t)ay2, s_color);
         return;
     }
     for (int y = y1; y <= y2; y++) fxtk_put_px(x, y, s_color);
@@ -677,6 +692,8 @@ static int fx_line_sane(int x1, int y1, int x2, int y2)
 
 void fx_draw_line(int x1, int y1, int x2, int y2)
 {
+    if (!fx_line_sane(x1, y1, x2, y2)) return;
+    if (!s_xf_active && (x2 < s_clip_x1 || x1 > s_clip_x2 || y2 < s_clip_y1 || y1 > s_clip_y2)) return;
     fx_rect_dbg("fx_draw_line", x1, y1, x2, y2);
     x1 = fx_clamp_coord(x1); y1 = fx_clamp_coord(y1);
     x2 = fx_clamp_coord(x2); y2 = fx_clamp_coord(y2);
@@ -831,7 +848,7 @@ static int isqrt(int n)
     int lo = 0, hi = 65536;
     while (lo < hi) {
         int mid = (lo + hi + 1) / 2;
-        if (mid * mid <= n) lo = mid; else hi = mid - 1;
+        if ((int64_t)mid * mid <= n) lo = mid; else hi = mid - 1;
     }
     return lo;
 }
@@ -1052,8 +1069,10 @@ void fx_fill_polygon(const int16_t *pts, int n)
     int xmin = 32767, xmax = -32768, ymin = 32767, ymax = -32768;
     for (int i = 0; i < n; i++) {
         int px = pts[i * 2], py = pts[i * 2 + 1];
-        if (px < xmin) xmin = px; if (px > xmax) xmax = px;
-        if (py < ymin) ymin = py; if (py > ymax) ymax = py;
+        if (px < xmin) xmin = px;
+        if (px > xmax) xmax = px;
+        if (py < ymin) ymin = py;
+        if (py > ymax) ymax = py;
     }
     if (xmax < s_clip_x1 || xmin > s_clip_x2 || ymax < s_clip_y1 || ymin > s_clip_y2) return;
     if (!s_offing && s_drv && s_drv->fill_tri) { for (int i=1;i+1<n;i++) fx_fill_triangle(pts[0],pts[1],pts[i*2],pts[i*2+1],pts[(i+1)*2],pts[(i+1)*2+1]); return; }
@@ -1079,11 +1098,11 @@ void fx_fill_polygon(const int16_t *pts, int n)
                 if (m < max_xs) xs[m++] = (int)x;
             }
         }
-        for (int i = 0; i < m - 1; i++)
-            for (int j = 0; j < m - 1 - i; j++)
-                if (xs[j] > xs[j + 1]) {
-                    int t = xs[j]; xs[j] = xs[j + 1]; xs[j + 1] = t;
-                }
+        for (int i = 1; i < m; i++) {
+            int v = xs[i], j = i - 1;
+            while (j >= 0 && xs[j] > v) { xs[j + 1] = xs[j]; j--; }
+            xs[j + 1] = v;
+        }
         for (int i = 0; i + 1 < m; i += 2) fx_draw_hline(xs[i], xs[i + 1], y);
     }
     if (xs != xs_stack) free(xs);
@@ -1163,8 +1182,10 @@ void fx_draw_image_ex(fx_image_t *img, int x, int y, int dw, int dh, int dark)
     /* CPU 逐像素只跑裁剪区内的那部分 (此前整幅 dw×dh 都跑, 每个像素再各自判裁剪) */
     int i0 = s_clip_x1 - x, i1 = s_clip_x2 - x;
     int j0 = s_clip_y1 - y, j1 = s_clip_y2 - y;
-    if (i0 < 0) i0 = 0; if (i1 > dw - 1) i1 = dw - 1;
-    if (j0 < 0) j0 = 0; if (j1 > dh - 1) j1 = dh - 1;
+    if (i0 < 0) i0 = 0;
+    if (i1 > dw - 1) i1 = dw - 1;
+    if (j0 < 0) j0 = 0;
+    if (j1 > dh - 1) j1 = dh - 1;
     for (int j = j0; j <= j1; j++) {
         int sy = (int)((int64_t)j * img->h / dh);
         if (sy >= img->h) sy = img->h - 1;
@@ -1338,7 +1359,8 @@ static uint32_t sample_bilinear(const fx_image_t *img, float u, float v)
     int g = (int)(((c00 >> 8 & 255) * w00 + (c10 >> 8 & 255) * w10 + (c01 >> 8 & 255) * w01 + (c11 >> 8 & 255) * w11) + 0.5f);
     int b = (int)(((c00 & 255) * w00 + (c10 & 255) * w10 + (c01 & 255) * w01 + (c11 & 255) * w11) + 0.5f);
     if (r > 255) r = 255;
-    if (g > 255) g = 255; if (b > 255) b = 255;
+    if (g > 255) g = 255;
+    if (b > 255) b = 255;
     return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
 }
 

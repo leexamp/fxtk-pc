@@ -1,5 +1,67 @@
 # Changelog
 
+## v2.5.8（文本/脏区性能跃升 + 不砍控件的内存削减 + 像素与 0 告警闸门）
+
+> 版本号按发布计划从 v2.5.6 直接升至 v2.5.8。所有控件类型、`title[128]`/`name[24]` 容量与公共 API 语义保持不变；
+> 图像正确性由画布金图（容差 0）与多场景逐像素 A/B 双重验证。
+
+### 性能优化
+
+- **文本缓存重构（`fxtk_font.c` / `fxtk_font_stb.c`）**：SDL 文本纹理缓存从 64 槽线性全扫改为 4 路组相联 512 槽
+  （O(1) 查找）；stb 文本缓存改为直接比较 64 位整数哈希 + 4 路组相联，去掉每次查询的 `snprintf` 与字符串比较；
+  实测 200 个可见标签场景约 3.7ms/帧 → 0.27ms/帧。
+- **文本宽度缓存去抖动**：SDL 宽度缓存扩至 4096 槽并改为 16 次有界探测，满链覆盖单槽，不再在 75% 负载时全表清空重建。
+- **脏区局部重绘不再退化为整屏清空重画**：`fx_repaint_rect` 增加 `s_full` 短路和“已包含在现有脏矩形内”短路
+  （旧版在大量移动控件时单帧重复触发数万次 `fx_repaint()`，压测 82% 以上帧都在整屏重画）；8 槽满时并入外扩面积最小的
+  脏块并保持两两不交，不再清空全部脏区。普通新增非网格控件只标脏自身矩形。多边形扫描线交点排序改插入排序。
+
+### 内存优化（不削减任何控件）
+
+- **全字号共享一份字体数据 + 只读 `mmap`（stb 后端）**：修复 `font_get()` 每新增一个字号就重新 `fx_file_read`
+  把完整字体文件（如 wqy-zenhei 约 17MB）复制一份到堆的问题（8 个字号槽最多重复 8 份）；现在全字号共享 0 号槽的
+  唯一字体缓冲，槽位淘汰不再 `free` 共享数据。POSIX 下字体文件优先 `PROT_READ` 只读 `mmap` 映射，未访问的字表页
+  不进入 RSS，内存压力下内核可直接回收干净页（`mmap` 不可用时回退 `fx_file_read`，Windows 走回退分支同样共享单份）。
+- **stb 文本缓存 CPU 像素压缩存储**：GPU 纹理上传完成后立即释放临时 RGBA 缓冲，CPU 侧只为离屏路径保存紧凑副本
+  （透明底 `nobg` 1 字节/像素 alpha + 前景色，实底 3 字节/像素 RGB），省 25%~75% 缓存像素堆内存且离屏像素逐位一致。
+- **SDL 文本缓存像素副本按需分配**：纯上屏字符串只保留 GPU 纹理（建完纹理即释放临时像素缓冲），仅离屏绘制过的
+  条目保留像素副本；已有纹理的条目首次离屏时原地补像素副本而不淘汰原纹理。
+- **`fx_widget_t` 紧凑排布**：按指针(8B) → int32/fx_color_t(4B) → int16(2B) → uint8/字符数组顺序重排消除对齐填充，
+  单控件 328B → 312B，`s_pool` 与二进制 `.bss` 减少约 128KB（`.bss` 总量由约 3.01MB 降至约 2.88MB）。
+- 实测（Xvfb + 软件渲染 Mesa，3 轮稳定复现）：默认 1080p 峰值 RSS 140.9MiB → 126.6MiB（约 -14.3MiB，-10.2%）；全 12 页巡游峰值
+  RSS 195.6MiB → 135.0MiB（约 -60.6MiB，-31%）。
+
+### 修复与安全加固
+
+- `fx_draw_hline`/`fx_draw_vline` 直连驱动 `fill_rect` 前补齐屏幕边界钳制（防负偏移转 `uint16_t` 回绕成色带）与 `flush_line()` 保序；
+  `fx_draw_line` 启用原本未接线的 `fx_line_sane`（仅对无变换线段做屏幕裁剪预剔除，不误伤仿射局部坐标线）；`isqrt` 二分乘法改 `int64_t`。
+- `fxtk_par.c` 分块与块起点用 `int64_t` 计算防极大 `n` 时 `n + t - 1`/`i * chunk` 有符号溢出；线程回收上界改为已初始化槽位数 `started`。
+- `fx_list_add` 拒绝 `NULL` 字符串并检查 `strdup` 返回值，失败不再占用条目槽；`fx_list_clear` 释放后置空；
+  列表绘制补齐 `s->w` 判空。SVG 数值列表与 path 参数解析加 `end` 指针上界检查。
+- `Makefile` 加入 `.DELETE_ON_ERROR`：避免中断编译留下 0 字节/半成品 `.o`（实测 `ltable.o` 等 0 字节残留导致链接缺 `luaH_setint`）被时间戳误判为最新。
+
+### 质量闸门与脚本
+
+- 新增 `test/dirty_test.c`（`make dirty-test`）：内存帧缓冲假驱动逐帧比对局部重绘（含移动/改色/显隐/脏区槽满合并）与整帧重绘，
+  120 帧逐像素一致；已纳入 `make check`、`make test-asan` 与 CI `selftest`。
+- `warnings-check` 升级为阻断式 0 告警闸门（SDL/Sokol 核心驱动与中英文 demo 三组均做**完整编译+链接**，不只 `-fsyntax-only` —— 后者会漏掉
+  代码生成阶段才报出的 `-Wunused-function` 与 `-Wformat-truncation`），纳入 `make check` 与 CI；累计清理全部旧有与隐藏告警（含驱动死函数 `px_mark`/`clip_tool`）。
+- `Makefile` 统一使用 `$(CC)`，`SOKOL_CORE` 由 `CORE` 自动 `filter-out` 派生消除清单漂移；`headless-canvas` 预编译核心 `.o` 一次复用。
+- `tools/golden.sh` 修复 `--tol` 参数解析、改为每次运行独立临时目录（避免共享 `/tmp` 并发碰撞与旧二进制残留），
+  核心对象预编译一次复用使画布金图回归从约 66s 降到约 11s。归档 `CMakeLists.txt` 补齐缺失的核心源文件清单。
+
+### Skill 强化（`skills/fxtk-gui`）
+
+- **修正多处会误导模型的旧内容**：旧独立 `gcc` 命令手抄核心源清单漏掉 `par/gesture/flex/svg` 四个模块（链接必败），改为
+  `build_standalone.sh` 与 `Makefile` 同源自动发现 `fxtk*.c`（排除 `fxtk_font.c`）；面板不再写成 `grid("name")` 属性定位；
+  明确下拉选择回调同样走 `fx_list_set_cb`（不是虚构的 `fx_drop_set_cb`）；明确 `fx_set_title` 不会改写输入框显示文本。
+- **补齐模型高频踩坑规则**：子控件 `pixel`/`PIXEL` 坐标是**叠加父控件左上角的偏移**而非窗口绝对坐标（参考模板首次渲染实测抓出并修正）、
+  五参数 `grid("g", r1, c1, r2, c2)` 1-based 行列切片（警告单参数 `grid("g")` 的 0 下标退化）、`grid` 管理器 `line()`=行数/`row()`=列数、
+  头插链表导致的逆创建层叠与 flex `items` 顺序、`fx_wptr` 删除宏用法与回调内延迟删除、不存在的单参数 `fx_<kind>_new` 幻觉黑名单。
+- **参考与自检升级**：`ref_app.c` 去掉旧版本兼容宏守卫；新增覆盖 `960×600` 自定义设计稿/`PIXEL`/`grid`/`tab`/`list`/`drop`/图片/延迟删除的
+  `ref_layout.c`；新增 `tools/check_skill.py` 自动校验 `SKILL.md` 符号存在性、固定参数函数调用参数个数、`FX_*` 常量与反例列表（含负向注入测试验证），
+  `verify.sh` 升级为整个构建 0 告警门禁 + `build_standalone.sh` 独立构建验证 + `--run` 自动调用 `xvfb-run` 的真实 GL 2 秒帧循环自检
+  （无显示无 Xvfb 时如实报 `[N/A]`）。纳入 `make skill-check`、`make check` 与 CI。
+
 ## v2.5.6（脏区局部重绘 + 按需批缓冲 + 质量闸门）
 
 > 核心 API 语义未改。这一版补"可验证性"（质量闸门/文档一致性），并完成渲染正确性、

@@ -39,8 +39,10 @@ static void flush_rects(void)
 static void flush_batch(void){ flush_rects(); if(!vb_n)return; SDL_RenderGeometry(renderer,NULL,vb,vb_n,NULL,0); vb_n=0; }
 static void vb_push(float x,float y,SDL_Color col){ stat_vb++; if (rq_n) flush_rects();   /* 保持绘制顺序: 先落矩形再上顶点 */ vb[vb_n].position.x=x;vb[vb_n].position.y=y;vb[vb_n].color=col;vb[vb_n].tex_coord.x=0;vb[vb_n].tex_coord.y=0;vb_n++; }
 static void vb_line(int x1,int y1,int x2,int y2,SDL_Color col){ float dx=(float)(x2-x1),dy=(float)(y2-y1); float len=sqrtf(dx*dx+dy*dy);
-if (len<0.001f)len=1; float nx=-dy/len*0.5f,ny=dx/len*0.5f;
-if (vb_n+6>VB_MAX)flush_batch(); vb_push(x1+nx,y1+ny,col);vb_push(x1-nx,y1-ny,col);vb_push(x2-nx,y2-ny,col);vb_push(x1+nx,y1+ny,col);vb_push(x2-nx,y2-ny,col);vb_push(x2+nx,y2+ny,col); }
+if (len<0.001f)len=1;
+float nx=-dy/len*0.5f,ny=dx/len*0.5f;
+if (vb_n+6>VB_MAX)flush_batch();
+vb_push(x1+nx,y1+ny,col);vb_push(x1-nx,y1-ny,col);vb_push(x2-nx,y2-ny,col);vb_push(x1+nx,y1+ny,col);vb_push(x2-nx,y2-ny,col);vb_push(x2+nx,y2+ny,col); }
 static void vb_tri(int x1,int y1,int x2,int y2,int x3,int y3,SDL_Color col){ if(vb_n+3>VB_MAX)flush_batch(); vb_push(x1,y1,col);vb_push(x2,y2,col);vb_push(x3,y3,col); }
 static uint32_t *fb_rgba=NULL; static int fb_w=0,fb_h=0;
 static int d_x0=0,d_y0=0,d_x1=0,d_y1=0,d_pending=0;
@@ -59,7 +61,7 @@ static void flush_pixels(void)
     for(int yy=d_y0; yy<=d_y1; yy++) memset(fb_rgba+(size_t)yy*fb_w+d_x0, 0, (size_t)w*4);   /* 清脏区防残影 */
     d_pending=0;cur_pending=0;cur_idx=0;
 }
-static void sdl_set_window(uint16_t x0,uint16_t y0,uint16_t x1,uint16_t y1){ cur_x0=x0;cur_y0=y0;cur_w=(uint16_t)(x1-x0+1);cur_idx=0;cur_pending=1; }
+static void sdl_set_window(uint16_t x0,uint16_t y0,uint16_t x1,uint16_t y1){ (void)y1; cur_x0=x0;cur_y0=y0;cur_w=(uint16_t)(x1-x0+1);cur_idx=0;cur_pending=1; }
 static void sdl_push_pixels(const uint32_t *px,uint32_t n){ stat_px+=n; fb_ensure();
 if (!fb_rgba)return;
     if (!cur_w) return;   /* v2.3.1: set_window 之前收到像素时 cur_w==0, 旧代码 %0 → SIGFPE */
@@ -94,9 +96,11 @@ static void sdl_blit_img(const uint32_t *px,int w,int h,int dx,int dy,int dw,int
     if(dw<=0||dh<=0||w<=0||h<=0||!px)return;
     flush_pixels(); flush_batch();
     if (!img_tex||img_tw!=w||img_th!=h){ if(img_tex)SDL_DestroyTexture(img_tex); img_tex=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,w,h); img_tw=w;img_th=h;
-    if (!img_tex)return; SDL_SetTextureBlendMode(img_tex,SDL_BLENDMODE_NONE); }
+    if (!img_tex)return;
+    SDL_SetTextureBlendMode(img_tex,SDL_BLENDMODE_NONE); }
     if(w*h>img_cap){ uint32_t*nb=(uint32_t*)realloc(img_tmp,(size_t)w*h*4);
-    if (!nb)return; img_tmp=nb;img_cap=w*h; }
+    if (!nb)return;
+img_tmp=nb;img_cap=w*h; }
     for(int i=0;i<w*h;i++)img_tmp[i]=rgba_from_rgb(px[i]);
     SDL_UpdateTexture(img_tex,NULL,img_tmp,w*4);
     if (dark)SDL_SetTextureColorMod(img_tex,128,128,128);
@@ -121,7 +125,8 @@ static void sdl_blit_img_rot(const uint32_t *px,int w,int h,int cx,int cy,int dw
         for(int i=0;i<ROT_N;i++) if(!rot_cache[i].t){slot=i;break;}
         if(slot<0){ SDL_DestroyTexture(rot_cache[0].t); rot_cache[0].t=NULL; rot_cache[0].px=NULL; slot=0; }
         if(w*h>img_cap){ uint32_t*nb=(uint32_t*)realloc(img_tmp,(size_t)w*h*4);
-        if (!nb)return; img_tmp=nb;img_cap=w*h; }
+        if (!nb)return;
+img_tmp=nb;img_cap=w*h; }
         for(int i=0;i<w*h;i++)img_tmp[i]=rgba_from_rgb(px[i]);
         SDL_Texture*t=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STREAMING,w,h);
         if (!t)return;
@@ -195,7 +200,8 @@ static int sdl_key_read(fx_keyev_t*ev);
 static float g_wheel_pix=0;
 static int g_uicap=160;
 void fxtk_set_ui_scale_cap(int p){ if(p<100)p=100;
-if (p>400)p=400; g_uicap=p; }
+if (p>400)p=400;
+g_uicap=p; }
 static int g_rc=0,g_rx=0,g_ry=0;
 int fxtk_shift_down(void){ return (SDL_GetModState()&KMOD_SHIFT)?1:0; }
 int fxtk_right_click(int*x,int*y){ if(!g_rc)return 0; g_rc=0; *x=g_rx;*y=g_ry; return 1; }
@@ -230,7 +236,7 @@ void sdl_handle_events(void)
     SDL_Event e;
     while(SDL_PollEvent(&e)){
         if(e.type==SDL_QUIT)exit(0);
-        else if(e.type==SDL_TEXTINPUT){ if(g_kq_n<FX_KEYQUEUE){fx_keyev_t ev={{0},0,1}; strncpy(ev.utf8,e.text.text,sizeof(ev.utf8)-1);ev.utf8[sizeof(ev.utf8)-1]=0;g_kq[g_kq_n++]=ev;} }
+        else if(e.type==SDL_TEXTINPUT){ if(g_kq_n<FX_KEYQUEUE){fx_keyev_t ev={{0},0,1,0}; strncpy(ev.utf8,e.text.text,sizeof(ev.utf8)-1);ev.utf8[sizeof(ev.utf8)-1]=0;g_kq[g_kq_n++]=ev;} }
         else if(e.type==SDL_KEYDOWN&&!e.key.repeat){
             int k=0;int mod=((SDL_GetModState()&KMOD_CTRL)?1:0)|((SDL_GetModState()&KMOD_SHIFT)?2:0);
             switch(e.key.keysym.sym){

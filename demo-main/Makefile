@@ -13,6 +13,8 @@
 #
 # 注意: `test` 目标显式声明了 .PHONY 且有真实规则 ——
 #       避免再次踩 "同名 test/ 目录被 make 当作已是最新" 的假成功坑。
+# 编译中断/失败时删除未写完整的目标文件: 避免 0 字节/半成品 .o 因时间戳较新被后续 make 误判为最新
+.DELETE_ON_ERROR:
 .PHONY: all test check api-check version-check mode-check test-asan clean fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en bench sokol lua lua-runner lua-test lua-sdl
 .DEFAULT_GOAL := fxtk_sim
 
@@ -63,14 +65,9 @@ DRIVER := ../drivers/fxtk_sdl_driver.c ../drivers/main_linux.c
 # ---- v2.4 sokol 后端 (无 SDL 依赖; 文本层走 stb_truetype) ----
 SOKOL_INC := -I../third_party/sokol
 SOKOL_LIBS := -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm
-# ⚠️ 这份清单【不是】CORE 的拷贝, 而是独立维护的(去掉 fxtk_font.c, 改用
-#    fxtk_font_stb.c)。新增核心 .c 时【两处都要加】—— v2.5 初版只往 CORE 里加了
-#    fxtk_gesture.c, 结果 sokol 版演示报 "fx_gesture_feed 未定义的引用"。
-SOKOL_CORE := ../components/fxtk/fxtk.c ../components/fxtk/fxtk_draw.c \
-              ../components/fxtk/fxtk_widgets.c ../components/fxtk/fxtk_effects.c \
-              ../components/fxtk/fxtk_extra.c ../components/fxtk/fxtk_backends.c \
-              ../components/fxtk/fxtk_par.c ../components/fxtk/fxtk_gesture.c \
-              ../components/fxtk/fxtk_flex.c ../components/fxtk/fxtk_svg.c
+# SOKOL_CORE 直接由 CORE 派生(去掉 SDL 字体层 fxtk_font.c, 改用 fxtk_font_stb.c),
+# 不再独立手抄 —— 彻底消除往 CORE 加新模块时忘记同步 SOKOL_CORE 的漂移问题。
+SOKOL_CORE := $(filter-out ../components/fxtk/fxtk_font.c,$(CORE))
 # ---- v2.5: 单窗口桌面行为 (去标题栏/置顶/移动/居中/拖动) ----
 # 独立成文件而不是塞进驱动: 它只用 sokol_app 暴露的原生窗口句柄(sapp_x11_get_window
 # 等), 完全不碰渲染 —— 所以与帧流程、命令流、金图都无关, 加进来不影响既有行为。
@@ -100,18 +97,18 @@ all: fxtk_sim
 fxtk_sim_sokol: fxtk_sim
 
 fxtk_sim: $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(APP_OBJ)
-	gcc $(CFLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
 
 fxtk_sim_en: $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(APP_EN_OBJ)
-	gcc $(CFLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
 
 # ---- 遗留: SDL 版演示 (仅用于对照/过渡; 新功能不再往里加) ----
 fxtk_sim_sdl: $(CORE) $(HDRS) $(DRIVER) raymarch.c gpu_raymarch.c app.c app_desktop.c
-	gcc $(CFLAGS) $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c \
+	$(CC) $(CFLAGS) $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c \
 	    app.c app_desktop.c -o $@ $(LDFLAGS) $(LIBS)
 
 fxtk_sim_sdl_en: $(CORE) $(HDRS) $(DRIVER) raymarch.c gpu_raymarch.c app_en.c app_desktop_en.c
-	gcc $(CFLAGS) $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c \
+	$(CC) $(CFLAGS) $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c \
 	    app_en.c app_desktop_en.c -o $@ $(LDFLAGS) $(LIBS)
 
 # ---- 无头单元测试 ----
@@ -126,10 +123,10 @@ TEST_CORE := $(filter-out ../components/fxtk/fxtk_font.c,$(CORE))
 # v2.5: CORE 里现在有 fxtk_par.c(pthreads), 无头测试也要链 -lpthread。
 # 注意它【必须】排在目标文件之后 —— ld 的库顺序敏感, 放前面会解析不到符号。
 test/headless_test: test/headless_test.c $(TEST_CORE) $(HDRS)
-	gcc -O2 $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
+	$(CC) -O2 $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
 
 test/headless_test_stub: test/headless_test.c $(TEST_CORE) $(HDRS)
-	gcc -O2 -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
+	$(CC) -O2 -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
 
 # ---- v2.5.6: 质量闸门 ----
 # 都是"能编译"骗不过去的检查, 跑在 CI 里 (原先 README 声称的 ASan 干净、脚本可执行、
@@ -146,23 +143,37 @@ mode-check:     ## git 索引里所有 *.sh 都是 100755
 # v2.5.6: 模块自检汇总 (全部无头/确定性) —— 并行 for / UI 缩放 / 触摸手势 / 弹性布局 / SVG 子集。
 # CI 单独一步跑它, check 也带上 (此前这些自检只在本地手工跑, CI 从未验过)。
 .PHONY: selftest
-selftest: par-test uiscale-test gesture-test flex-test svg-test
+selftest: par-test uiscale-test gesture-test flex-test svg-test dirty-test
 
-check: test selftest trim-check api-check api-doc-check version-check mode-check
+check: test selftest trim-check api-check api-doc-check version-check mode-check warnings-check skill-check
+
+.PHONY: skill-check
+skill-check:
+	python3 ../tools/check_skill.py
+	bash ../skills/fxtk-gui/verify.sh
+
+.PHONY: dirty-test
+dirty-test: test/dirty_test
+	./test/dirty_test
+
+test/dirty_test: test/dirty_test.c $(TEST_CORE) $(HDRS)
+	$(CC) -O2 $(INC) $(TEST_CORE) test/dirty_test.c -o $@ -lm -lpthread
 
 # ---- v2.5.6: ASan + UBSan 无头测试 ----
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 test-asan:
-	gcc $(ASAN_FLAGS) $(INC) $(TEST_CORE) test/headless_test.c -o test/headless_test_asan -lm -lpthread
+	$(CC) $(ASAN_FLAGS) $(INC) $(TEST_CORE) test/headless_test.c -o test/headless_test_asan -lm -lpthread
 	ASAN_OPTIONS=detect_leaks=1 ./test/headless_test_asan
-	gcc $(ASAN_FLAGS) -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o test/headless_test_asan_stub -lm -lpthread
+	$(CC) $(ASAN_FLAGS) -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o test/headless_test_asan_stub -lm -lpthread
 	ASAN_OPTIONS=detect_leaks=1 ./test/headless_test_asan_stub
+	$(CC) $(ASAN_FLAGS) $(INC) $(TEST_CORE) test/dirty_test.c -o test/dirty_test_asan -lm -lpthread
+	ASAN_OPTIONS=detect_leaks=1 ./test/dirty_test_asan
 
 # ---- v2.5.2: 多真实窗口 + 控件输入闭环 demo ----
 # 一条命令构建: make mw_interactive && ./mw_interactive
 .PHONY: mw_interactive
 mw_interactive: ../examples/mw_interactive.c $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c $(HDRS)
-	gcc $(CFLAGS) -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) \
+	$(CC) $(CFLAGS) -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) \
 	    ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c \
 	    ../examples/mw_interactive.c -o $@ \
 	    -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm
@@ -174,7 +185,7 @@ par-test: test/par_test
 	./test/par_test
 
 test/par_test: test/par_test.c ../components/fxtk/fxtk_par.c $(HDRS)
-	gcc -O2 $(INC) test/par_test.c ../components/fxtk/fxtk_par.c -o $@ -lpthread
+	$(CC) -O2 $(INC) test/par_test.c ../components/fxtk/fxtk_par.c -o $@ -lpthread
 
 # ---- v2.5: UI 缩放 (HiDPI) 自检 ----
 # 只链 fxtk_backends.c —— 它经核实只依赖 libc(外加 stb 需要的 -lm), 不拖框架进来。
@@ -183,7 +194,7 @@ uiscale-test: test/uiscale_test
 	./test/uiscale_test
 
 test/uiscale_test: test/uiscale_test.c ../components/fxtk/fxtk_backends.c $(HDRS)
-	gcc -O2 $(INC) -I../components/fxtk/vendor/stb test/uiscale_test.c \
+	$(CC) -O2 $(INC) -I../components/fxtk/vendor/stb test/uiscale_test.c \
 	    ../components/fxtk/fxtk_backends.c -o $@ -lm
 
 # ---- v2.5: 触摸手势自检 (无头, 合成触摸序列, 完全不依赖硬件/真实时钟) ----
@@ -192,7 +203,7 @@ gesture-test: test/gesture_test
 	./test/gesture_test
 
 test/gesture_test: test/gesture_test.c ../components/fxtk/fxtk_gesture.c $(HDRS)
-	gcc -O2 $(INC) test/gesture_test.c ../components/fxtk/fxtk_gesture.c -o $@ -lm
+	$(CC) -O2 $(INC) test/gesture_test.c ../components/fxtk/fxtk_gesture.c -o $@ -lm
 
 # ---- v2.5: 弹性布局自检 (无头, 只链 fxtk_flex.c；它不依赖驱动/控件绘制) ----
 .PHONY: flex-test
@@ -200,7 +211,7 @@ flex-test: test/flex_test
 	./test/flex_test
 
 test/flex_test: test/flex_test.c ../components/fxtk/fxtk_flex.c $(HDRS)
-	gcc -O2 $(INC) test/flex_test.c ../components/fxtk/fxtk_flex.c -o $@ -lm
+	$(CC) -O2 $(INC) test/flex_test.c ../components/fxtk/fxtk_flex.c -o $@ -lm
 
 # ---- v2.5: SVG 子集自检 (无头; 绘制调用用录制器替身验, 不需要真驱动) ----
 .PHONY: svg-test
@@ -208,7 +219,7 @@ svg-test: test/svg_test
 	./test/svg_test
 
 test/svg_test: test/svg_test.c ../components/fxtk/fxtk_svg.c $(HDRS)
-	gcc -O2 $(INC) test/svg_test.c ../components/fxtk/fxtk_svg.c -o $@ -lm
+	$(CC) -O2 $(INC) test/svg_test.c ../components/fxtk/fxtk_svg.c -o $@ -lm
 
 # ---- sokol 后端 / 单窗口 / Lua 的源清单已上移到文件顶部 (解析时展开的要求) ----
 
@@ -220,7 +231,7 @@ window-test: test/window_test
 	./test/window_test
 
 test/window_test: test/window_test.c test/sokol_app_impl.c $(WIN_SRC) $(HDRS)
-	gcc $(CFLAGS) $(INC) $(SOKOL_INC) test/window_test.c test/sokol_app_impl.c \
+	$(CC) $(CFLAGS) $(INC) $(SOKOL_INC) test/window_test.c test/sokol_app_impl.c \
 	    $(WIN_SRC) -o $@ $(LDFLAGS) $(SOKOL_LIBS)
 
 # ---- v2.5.4: Lua 绑定 (C 核心不变；Lua 只做脚本层) ----
@@ -241,7 +252,7 @@ lua-clean:
 	rm -f fxtk_lua fxtk_lua_runner test/lua_host_sdl
 
 fxtk_lua_runner: $(CORE_OBJ) $(SOKOL_GL_OBJ) $(LUA_BIND_OBJ) $(LUA_OBJ)
-	gcc $(CFLAGS) $(LUA_FLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
+	$(CC) $(CFLAGS) $(LUA_FLAGS) $^ -o $@ $(LDFLAGS) $(SOKOL_LIBS)
 
 # 兼容名: 同一份二进制(脚本在运行时加载)，老脚本/文档里的 ./fxtk_lua 继续可用。
 fxtk_lua: fxtk_lua_runner
@@ -251,7 +262,7 @@ fxtk_lua: fxtk_lua_runner
 lua-sdl: test/lua_host_sdl
 test/lua_host_sdl: $(CORE) $(HDRS) ../drivers/fxtk_sdl_driver.c ../bindings/lua/fxtk_lua.c \
                    test/lua_host_sdl.c $(LUA_CORE)
-	gcc $(CFLAGS) $(LUA_FLAGS) -DFXTK_LUA_NO_WINAPI $(INC) -I../bindings/lua $(LUA_INC) $(CORE) ../drivers/fxtk_sdl_driver.c \
+	$(CC) $(CFLAGS) $(LUA_FLAGS) -DFXTK_LUA_NO_WINAPI $(INC) -I../bindings/lua $(LUA_INC) $(CORE) ../drivers/fxtk_sdl_driver.c \
 	    ../bindings/lua/fxtk_lua.c test/lua_host_sdl.c $(LUA_CORE) -o $@ $(LDFLAGS) $(LIBS)
 
 # 绑定自检：无头跑 demo-main/test/lua_test.lua，断言绑定/回调/绘制链路。
@@ -261,28 +272,28 @@ lua-test: test/lua_host_sdl
 # ---- v2.5.6: 增量构建规则 (对象清单已上移到文件顶部) ----
 $(BUILD)/core/%.o: ../components/fxtk/%.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(INC) -c $< -o $@
 
 $(BUILD)/drv/%.o: ../drivers/%.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(INC) $(SOKOL_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(INC) $(SOKOL_INC) -c $< -o $@
 
 $(BUILD)/app/%.o: %.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(INC) $(SOKOL_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(INC) $(SOKOL_INC) -c $< -o $@
 
 $(BUILD)/lua/%.o: ../third_party/lua/src/%.c
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(LUA_FLAGS) $(LUA_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(LUA_FLAGS) $(LUA_INC) -c $< -o $@
 
 $(BUILD)/lua/fxtk_lua.o: ../bindings/lua/fxtk_lua.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(LUA_FLAGS) $(INC) -I../bindings/lua $(LUA_INC) $(SOKOL_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(LUA_FLAGS) $(INC) -I../bindings/lua $(LUA_INC) $(SOKOL_INC) -c $< -o $@
 
 # main_lua.c 需要 Lua 头文件 + bindings 头文件 → 不能走通用 drv 规则, 单独一条
 $(BUILD)/lua/main_lua.o: ../drivers/main_lua.c $(ALL_CORE_HDRS)
 	@mkdir -p $(@D)
-	gcc $(CFLAGS) $(LUA_FLAGS) $(INC) -I../bindings/lua $(LUA_INC) $(SOKOL_INC) -c $< -o $@
+	$(CC) $(CFLAGS) $(LUA_FLAGS) $(INC) -I../bindings/lua $(LUA_INC) $(SOKOL_INC) -c $< -o $@
 
 sokol: fxtk_sim
 
@@ -297,7 +308,7 @@ bench-fast: test/bench
 	SDL_VIDEODRIVER=dummy ./test/bench 1200 8 200
 
 test/bench: test/bench.c $(CORE) $(HDRS) ../drivers/fxtk_sdl_driver.c app.c app_desktop.c raymarch.c gpu_raymarch.c
-	gcc $(CFLAGS) $(INC) $(CORE) ../drivers/fxtk_sdl_driver.c \
+	$(CC) $(CFLAGS) $(INC) $(CORE) ../drivers/fxtk_sdl_driver.c \
 	    app.c app_desktop.c raymarch.c gpu_raymarch.c \
 	    test/bench.c -o $@ $(LDFLAGS) $(LIBS)
 
@@ -306,24 +317,36 @@ test/bench: test/bench.c $(CORE) $(HDRS) ../drivers/fxtk_sdl_driver.c app.c app_
 # 导致符号未定义)。这里从 components/fxtk/ 自动发现 (与 tools/golden.sh 同一做法),
 # 新增模块自动带上, 不再需要谁记得改这里。
 CANVAS_CORE := $(shell ls ../components/fxtk/fxtk*.c | grep -v 'fxtk_font\.c$$')
+CANVAS_CORE_OBJ := $(patsubst ../components/fxtk/%.c,$(BUILD)/headless/%.o,$(CANVAS_CORE))
+$(BUILD)/headless/%.o: ../components/fxtk/%.c $(ALL_CORE_HDRS)
+	@mkdir -p $(@D)
+	$(CC) -O2 $(INC) -c $< -o $@
 .PHONY: headless-canvas
-headless-canvas:
+headless-canvas: $(CANVAS_CORE_OBJ)
+	@mkdir -p $(BUILD)/headless
 	for e in canvas_01_primitives canvas_02_immediate canvas_03_offscreen canvas_04_custom_widget canvas_05_image canvas_06_interact canvas_07_aa; do \
-	  gcc -O2 $(INC) test/render_canvas.c ../examples/canvas/$$e.c $(CANVAS_CORE) -o /tmp/rc_$$e -lm || exit 1; \
-	  /tmp/rc_$$e 480 272 /tmp/$$e.ppm || { echo "render crash at 480: $$e"; exit 1; }; \
-	  /tmp/rc_$$e 200 112 /tmp/$${e}_small.ppm || { echo "render crash at 200: $$e"; exit 1; }; \
+	  $(CC) -O2 $(INC) test/render_canvas.c ../examples/canvas/$$e.c $(CANVAS_CORE_OBJ) -o $(BUILD)/headless/$$e -lm -lpthread || exit 1; \
+	  $(BUILD)/headless/$$e 480 272 $(BUILD)/headless/$$e.ppm || { echo "render crash at 480: $$e"; exit 1; }; \
+	  $(BUILD)/headless/$$e 200 112 $(BUILD)/headless/$${e}_small.ppm || { echo "render crash at 200: $$e"; exit 1; }; \
 	done
 	@echo "headless canvas render OK"
 
-# ---- v2.5.6: -Wall -Wextra 告警报告 (非阻断; 复用 CORE 清单避免手抄漂移) ----
+# ---- 阻断式告警闸门: 核心 + SDL/Sokol 双驱动 + 中英文 demo 的 -Wall -Wextra 必须为 0 ----
 .PHONY: warnings-check
 warnings-check:
-	@set +e; \
-	gcc -O2 -Wall -Wextra -o /dev/null $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c app.c app_desktop.c \
-	  $(LIBS) 2> /tmp/fxtk_warnings.txt; \
-	if [ $$? -ne 0 ]; then echo "❌ Warnings step: compile failed"; tail -30 /tmp/fxtk_warnings.txt; exit 1; fi; \
-	n=$$(grep -c 'warning:' /tmp/fxtk_warnings.txt); \
-	echo "Total -Wall -Wextra warnings: $$n (advisory only)"
+	@mkdir -p $(BUILD)
+	@$(CC) -O2 -Wall -Wextra $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c app.c app_desktop.c \
+	  -o $(BUILD)/warn_sdl_cn $(LIBS) 2> $(BUILD)/warnings_sdl_cn.txt || { cat $(BUILD)/warnings_sdl_cn.txt; exit 1; }
+	@$(CC) -O2 -Wall -Wextra $(INC) $(CORE) $(DRIVER) raymarch.c gpu_raymarch.c app_en.c app_desktop_en.c \
+	  -o $(BUILD)/warn_sdl_en $(LIBS) 2> $(BUILD)/warnings_sdl_en.txt || { cat $(BUILD)/warnings_sdl_en.txt; exit 1; }
+	@$(CC) -O2 -Wall -Wextra $(INC) $(SOKOL_INC) $(SOKOL_CORE) ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c \
+	  ../drivers/fxtk_window.c ../drivers/main_sokol.c raymarch.c gpu_raymarch_stub.c app.c app_desktop.c \
+	  -o $(BUILD)/warn_sokol_cn $(SOKOL_LIBS) 2> $(BUILD)/warnings_sokol_cn.txt || { cat $(BUILD)/warnings_sokol_cn.txt; exit 1; }
+	@for name in sdl_cn sdl_en sokol_cn; do \
+	  log=$(BUILD)/warnings_$$name.txt; n=$$(grep -c 'warning:' $$log || true); \
+	  if [ "$$n" != "0" ]; then echo "FAIL warnings-check: $$name ($$n warnings)"; cat $$log; exit 1; fi; \
+	  echo "warnings-check OK: $$name (0 warnings, full compile+link)"; \
+	done
 
 # ---- v2.5.6: 裁剪开关一致性自检 ----
 # 起因: autotrim 以前只验证过"全开"编译; 关闭 TAB 时 fxtk_anim_reset 仍裸引用 s_ta_w → 直接编译失败;
@@ -344,16 +367,16 @@ trim-check:
 
 # ---- 示例 (examples/ex*.c 与 examples/canvas/canvas_*.c) ----
 ex%: ../examples/ex%.c $(CORE) $(HDRS) $(DRIVER)
-	gcc $(CFLAGS) $(INC) $(CORE) $(DRIVER) $< -o $@ $(LDFLAGS) $(LIBS_EX)
+	$(CC) $(CFLAGS) $(INC) $(CORE) $(DRIVER) $< -o $@ $(LDFLAGS) $(LIBS_EX)
 
 canvas%: ../examples/canvas/canvas%.c $(CORE) $(HDRS) $(DRIVER)
-	gcc $(CFLAGS) $(INC) $(CORE) $(DRIVER) $< -o $@ $(LDFLAGS) $(LIBS_EX)
+	$(CC) $(CFLAGS) $(INC) $(CORE) $(DRIVER) $< -o $@ $(LDFLAGS) $(LIBS_EX)
 
 # v2.5.6: 补全 clean —— 此前漏掉 asan/stub 变体、各模块自检、mw_interactive、增量构建 .o 目录,
 # 导致测试二进制残留、build/ 里的旧 .o 继续被增量构建复用。
 clean:
 	rm -rf $(BUILD)
-	rm -f fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en fxtk_sim_dbg fxtk_lua fxtk_lua_runner \
+	rm -f test/dirty_test test/dirty_test_asan test/headless_test_asan test/headless_test_asan_stub fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en fxtk_sim_dbg fxtk_lua fxtk_lua_runner \
 	      test/headless_test test/headless_test_stub test/headless_test_asan test/headless_test_asan_stub \
 	      test/bench test/lua_host_sdl test/par_test test/uiscale_test test/gesture_test test/flex_test \
 	      test/svg_test test/window_test test/v25_showcase test/v25_evidence test/rt_resize \
@@ -378,7 +401,7 @@ package:
 
 # ---- 取证/调试构建: 探针编进二进制, 不依赖环境变量 ----
 fxtk_sim_dbg: $(SOKOL_CORE) ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/main_sokol.c app.c app_desktop.c raymarch.c gpu_raymarch_stub.c
-	gcc -O0 -g -DFXTK_DEBUG_LOG=1 -DFXTK_DEBUG_LOG_DRV=1 $(INC) $(SOKOL_INC) $(SOKOL_CORE) \
+	$(CC) -O0 -g -DFXTK_DEBUG_LOG=1 -DFXTK_DEBUG_LOG_DRV=1 $(INC) $(SOKOL_INC) $(SOKOL_CORE) \
 	    ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/main_sokol.c app.c app_desktop.c raymarch.c \
 	    gpu_raymarch_stub.c -o $@ $(SOKOL_LIBS)
 
@@ -391,7 +414,7 @@ v25-showcase: test/v25_showcase
 	./test/v25_showcase 800 350 /tmp/v25_800.png
 
 test/v25_showcase: test/v25_showcase.c test/render_canvas.c $(HDRS)
-	gcc -O2 $(INC) test/render_canvas.c test/v25_showcase.c \
+	$(CC) -O2 $(INC) test/render_canvas.c test/v25_showcase.c \
 	    $(shell ls ../components/fxtk/fxtk*.c | grep -v 'fxtk_font\.c$$') \
 	    -o $@ -lm -lpthread
 
@@ -401,6 +424,6 @@ v25-evidence: test/v25_evidence
 	./test/v25_evidence
 
 test/v25_evidence: test/v25_evidence.c $(HDRS)
-	gcc -O2 $(INC) test/v25_evidence.c \
+	$(CC) -O2 $(INC) test/v25_evidence.c \
 	    $(shell ls ../components/fxtk/fxtk*.c | grep -v 'fxtk_font\.c$$') \
 	    -o $@ -lm -lpthread

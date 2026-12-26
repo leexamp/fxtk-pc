@@ -49,6 +49,7 @@ if (rh<12)rh=12;
  * 行位置 = 1 + i*rh - off, 所以拖动/惯性/滚动条手感与滚动页完全一致。 */
 static void ex_draw_list(ex_slot_t *s, int cw, int ch, int off, int rh)
 {
+    if (!s || !s->w || rh <= 0) return;
     /* P5 审美迭代 5/9(列表/下拉): 外框与行高亮原先都是硬直角, 且选中行从 x=1 铺到 cw-2
      * (紧贴外框, 视觉上"顶格"); 与其它控件的圆角语言也不一致。改为圆角外框 + 内缩的圆角行高亮,
      * 调用次数不变(填充/描边各 1 次, 只是换成圆角版本)。 */
@@ -85,6 +86,7 @@ static void ex_draw_list(ex_slot_t *s, int cw, int ch, int off, int rh)
 }
 static void ex_list_cb(fx_widget_t *w, void *ud)
 {
+    (void)ud;
     ex_slot_t *s=ex_get(w);
     if (!s)return;
     int x1,y1,x2,y2; fx_widget_rect(w,&x1,&y1,&x2,&y2);
@@ -113,8 +115,11 @@ fx_widget_t *fx_list_new_p(const char*r1,const char*r2,int pg)
 }
 fx_widget_t *fx_list_new(const char*r1,const char*r2){return fx_list_new_p(r1,r2,-1);}
 void fx_list_add(fx_widget_t *w,const char*t){ ex_slot_t*s=ex_get(w);
-if (!s||s->n>=EX_MAXL)return; s->items[s->n]=strdup(t);
-if (s->sel<0)s->sel=0; s->n++; }
+if (!s||!t||s->n>=EX_MAXL)return;
+char *copy=strdup(t); if(!copy)return;
+s->items[s->n]=copy;
+if (s->sel<0)s->sel=0;
+s->n++; }
 void fx_list_set_cb(fx_widget_t *w,void(*cb)(fx_widget_t*,void*)){ ex_slot_t*s=ex_get(w);
 if (s)s->cb=cb; }
 int fx_list_sel(fx_widget_t *w){ ex_slot_t*s=ex_get(w); return s?s->sel:-1; }
@@ -123,7 +128,8 @@ if (!s)return;
 #if FXTK_WIDGET_DROP
 if (s->pop) ex_close_pop(s);   /* v2.3.1: 弹层条目是别名指针(非拷贝), 先关弹层再 free, 防 UAF */
 #endif
-for(int i=0;i<s->n;i++)free(s->items[i]); s->n=0; s->sel=-1; }
+for(int i=0;i<s->n;i++){ free(s->items[i]); s->items[i]=NULL; }
+s->n=0; s->sel=-1; }
 /* ---------- 下拉: 池化弹层 (建一次, 复用, 开合零布局) ---------- */
 #endif
 #if FXTK_WIDGET_DROP
@@ -157,6 +163,7 @@ static void ex_close_pop(ex_slot_t *o)
 }
 static void ex_pop_cb(fx_widget_t *w, void *ud)
 {
+    (void)ud;
     ex_slot_t *s=ex_get(w);
     if (!s)return;
     ex_slot_t *o=ex_get(s->owner);
@@ -178,13 +185,15 @@ static void ex_pop_cb(fx_widget_t *w, void *ud)
     if (s->was_pr&&!pr&&inside){
         int i=(my-y1-1+off)/rh;
         if (i>=0&&i<s->n){ o->sel=i; void(*cb)(fx_widget_t*,void*)=o->cb; ex_close_pop(o);
-        if (cb)cb(o->w,(void*)(intptr_t)i); return; }
+        if (cb)cb(o->w,(void*)(intptr_t)i);
+        return; }
     }
     s->was_pr=pr;
     ex_draw_list(s,cw,ch,off,rh);
 }
 static void ex_drop_cb(fx_widget_t *w, void *ud)
 {
+    (void)ud;
     ex_slot_t *s=ex_get(w);
     if (!s)return;
     int x1,y1,x2,y2; fx_widget_rect(w,&x1,&y1,&x2,&y2);
@@ -207,7 +216,8 @@ static void ex_drop_cb(fx_widget_t *w, void *ud)
              * 负高度弹层 → ex_draw_list 里 (ch-2)*(ch-2)/total 除零 → SIGFPE。 */
             if (s->n > 0 && H > s->n * ch) H = s->n * ch;
             int bh=ex_rh(s)+10;
-            if (bh>ch)bh=ch; int yb=y1+bh; int py1=up?y1-2-H:yb+2;
+            if (bh>ch)bh=ch;
+            int yb=y1+bh; int py1=up?y1-2-H:yb+2;
             ex_slot_t *ps=ex_get(s_pop);
             if (ps){
                 ps->owner=w;

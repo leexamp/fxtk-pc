@@ -94,15 +94,18 @@ void fx_parallel_for(int n, void (*body)(int lo, int hi, void *ud), void *ud)
 
     pthread_t th[FXTK_PAR_MAX_T];
     par_job_t jobs[FXTK_PAR_MAX_T];
-    int chunk = (n + t - 1) / t;
+    int64_t chunk = ((int64_t)n + t - 1) / t;
+    int started = 1;   /* 已初始化 jobs 的最大索引+1: 提前 break 后绝不能 join 未初始化槽位 */
 
     for (int i = 1; i < t; i++) {
-        int lo = i * chunk;
-        if (lo >= n) break;
-        int hi = lo + chunk;
-        if (hi > n) hi = n;
+        int64_t lo64 = (int64_t)i * chunk;
+        if (lo64 >= n) break;
+        int lo = (int)lo64;
+        int64_t hi64 = lo64 + chunk;
+        int hi = hi64 > n ? n : (int)hi64;
         jobs[i].body = body; jobs[i].ud = ud; jobs[i].lo = lo; jobs[i].hi = hi;
         jobs[i].alive = 0;
+        started = i + 1;
         if (pthread_create(&th[i], NULL, par_trampoline, &jobs[i]) == 0) {
             jobs[i].alive = 1;
         } else {
@@ -112,9 +115,9 @@ void fx_parallel_for(int n, void (*body)(int lo, int hi, void *ud), void *ud)
     }
 
     /* 调用线程做第 0 块, 不空等 (见文件头 ②) */
-    body(0, chunk < n ? chunk : n, ud);
+    body(0, chunk < n ? (int)chunk : n, ud);
 
-    for (int i = 1; i < t; i++) if (jobs[i].alive) pthread_join(th[i], NULL);
+    for (int i = 1; i < started; i++) if (jobs[i].alive) pthread_join(th[i], NULL);
 }
 
 /* ============================ Win32 ============================ */
@@ -142,22 +145,23 @@ void fx_parallel_for(int n, void (*body)(int lo, int hi, void *ud), void *ud)
 
     HANDLE   hs[FXTK_PAR_MAX_T];
     par_job_t jobs[FXTK_PAR_MAX_T];
-    int chunk = (n + t - 1) / t;
-    int started = 1;   /* v2.5.1(L2): 实际创建到的最大索引+1, join 只等到这里 */
+    int64_t chunk = ((int64_t)n + t - 1) / t;
+    int started = 1;   /* v2.5.1(L2): 已初始化 jobs/hs 的槽位上界, join 只等到这里 */
     memset(hs, 0, sizeof(hs));
 
     for (int i = 1; i < t; i++) {
-        int lo = i * chunk;
-        if (lo >= n) break;
-        int hi = lo + chunk;
-        if (hi > n) hi = n;
+        int64_t lo64 = (int64_t)i * chunk;
+        if (lo64 >= n) break;
+        int lo = (int)lo64;
+        int64_t hi64 = lo64 + chunk;
+        int hi = hi64 > n ? n : (int)hi64;
         jobs[i].body = body; jobs[i].ud = ud; jobs[i].lo = lo; jobs[i].hi = hi;
         hs[i] = CreateThread(NULL, 0, par_trampoline, &jobs[i], 0, NULL);
+        started = i + 1;
         if (!hs[i]) body(lo, hi, ud);   /* 失败就本线程代做 */
-        else started = i + 1;
     }
 
-    body(0, chunk < n ? chunk : n, ud);
+    body(0, chunk < n ? (int)chunk : n, ud);
 
     for (int i = 1; i < started; i++) {   /* v2.5.1(L2): 未创建的 hs[] 是栈垃圾, 不能等 */
         if (hs[i]) { WaitForSingleObject(hs[i], INFINITE); CloseHandle(hs[i]); }

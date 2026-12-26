@@ -456,7 +456,8 @@ void fxtk_mw_client_offset(int id, int *ox, int *oy)
     /* X11: 带 WM 时 XMoveWindow 传的就是客户区位置(WM 自己加框架),
      * 这里返回 0; 只有 Win32 需要扣掉标题栏高度. */
     (void)id;
-    if (ox) *ox = 0; if (oy) *oy = 0;
+    if (ox) *ox = 0;
+    if (oy) *oy = 0;
 }
 void fxtk_mw_screen_size(int *w, int *h)
 {
@@ -478,7 +479,7 @@ static void b_shutdown(void) { fxtk_mw_shutdown(); }
 static int  b_count(void) { return fxtk_mw_count(); }
 static int  b_create(int w, int h, int x, int y, const char *title)
 {
-    fxtk_mw_desc d = { title, x, y, w, h };
+    fxtk_mw_desc d = { title, x, y, w, h, 0u };
     return fxtk_mw_window_create(&d);
 }
 static void b_begin(int id)
