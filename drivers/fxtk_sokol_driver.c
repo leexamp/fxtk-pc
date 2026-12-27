@@ -1136,6 +1136,14 @@ static void drv_blit_img_rot(const uint32_t *px, int w, int h, int cx, int cy, i
 
 #if !defined(_WIN32)
 #include <GL/gl.h>
+#else
+/* Windows 下 sokol_gfx 使用私有 GL loader, 不引入 <GL/gl.h>; glPixelStorei 已由 sokol 声明并加载,
+ * glReadPixels 是 opengl32.dll 的 OpenGL 1.1 导出函数, 直接声明 dllimport 链接即可。 */
+__declspec(dllimport) void __stdcall glReadPixels(int x, int y, int width, int height,
+                                                  unsigned int format, unsigned int type, void *pixels);
+#ifndef GL_PACK_ALIGNMENT
+#define GL_PACK_ALIGNMENT 0x0D05
+#endif
 #endif
 
 /* 截图: 必须在 pass 内、交换缓冲【之前】回读 —— 交换后再读默认帧缓冲只会得到空白。
@@ -1204,7 +1212,6 @@ static void shot_capture(void)
     if (w <= 0 || h <= 0) return;
     if (s_shot_cap < w * h) { free(s_shot_buf); s_shot_buf = (uint32_t *)malloc((size_t)w * h * 4); s_shot_cap = w * h; }
     if (!s_shot_buf) return;
-#if !defined(_WIN32)
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, s_shot_buf);
     /* 框架的 fx_screenshot 约定 read_pixels 交出的是 0xAARRGGBB(与 SDL 驱动一致)。
@@ -1219,7 +1226,6 @@ static void shot_capture(void)
             s_shot_buf[(size_t)(h - 1 - y) * w + x] = t;
         }
     s_shot_w = w; s_shot_h = h; s_shot_ready = 1;
-#endif
 }
 
 static int drv_read_pixels(uint32_t *dst, int w, int h)

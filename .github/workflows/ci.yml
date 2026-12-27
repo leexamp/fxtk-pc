@@ -131,4 +131,7 @@ jobs:
       - name: Cross-build demo with widget trimming (--autotrim)
         run: cd demo-main && bash ./build_win_sokol.sh --autotrim
 
+      - name: Windows sources -Wall -Wextra -Werror gate
+        run: make -C demo-main win-warnings-check
+
   # v2.5.3: esp32-smoke job 已移除 —— fxtk 不再维护 ESP32 路径 (仅 PC: Linux/Windows + sokol)。

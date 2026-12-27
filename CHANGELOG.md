@@ -39,6 +39,28 @@
   列表绘制补齐 `s->w` 判空。SVG 数值列表与 path 参数解析加 `end` 指针上界检查。
 - `Makefile` 加入 `.DELETE_ON_ERROR`：避免中断编译留下 0 字节/半成品 `.o`（实测 `ltable.o` 等 0 字节残留导致链接缺 `luaH_setint`）被时间戳误判为最新。
 
+### 安全审计与跨平台实跑验证（评审回归）
+
+- **Linux 文件选择器命令注入修复（高危）**：`fx_backend_pick_file`/`fx_backend_pick_dir` 原先经 `popen` 拼接 shell 命令，
+  `ext_csv` 中的单引号可提前闭合过滤串执行任意命令。现改为 `pipe` + `fork` + `execvp` 直接传 `argv`（不经 shell，
+  stderr 重定向到 `/dev/null`，有界读取输出并 `waitpid` 检查退出码、处理 `EINTR`），扩展名 token 进一步限定为
+  `[A-Za-z0-9_-]` 且 ≤31 字符；`title` 中的引号/`$` 原样作为单个参数传递。新增假 `zenity` 回归测试验证 `$(touch ...)` 不执行且合法过滤参数正确。
+- **Windows 文件过滤器宽字符缓冲区溢出修复（中高）**：`fx_backend_pick_file` 原先 `wcsncat(pats, wpat, 200)` 不查剩余容量，
+  长扩展名可撑爆 `wchar_t pats[256]`。现改为 `wcat_cap` 按剩余容量限长追加、始终 NUL 结尾，扩展名同样走白名单过滤，
+  `filter` 与 `wtitle` 均显式保证容量内终止。
+- **动态标题 UTF-8 截断修复**：`fx_set_title` 原先 `strncpy` 硬截 127 字节会切断多字节中文/日文；现与控件初始化、`name` 共用
+  `copy_utf8_bounded`，按 UTF-8 字符边界回退截断（含 125 字节 ASCII 后接 3 字节汉字的临界回归测试）。
+- **测试源码整数溢出告警清零**：`headless_test.c` 中故意的 `INT_MIN - 7` 改为无符号运算再转换（消除 `-Woverflow` 与常量表达式 UB），
+  测试中 `snprintf` 加精度上限消除 `-Wformat-truncation`；测试源文件与 `TEST_CORE` 纳入 `warnings-check` 的 `-Wall -Wextra -Werror` 阻断。
+- **Windows 截图回读补齐 + Windows 0 告警闸门**：`fxtk_sokol_driver.c` 原先 `#if !defined(_WIN32)` 禁用了 `glReadPixels` 导致 Windows
+  `fx_screenshot` 必失败，现补上 `opengl32.dll` 的 `glReadPixels` 导入声明启用回读。新增 `win-warnings-check`（纳入 `make check` 与 CI
+  `windows-cross`）：覆盖 Windows 核心、stb 文本、窗口、单/多窗口 sokol 驱动与测试源共 20 个文件 `-Wall -Wextra -Werror` 0 告警
+  （顺带修掉 `fxtk_win.c` 两处 `-Wmisleading-indentation`）。
+- **Wine 9.0 实跑验证（`make test-win-wine`）**：交叉链接原生 `headless_test_win.exe` 在 Wine 下完整运行 `PASS (0 fail)`；
+  `tools/win_wine_smoke.sh` 在独立新 `WINEPREFIX` + `xvfb-run` 软件 OpenGL 下运行 `fxtk_sokol.exe`，内部帧缓冲回读截图 60,484B、
+  退出码 0，目视确认中文标题、页签、黄色波形与红色标记颜色通道正确、绿色滑块/进度条清晰。中英文 README 新增平台支持与验证矩阵，
+  明确 macOS 当前不可运行（驱动固定 GLSL 330/GLCORE、无 Metal 着色器后端、Rust `build.rs` 拒绝 darwin），CI 中 Windows 仍为仅交叉编译。
+
 ### 质量闸门与脚本
 
 - 新增 `test/dirty_test.c`（`make dirty-test`）：内存帧缓冲假驱动逐帧比对局部重绘（含移动/改色/显隐/脏区槽满合并）与整帧重绘，

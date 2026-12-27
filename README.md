@@ -132,7 +132,7 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 ## 窗口与高 DPI（v2.5.8 更新）
 
 - **窗口管理**：X11 `fx_win_move` 按客户区根坐标增量移动不漂移，`fx_win_center` 按 `_NET_WORKAREA`（Win32 按当前显示器 `rcWork` 工作区）居中；多窗口支持关闭单个窗口而不退出、销毁槽位安全复用、对失效 id 操作安全忽略，新增 `fxtk_win_alive(id)`（见 [docs/multi-window.md](docs/multi-window.md)）。`make mw-test` 在 Xvfb/显示下验证多窗口生命周期。
-- **高 DPI**：X11 `sokol_app` 在 Xrm 之外新增从 XSETTINGS（`_XSETTINGS_SETTINGS`）读取 `Xft/DPI`（GNOME/KDE 常见来源），最小窗口尺寸按 DPI 缩放；macOS Retina 鼠标逻辑坐标换算到帧缓冲物理像素；Win32 多窗口 PerMonitorV2 并按各窗口显示器 DPI 缩放。
+- **高 DPI**：X11 `sokol_app` 在 Xrm 之外新增从 XSETTINGS（`_XSETTINGS_SETTINGS`）读取 `Xft/DPI`（GNOME/KDE 常见来源），最小窗口尺寸按 DPI 缩放；Win32 多窗口 PerMonitorV2 并按各窗口显示器 DPI 缩放。（vendored `sokol_app.h` 也保留了 Apple Retina 鼠标坐标换算，但 **fxtk 整体尚未适配/验证 macOS 运行**，见下方平台矩阵。）
 
 ## 一眼看到的样子
 
@@ -202,6 +202,14 @@ Windows 用 `demo-main/build_win_sokol.sh` 交叉编译出单 exe（CI 会跑）
 `demo-main/build_win_sokol.sh lua` → `dist/win_sokol/fxtk_lua.exe` + `fxtk_lua_runner.exe`（内嵌 Lua，单 exe）。
 自己的应用从 [your_app/](your_app/) 开始（`main.c` + `build.sh`，不参与主构建）。
 
+## 平台支持与验证状态（如实区分“实跑”与“交叉编译”）
+
+| 目标平台 | 当前状态 | 已执行的验证 | 尚未验证 / 限制 |
+|---|---|---|---|
+| **Linux x86_64**（sokol GLCORE / X11） | **支持（默认后端）** | 本机真实 Xvfb + Mesa 软件 OpenGL 运行 12 页 demo、截图、多窗口生命周期、XSETTINGS DPI 1.0/1.5/2.0、画布金图（容差 0）与脏区逐像素 A/B、ASan/UBSan、`-Wall -Wextra -Werror` 核心与测试 0 告警 | 真实多显示器、部分 WM 差异、非 ASCII 输入法全链路 |
+| **Windows x86_64**（sokol GLCORE / Win32） | **支持（MinGW 构建）** | CI 交叉编译并检查零第三方 DLL；本地 `win-warnings-check` 对全部 Windows 源文件 `-Wall -Wextra -Werror` 0 告警；本地用 **Wine 9.0** 实跑 Windows 原生 `headless_test_win.exe`（`PASS 0 fail`）与 `fxtk_sokol.exe` GUI（OpenGL 初始化、内部 `glReadPixels` 回读 PNG 截图目视确认中文/波形/控件颜色正确、进程干净退出） | CI 的 `windows-cross` job **只做交叉编译/链接/告警检查，不在 CI 里运行**；Wine 验证不等同于真实 Windows 10/11 桌面实机测试；Windows 中文输入法（IMM32）未实现 |
+| **macOS** | **暂不支持直接运行** | 无本机实跑验证；vendored `sokol_gfx.h` 保留了 Metal/Cocoa 代码，`sokol_app.h` 保留了 Apple 鼠标坐标换算 | fxtk 自定义渲染驱动固定 `SOKOL_GLCORE` + GLSL 330，未适配 Metal 着色器后端；`fx_win_*` 无 macOS 窗口后端；Rust `build.rs` 对 `apple-darwin` 明确报错拒绝构建 |
+
 ## 验证体系（含边界，如实写）
 
 | 目标 | 覆盖 | 不覆盖 |
@@ -216,7 +224,8 @@ Windows 用 `demo-main/build_win_sokol.sh` 交叉编译出单 exe（CI 会跑）
 | 脏区 A/B（本地脚本） | 5 场景（波形/点击/滚动/焦点光标/画板）370 帧，整帧 vs 脏区**逐像素一致**；压测页整帧==脏区 | 需要 GL/Xvfb 环境，未内置为 CI 步骤 |
 | `make selftest`（CI） | par / uiscale / gesture / flex / svg 五个模块的确定性自检 | 只覆盖各模块自测点 |
 | `make trim-check`（CI） | 全关 `FXTK_WIDGET_*` 仍可编译 + autotrim 不误裁用到的控件 | 不验证裁剪后的运行期行为 |
-| CI | Linux：质量闸门（版本/脚本权限/API 符号）+ 构建 + 单测 + 模块自检 + 裁剪一致性 + ASan/UBSan + Lua 绑定自检 + 示例 + canvas 金图（`GOLDEN_TOL=1`）；Windows：交叉编译（含 `fxtk_lua_runner.exe`） | Windows **只编译不运行**；多窗口未进 CI |
+| `win-warnings-check` / `test-win-wine` | Windows 全部核心/驱动/多窗口源文件 MinGW `-Wall -Wextra -Werror` 0 告警（无 mingw 时跳过）；后者交叉链接 Windows 原生无头测试并在有 Wine 时实跑 + Xvfb 下运行 `fxtk_sokol.exe` 截图 | Wine 不是真实 Windows 实机；macOS 不可运行 |
+| CI | Linux：质量闸门（版本/脚本权限/API 符号/0 告警）+ 构建 + 单测 + 模块自检 + 裁剪一致性 + ASan/UBSan + Lua 绑定自检 + 示例 + canvas 金图（`GOLDEN_TOL=1`）；Windows CI：交叉编译（含 `fxtk_lua_runner.exe`）+ `win-warnings-check` | CI 里的 Windows **只交叉编译/检查不运行**（本地 Wine 实跑见上一行）；多窗口未进 CI |
 
 **未系统验证**：真实 HiDPI、多显示器、非 ASCII 输入法全链路、跨 WM（GNOME/KWin/xfwm）差异、
 极端尺寸窗口、长时间运行内存增长。用前请按自己的环境做回归。

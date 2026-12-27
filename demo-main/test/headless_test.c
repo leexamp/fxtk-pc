@@ -30,6 +30,11 @@
 /* v2.5.1(L3): Windows 临时目录 */
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #endif
 #include "fxtk.h"
 #include "fxtk_desktop.h"
@@ -539,7 +544,7 @@ int main(void) {
     {
         long before = s_fill_px;
         fx_fill_rect(INT_MIN, INT_MIN, INT_MAX, INT_MAX);
-        fx_fill_rect(INT_MIN + 7, 100, INT_MIN - 7, 200);
+        fx_fill_rect((int)((unsigned int)INT_MIN + 7u), 100, (int)((unsigned int)INT_MIN - 7u), 200);
         fx_draw_rect(INT_MAX, INT_MAX, INT_MIN, INT_MIN);
         fx_draw_line(INT_MIN, 0, INT_MAX, 0);
         /* 精确回归: 矩形完全落在裁剪区左侧时, 必须【一笔都不画】。
@@ -784,6 +789,84 @@ int main(void) {
         if (fx_list_sel(lst) == 0) printf("  [ok]   list NULL 参数与重复 clear/重用安全\n");
         else { printf("  [FAIL] list clear 后 sel=%d 期望 0\n", fx_list_sel(lst)); fails++; }
     }
+
+    /* 评审回归: 动态标题 UTF-8 边界 + Linux 文件选择器 shell 注入防护 */
+    {
+        char cn[200];
+        for (int i = 0; i < 60; i++) { cn[i*3] = (char)0xE6; cn[i*3+1] = (char)0xB1; cn[i*3+2] = (char)0x89; }
+        cn[180] = 0;
+        fx_widget_t *lb = fx_label_new(pixel("5,5","120,25"), name("u8t"), title(cn));
+        int u8_ok = 1;
+        if (strlen(fx_widget_title(lb)) != 126) u8_ok = 0;
+        fx_set_title(lb, cn);
+        if (strlen(fx_widget_title(lb)) != 126) u8_ok = 0;
+        char mix[160];
+        memset(mix, 'a', 125); memcpy(mix + 125, "\xE6\xB1\x89" "tail", 7); mix[132] = 0;
+        fx_set_title(lb, mix);
+        const char *mt = fx_widget_title(lb);
+        if (strlen(mt) != 125) u8_ok = 0;
+        for (size_t i = 0; i < 125 && u8_ok; i++) if (mt[i] != 'a') u8_ok = 0;
+        if (u8_ok) printf("  [ok]   fx_set_title/初始化 长 UTF-8 标题按字符边界截断 (无残缺汉字)\n");
+        else { printf("  [FAIL] 标题 UTF-8 截断切断了多字节字符\n"); fails++; }
+    }
+
+#if !defined(FXTK_BACKEND_STUB) && !defined(_WIN32)
+    {
+        int pipe_fd[2];
+        if (pipe(pipe_fd) == 0) {
+            pid_t cpid = fork();
+            if (cpid == 0) {
+                close(pipe_fd[0]);
+                int code = 1;
+                char base[128], script[160], argv_log[160], marker[160], marker2[160], newpath[2300];
+                snprintf(base, sizeof base, "/tmp/fxtk_pick_sec_%ld", (long)getpid());
+                if (mkdir(base, 0700) != 0) _exit(99);
+                snprintf(script, sizeof script, "%s/zenity", base);
+                snprintf(argv_log, sizeof argv_log, "%s/argv.txt", base);
+                snprintf(marker, sizeof marker, "%s/PWNED1", base);
+                snprintf(marker2, sizeof marker2, "%s/PWNED2", base);
+                int fd = open(script, O_WRONLY | O_CREAT | O_TRUNC, 0755);
+                if (fd >= 0) {
+                    const char body[] = "#!/bin/sh\nprintf '%s\\n' \"$@\" > '";
+                    ssize_t w1 = write(fd, body, sizeof(body) - 1);
+                    ssize_t w2 = write(fd, argv_log, strlen(argv_log));
+                    const char tail[] = "'\nprintf '%s\\n' '/tmp/fake_selected.png'\n";
+                    ssize_t w3 = write(fd, tail, sizeof(tail) - 1);
+                    (void)w1; (void)w2; (void)w3;
+                    close(fd);
+                }
+                const char *oldp = getenv("PATH");
+                snprintf(newpath, sizeof newpath, "%.120s:%.2000s", base, oldp ? oldp : "/usr/bin:/bin");
+                setenv("PATH", newpath, 1);
+                char chosen[512];
+                const char *evil_title = "选择 ' $(touch PWNED_T)'";
+                char evil_ext[256];
+                snprintf(evil_ext, sizeof evil_ext, "png'$(touch %.90s)',jpg,$(touch %.90s)", marker, marker2);
+                int ok = fx_backend_pick_file(chosen, sizeof chosen, evil_title, evil_ext);
+                if (ok == 1 && strcmp(chosen, "/tmp/fake_selected.png") == 0 &&
+                    access(marker, F_OK) != 0 && access(marker2, F_OK) != 0) {
+                    char logbuf[2048]; logbuf[0] = 0;
+                    FILE *lf = fopen(argv_log, "r");
+                    if (lf) { size_t rn = fread(logbuf, 1, sizeof(logbuf) - 1, lf); logbuf[rn] = 0; fclose(lf); }
+                    if (strstr(logbuf, "图片 | *.jpg") != NULL && strstr(logbuf, "PWNED1") == NULL &&
+                        strstr(logbuf, evil_title) != NULL)
+                        code = 0;
+                }
+                unlink(script); unlink(argv_log); unlink(marker); unlink(marker2); rmdir(base);
+                ssize_t wr = write(pipe_fd[1], &code, sizeof code); (void)wr;
+                _exit(code);
+            }
+            close(pipe_fd[1]);
+            int child_code = -1;
+            ssize_t rr = read(pipe_fd[0], &child_code, sizeof child_code); (void)rr;
+            close(pipe_fd[0]);
+            int st = 0; waitpid(cpid, &st, 0);
+            if (child_code == 0 && WIFEXITED(st) && WEXITSTATUS(st) == 0)
+                printf("  [ok]   文件选择器 fork/execvp 无 shell: ext_csv 注入未执行, 合法过滤参数正确\n");
+            else { printf("  [FAIL] 文件选择器安全测试失败 (child=%d)\n", child_code); fails++; }
+        }
+    }
+#endif
 
     /* M3: 控件池耗尽时 list/drop 工厂必须返回 NULL 而不是崩溃 */
     {

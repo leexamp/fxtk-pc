@@ -12,6 +12,7 @@
 #include <signal.h>   /* v2.4.4: SIGPIPE/sigaction(剪贴板写入保护) */
 #include <stdarg.h>
 #include <time.h>
+#include <errno.h>
 
 #if defined(_WIN32)
   #include <windows.h>
@@ -35,6 +36,8 @@
   #include <dirent.h>
   #include <sys/stat.h>
   #include <sys/types.h>
+  #include <sys/wait.h>
+  #include <fcntl.h>
 #endif
 
 /* ---- 图片编解码: vendored stb, 只开需要的解码器 (体积) ----
@@ -806,6 +809,20 @@ int fx_prefs_load(void)
 
 /* ================= 文件对话框 ================= */
 
+#if !defined(FXTK_BACKEND_STUB) && !defined(ESP_PLATFORM)
+static int ext_token_ok(const char *tok)
+{
+    size_t n = strlen(tok);
+    if (n == 0 || n > 31) return 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)tok[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
+            return 0;
+    }
+    return 1;
+}
+#endif
+
 #if defined(FXTK_BACKEND_STUB)
 
 int fx_backend_pick_dir(char *out, int cap) { if (out && cap > 0) out[0] = 0; return 0; }
@@ -819,6 +836,17 @@ int fx_backend_pick_file(char *out, int cap, const char *title, const char *ext_
 { (void)title; (void)ext_csv; if (out && cap > 0) out[0] = 0; return 0; }
 
 #elif defined(_WIN32)
+
+static void wcat_cap(wchar_t *dst, size_t cap, const wchar_t *src)
+{
+    if (!dst || !src || cap == 0) return;
+    size_t n = wcslen(dst);
+    if (n >= cap - 1) { dst[cap - 1] = 0; return; }
+    size_t room = cap - 1 - n;
+    size_t i = 0;
+    while (i < room && src[i]) { dst[n + i] = src[i]; i++; }
+    dst[n + i] = 0;
+}
 
 int fx_backend_pick_dir(char *out, int cap)
 {
@@ -849,20 +877,29 @@ int fx_backend_pick_file(char *out, int cap, const char *title, const char *ext_
         char csv[256];
         snprintf(csv, sizeof(csv), "%s", ext_csv);
         for (char *tok = strtok(csv, ",; "); tok; tok = strtok(NULL, ",; ")) {
-            wchar_t wpat[64];
-            char one[80];
-            snprintf(one, sizeof(one), "%s*.%s", pats[0] ? ";" : "", tok);
-            MultiByteToWideChar(CP_UTF8, 0, one, -1, wpat, 64);
-            wcsncat(pats, wpat, 200);
+            if (!ext_token_ok(tok)) continue;
+            wchar_t wpat[40];
+            char one[40];
+            snprintf(one, sizeof(one), "*.%.31s", tok);
+            if (MultiByteToWideChar(CP_UTF8, 0, one, -1, wpat, 40) == 0) continue;
+            if (pats[0]) wcat_cap(pats, sizeof(pats) / sizeof(pats[0]), L";");
+            wcat_cap(pats, sizeof(pats) / sizeof(pats[0]), wpat);
         }
-        wchar_t wdesc[128]; MultiByteToWideChar(CP_UTF8, 0, "图片", -1, wdesc, 128);
-        size_t dl = wcslen(wdesc) + 1, pl = wcslen(pats) + 1;
-        memcpy(filter, wdesc, dl * sizeof(wchar_t));
-        memcpy(filter + dl, pats, pl * sizeof(wchar_t));
-        filter[dl + pl] = 0;
+        if (pats[0]) {
+            wchar_t wdesc[16] = L"";
+            MultiByteToWideChar(CP_UTF8, 0, "图片", -1, wdesc, 16);
+            size_t dl = wcslen(wdesc) + 1, pl = wcslen(pats) + 1;
+            size_t fcap = sizeof(filter) / sizeof(filter[0]);
+            if (dl + pl < fcap) {
+                memcpy(filter, wdesc, dl * sizeof(wchar_t));
+                memcpy(filter + dl, pats, pl * sizeof(wchar_t));
+                filter[dl + pl] = 0;
+                filter[fcap - 1] = 0;
+            }
+        }
     }
     wchar_t wtitle[128] = L"选择文件";
-    if (title) MultiByteToWideChar(CP_UTF8, 0, title, -1, wtitle, 128);
+    if (title) { MultiByteToWideChar(CP_UTF8, 0, title, -1, wtitle, 128); wtitle[127] = 0; }
 
     OPENFILENAMEW ofn; memset(&ofn, 0, sizeof(ofn));
     wchar_t file[MAX_PATH] = L"";
@@ -881,20 +918,51 @@ int fx_backend_pick_file(char *out, int cap, const char *title, const char *ext_
 #else   /* Linux/其它: zenity / kdialog */
 
 static int have_cmd(const char *cmd);
-static int run_dialog(const char *cmd, char *out, int cap)
+static int run_dialog_argv(const char *const argv[], char *out, int cap)
 {
-    FILE *p = popen(cmd, "r");
-    if (!p) return 0;
-    char *r = fgets(out, cap, p);
-    int rc = pclose(p);
-    if (!r || rc != 0) { out[0] = 0; return 0; }
-    size_t n = strlen(out);
+    if (!out || cap <= 0 || !argv || !argv[0]) return 0;
+    out[0] = 0;
+    int pfd[2];
+    if (pipe(pfd) != 0) return 0;
+    pid_t pid = fork();
+    if (pid < 0) { close(pfd[0]); close(pfd[1]); return 0; }
+    if (pid == 0) {
+        close(pfd[0]);
+        if (dup2(pfd[1], STDOUT_FILENO) < 0) _exit(126);
+        close(pfd[1]);
+        int dn = open("/dev/null", O_WRONLY);
+        if (dn >= 0) {
+            dup2(dn, STDERR_FILENO);
+            if (dn > STDERR_FILENO) close(dn);
+        }
+        execvp(argv[0], (char *const *)argv);
+        _exit(127);
+    }
+    close(pfd[1]);
+    size_t n = 0;
+    char buf[512];
+    ssize_t r;
+    while ((r = read(pfd[0], buf, sizeof(buf))) > 0 || (r < 0 && errno == EINTR)) {
+        if (r <= 0) continue;
+        size_t room = (size_t)cap - 1 - n;
+        if (room > 0) {
+            size_t take = ((size_t)r < room) ? (size_t)r : room;
+            memcpy(out + n, buf, take);
+            n += take;
+        }
+    }
+    close(pfd[0]);
+    int st = 0;
+    pid_t wp;
+    do { wp = waitpid(pid, &st, 0); } while (wp < 0 && errno == EINTR);
+    out[n] = 0;
     while (n && (out[n - 1] == '\n' || out[n - 1] == '\r')) out[--n] = 0;
-    return out[0] ? 1 : 0;
+    if (wp < 0 || !WIFEXITED(st) || WEXITSTATUS(st) != 0 || !out[0]) { out[0] = 0; return 0; }
+    return 1;
 }
 
-/* 把 "png,jpg,..." 变成 "*.png *.jpg ..."(单一过滤器串 —— 旧实现往 96 字节小缓冲里反复
- * 拼接多个 --file-filter, 6 个扩展名必然截断, zenity 收到畸形参数直接失败: 这就是"Linux 无法导入图片")。 */
+/* 把 "png,jpg,..." 变成 "*.png *.jpg ..."。扩展名只允许 [A-Za-z0-9_-] 且 <=31 字符,
+ * 即便未来有人误改成经 shell 调用, 恶意字符也进不了过滤器串。 */
 static void ext_patterns(const char *ext_csv, char *out, int cap)
 {
     out[0] = 0;
@@ -903,18 +971,19 @@ static void ext_patterns(const char *ext_csv, char *out, int cap)
     snprintf(csv, sizeof(csv), "%s", ext_csv);
     int n = 0;
     for (char *tok = strtok(csv, ",; "); tok; tok = strtok(NULL, ",; ")) {
+        if (!ext_token_ok(tok)) continue;
         int w = snprintf(out + n, (size_t)(cap - n), "%s*.%s", n ? " " : "", tok);
         if (w <= 0 || w >= cap - n) break;
         n += w;
     }
 }
 
-/* 标题里若带单引号会截断 shell 命令, 直接剔除(标点而已, 不值得为它引号转义) */
+/* execvp 直传 argv 不经 shell, 引号/美元符等原样保留; 只去掉换行避免多行标题 */
 static void safe_title(const char *title, char *out, int cap)
 {
     const char *t = (title && title[0]) ? title : "选择文件";
     int i = 0;
-    for (; t[i] && i < cap - 1; i++) out[i] = (t[i] == '\'' || t[i] == '"' || t[i] == '\n') ? ' ' : t[i];
+    for (; t[i] && i < cap - 1; i++) out[i] = (t[i] == '\n' || t[i] == '\r') ? ' ' : t[i];
     out[i] = 0;
 }
 
@@ -922,10 +991,10 @@ int fx_backend_pick_dir(char *out, int cap)
 {
     if (!out || cap <= 0) return 0;
     out[0] = 0;
-    if (have_cmd("zenity") &&
-        run_dialog("zenity --file-selection --directory --title='选择文件夹' 2>/dev/null", out, cap)) return 1;
-    if (have_cmd("kdialog") &&
-        run_dialog("kdialog --getexistingdirectory . 2>/dev/null", out, cap)) return 1;
+    const char *zargs[] = { "zenity", "--file-selection", "--directory", "--title", "选择文件夹", NULL };
+    const char *kargs[] = { "kdialog", "--getexistingdirectory", ".", NULL };
+    if (have_cmd("zenity") && run_dialog_argv(zargs, out, cap)) return 1;
+    if (have_cmd("kdialog") && run_dialog_argv(kargs, out, cap)) return 1;
     return 0;
 }
 
@@ -933,22 +1002,22 @@ int fx_backend_pick_file(char *out, int cap, const char *title, const char *ext_
 {
     if (!out || cap <= 0) return 0;
     out[0] = 0;
-    char pats[256], ttl[128], cmd[768];
+    char pats[256], ttl[128], filt[300];
     ext_patterns(ext_csv, pats, sizeof(pats));
     safe_title(title, ttl, sizeof(ttl));
+    filt[0] = 0;
+    if (pats[0]) snprintf(filt, sizeof(filt), "图片 | %s", pats);
     if (getenv("FXTK_PICK_DEBUG")) fprintf(stderr, "[pick] zenity=%d kdialog=%d pats='%s'\n",
                                            have_cmd("zenity"), have_cmd("kdialog"), pats);
-    if (have_cmd("zenity")) {                       /* 失败必须继续尝试 kdialog: 只试一个就放弃是旧实现的第二个坑 */
-        if (pats[0]) snprintf(cmd, sizeof(cmd), "zenity --file-selection --title='%s' --file-filter='图片 | %s' 2>/dev/null", ttl, pats);
-        else         snprintf(cmd, sizeof(cmd), "zenity --file-selection --title='%s' 2>/dev/null", ttl);
-        if (getenv("FXTK_PICK_DEBUG")) fprintf(stderr, "[pick] %s\n", cmd);
-        if (run_dialog(cmd, out, cap)) return 1;
+    if (have_cmd("zenity")) {
+        const char *zf[] = { "zenity", "--file-selection", "--title", ttl, "--file-filter", filt, NULL };
+        const char *zn[] = { "zenity", "--file-selection", "--title", ttl, NULL };
+        if (run_dialog_argv(pats[0] ? zf : zn, out, cap)) return 1;
     }
     if (have_cmd("kdialog")) {
-        if (pats[0]) snprintf(cmd, sizeof(cmd), "kdialog --getopenfilename . '%s' --title '%s' 2>/dev/null", pats, ttl);
-        else         snprintf(cmd, sizeof(cmd), "kdialog --getopenfilename . 2>/dev/null");
-        if (getenv("FXTK_PICK_DEBUG")) fprintf(stderr, "[pick] %s\n", cmd);
-        if (run_dialog(cmd, out, cap)) return 1;
+        const char *kf[] = { "kdialog", "--getopenfilename", ".", pats, "--title", ttl, NULL };
+        const char *kn[] = { "kdialog", "--getopenfilename", ".", "--title", ttl, NULL };
+        if (run_dialog_argv(pats[0] ? kf : kn, out, cap)) return 1;
     }
     return 0;
 }
@@ -996,7 +1065,6 @@ int fx_reveal_file(const char *path)
 int fx_open_url(const char *url) { (void)url; return 0; }          /* 设备上没有"默认浏览器" */
 int fx_reveal_file(const char *path) { (void)path; return 0; }
 #else
-#include <sys/wait.h>
 static int fx_spawn(const char *prog, const char *arg1, const char *arg2)
 {
     /* v2.4.4 修复(评审 A7): 原先 fork 之后从不 waitpid → 每次 fx_open_url/fx_reveal_file

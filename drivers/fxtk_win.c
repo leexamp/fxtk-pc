@@ -32,12 +32,14 @@ int  fxtk_win_height(int id) { return (s_b && s_b->height) ? s_b->height(id) : 0
 void fxtk_win_poll(void) { if (s_b && s_b->poll) s_b->poll(); }
 void fxtk_win_client_offset(int id, int *ox, int *oy)
 {
-    if (ox) *ox = 0; if (oy) *oy = 0;
+    if (ox) *ox = 0;
+    if (oy) *oy = 0;
     if (s_b && s_b->client_offset) s_b->client_offset(id, ox, oy);
 }
 void fxtk_win_screen(int *w, int *h)
 {
-    if (w) *w = 0; if (h) *h = 0;
+    if (w) *w = 0;
+    if (h) *h = 0;
     if (s_b && s_b->screen_size) s_b->screen_size(w, h);
 }
 int  fxtk_win_alive(int id) { if (!s_b) return 0; if (s_b->alive) return s_b->alive(id) ? 1 : 0; return (id >= 0 && id < fxtk_win_count()) ? 1 : 0; }

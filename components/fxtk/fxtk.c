@@ -450,6 +450,18 @@ fx_attr_t maxlen(int n)         { fx_attr_t a={FX_A_MAXLEN,{ {0} }}; a.v.iv.v=(i
 fx_attr_t image(fx_image_t *img){ fx_attr_t a={FX_A_IMAGE,{ {0} }}; a.v.w.w=(fx_widget_t*)img; return a; }
 
 /* ================= 控件创建 ================= */
+static void copy_utf8_bounded(char *dst, size_t cap, const char *src)
+{
+    if (!dst || cap == 0) return;
+    const char *s = src ? src : "";
+    size_t n = strlen(s);
+    if (n >= cap) {
+        n = cap - 1;
+        while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) n--;
+    }
+    memcpy(dst, s, n);
+    dst[n] = 0;
+}
 static void layout_one(fx_widget_t *c);
 static void grid_pending_resolve(void);
 fx_widget_t *fx_widget_new_impl(int type, fx_attr_t attrs[])
@@ -475,12 +487,8 @@ fx_widget_t *fx_widget_new_impl(int type, fx_attr_t attrs[])
         case FX_A_PIXEL: w->pos_mode=FX_POS_PIXEL; w->ox1=attrs[i].v.rect.x1; w->oy1=attrs[i].v.rect.y1; w->ox2=attrs[i].v.rect.x2; w->oy2=attrs[i].v.rect.y2; break;
         case FX_A_PERCENT: w->pos_mode=FX_POS_PERCENT; w->px1=attrs[i].v.pct.p1; w->py1=attrs[i].v.pct.p2; w->px2=attrs[i].v.pct.p3; w->py2=attrs[i].v.pct.p4; break;
         case FX_A_GRID: w->pos_mode=FX_POS_GRID; w->grid_ref=fx_find(attrs[i].v.grid.name); w->gname=attrs[i].v.grid.name; w->gr1=attrs[i].v.grid.r1; w->gc1=attrs[i].v.grid.c1; w->gr2=attrs[i].v.grid.r2; w->gc2=attrs[i].v.grid.c2; break;
-        case FX_A_TITLE: { const char *ts0 = attrs[i].v.str.s?attrs[i].v.str.s:"";
-            size_t tl0 = strlen(ts0);
-            if (tl0 > sizeof(w->title)-1) tl0 = sizeof(w->title)-1;
-            while (tl0 > 0 && ((unsigned char)ts0[tl0] & 0xC0) == 0x80) tl0--;   /* v2.3.1: UTF-8 边界回退 */
-            memcpy(w->title, ts0, tl0); w->title[tl0]=0; break; }
-        case FX_A_NAME: strncpy(w->name, attrs[i].v.str.s?attrs[i].v.str.s:"", sizeof(w->name)-1); w->name[sizeof(w->name)-1]=0; break;
+        case FX_A_TITLE: copy_utf8_bounded(w->title, sizeof(w->title), attrs[i].v.str.s); break;
+        case FX_A_NAME: copy_utf8_bounded(w->name, sizeof(w->name), attrs[i].v.str.s); break;
         case FX_A_CALL: w->cb=attrs[i].v.cb.cb; break;
         case FX_A_LINE: w->lines=attrs[i].v.iv.v; break;
         case FX_A_ROW: w->rows=attrs[i].v.iv.v; break;
@@ -1349,7 +1357,7 @@ void fx_set_dark_theme(int dark)
 
 int fx_is_dark_theme(void) { return s_dark_theme; }
 fx_color_t fx_colorx_current(fx_colorx_t c) { return s_dark_theme ? c.dark : c.light; }
-void fx_set_title(fx_widget_t *w,const char *s){ if(!w)return; strncpy(w->title,s?s:"",sizeof(w->title)-1); w->title[sizeof(w->title)-1]=0; redraw_widget_now(w); }
+void fx_set_title(fx_widget_t *w,const char *s){ if(!w)return; copy_utf8_bounded(w->title,sizeof(w->title),s); redraw_widget_now(w); }
 void fx_set_color_w(fx_widget_t *w,fx_color_t c){ if(!w)return; w->bg=c; redraw_widget_now(w); }
 void fx_set_value(fx_widget_t *w,int v){ if(!w)return;
 if (v<0)v=0;

@@ -29,7 +29,7 @@
 | 文件 | `fx_file_read()` / `fx_file_write()` / `fx_file_exists()` | 一次性读写，内部处理大小与错误 |
 | 图片 | `fx_img_load_file()` | PNG / JPEG / BMP / GIF / TGA / PNM（stb，已裁掉 HDR/PSD/PIC 省体积） |
 | 截图 | `fx_screenshot()` | 驱动 `read_pixels` 回读当前帧 → PNG（stb 编码，零外部依赖） |
-| 剪贴板 | `fx_clip_set()` / `fx_clip_get()` | Linux 走 `xsel`/`xclip`/`wl-copy` 并带进程内兜底；Windows 用 `OpenClipboard` + `CF_UNICODETEXT`（UTF-8↔UTF-16）。**驱动侧（sokol）已委托到这两个函数** —— 此前驱动自己用 `system("xsel ...")` 实现，Windows 上必然失败 |
+| 剪贴板 | `fx_clip_set()` / `fx_clip_get()` | Linux 走 `wl-copy`/`wl-paste` 或 `xclip`（都没有时退回进程内副本）并带进程内兜底；Windows 用 `OpenClipboard` + `CF_UNICODETEXT`（UTF-8↔UTF-16）。**驱动侧（sokol）已委托到这两个函数** |
 | 交给系统 | `fx_open_url()` / `fx_reveal_file()` | 用默认浏览器打开链接、用文件管理器打开所在目录；**不阻塞、不弹自己的窗口**，POSIX 用 `fork+exec`（不经 shell，避免注入），Windows 用 `ShellExecuteA`，ESP32 明确返回 0 |
 | 对话框 | `fx_backend_pick_file()` / `fx_fs_pick_dir()` | Linux 依序尝试 `zenity`→`kdialog`；Win32 用系统对话框 |
 | 偏好 | `fx_prefs_set()` / `fx_prefs_get()` / `fx_prefs_save()` / `fx_prefs_load()` | 轻量键值持久化（配置目录下的文本文件） |
@@ -46,8 +46,8 @@
 | 文件读写 | ✅ | ✅ | ✅ | ✅（内存文件系统） |
 | 图片解码 | ✅ | ✅ | ✅ | ✅ |
 | PNG 截图 | ✅ | ✅ | 视驱动 | ✅ |
-| 剪贴板 | ✅（xsel/xclip/wl-copy） | ✅（OpenClipboard，支持中文） | ❌ | ✅（进程内） |
-| 文件/文件夹对话框 | ✅（zenity/kdialog） | ✅（Win32） | ❌ | ❌（返回"取消"并给出提示） |
+| 剪贴板 | ✅（wl-copy / xclip，无工具时退回进程内） | ✅（OpenClipboard，支持中文） | ❌ | ✅（进程内） |
+| 文件/文件夹对话框 | ✅（zenity/kdialog，`fork`+`execvp` 不经 shell，扩展名白名单 `[A-Za-z0-9_-]`） | ✅（Win32，宽字符拼接按剩余容量限长） | ❌ | ❌（返回"取消"并给出提示） |
 | 中文输入法 | ✅（XIM，需 sokol 后端） | ❌ **未实现**（需 IMM32） | 视方案 | — |
 
 > **stub 后端**（`-DFXTK_BACKEND_STUB`）是"确定性变体"：固定时钟、定种子随机、内存文件系统。

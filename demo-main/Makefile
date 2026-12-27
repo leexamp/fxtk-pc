@@ -123,10 +123,10 @@ TEST_CORE := $(filter-out ../components/fxtk/fxtk_font.c,$(CORE))
 # v2.5: CORE 里现在有 fxtk_par.c(pthreads), 无头测试也要链 -lpthread。
 # 注意它【必须】排在目标文件之后 —— ld 的库顺序敏感, 放前面会解析不到符号。
 test/headless_test: test/headless_test.c $(TEST_CORE) $(HDRS)
-	$(CC) -O2 $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
+	$(CC) -O2 -Wall -Wextra $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
 
 test/headless_test_stub: test/headless_test.c $(TEST_CORE) $(HDRS)
-	$(CC) -O2 -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
+	$(CC) -O2 -Wall -Wextra -DFXTK_BACKEND_STUB $(INC) $(TEST_CORE) test/headless_test.c -o $@ -lm -lpthread
 
 # ---- v2.5.6: 质量闸门 ----
 # 都是"能编译"骗不过去的检查, 跑在 CI 里 (原先 README 声称的 ASan 干净、脚本可执行、
@@ -145,7 +145,7 @@ mode-check:     ## git 索引里所有 *.sh 都是 100755
 .PHONY: selftest
 selftest: par-test uiscale-test gesture-test flex-test svg-test dirty-test
 
-check: test selftest trim-check api-check api-doc-check version-check mode-check warnings-check skill-check
+check: test selftest trim-check api-check api-doc-check version-check mode-check warnings-check win-warnings-check skill-check
 
 .PHONY: skill-check
 skill-check:
@@ -157,7 +157,7 @@ dirty-test: test/dirty_test
 	./test/dirty_test
 
 test/dirty_test: test/dirty_test.c $(TEST_CORE) $(HDRS)
-	$(CC) -O2 $(INC) $(TEST_CORE) test/dirty_test.c -o $@ -lm -lpthread
+	$(CC) -O2 -Wall -Wextra $(INC) $(TEST_CORE) test/dirty_test.c -o $@ -lm -lpthread
 
 # ---- v2.5.6: ASan + UBSan 无头测试 ----
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
@@ -356,6 +356,36 @@ warnings-check:
 	  if [ "$$n" != "0" ]; then echo "FAIL warnings-check: $$name ($$n warnings)"; cat $$log; exit 1; fi; \
 	  echo "warnings-check OK: $$name (0 warnings, full compile+link)"; \
 	done
+	@set -e; for f in $(TEST_CORE); do $(CC) -O2 -Wall -Wextra -Werror $(INC) -c $$f -o /dev/null; done
+	@set -e; for extra in "" "-DFXTK_BACKEND_STUB"; do $(CC) -O2 -Wall -Wextra -Werror $$extra $(INC) -c test/headless_test.c -o /dev/null; done
+	@$(CC) -O2 -Wall -Wextra -Werror $(INC) -c test/dirty_test.c -o /dev/null
+	@echo "warnings-check OK: test sources (-Wall -Wextra -Werror, 0 warnings)"
+
+WINCC ?= x86_64-w64-mingw32-gcc
+.PHONY: win-warnings-check
+win-warnings-check:
+	@if ! command -v $(WINCC) >/dev/null 2>&1; then echo "win-warnings-check: [SKIP] $(WINCC) not installed"; exit 0; fi
+	@mkdir -p $(BUILD)/win_warn
+	@set -e; n=0; for f in $(SOKOL_CORE) ../components/fxtk/fxtk_wm.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_window.c \
+	    ../drivers/fxtk_sokol_driver.c ../drivers/main_sokol.c ../drivers/fxtk_win.c test/headless_test.c test/dirty_test.c; do \
+	  $(WINCC) -O2 -DNDEBUG -Wall -Wextra -Werror $(INC) -isystem ../third_party/sokol -c $$f -o $(BUILD)/win_warn/$$(basename $$f).o; \
+	  n=$$((n+1)); \
+	done
+	@$(WINCC) -O2 -DNDEBUG -DFXTK_MW -Wall -Wextra -Werror $(INC) -isystem ../third_party/sokol -c ../drivers/fxtk_sokol_mw.c -o $(BUILD)/win_warn/fxtk_sokol_mw.o
+	@echo "win-warnings-check OK: Windows sources (-Wall -Wextra -Werror, 0 warnings)"
+
+.PHONY: test-win-wine
+test-win-wine:
+	@command -v $(WINCC) >/dev/null 2>&1 || { echo "test-win-wine: [SKIP] no $(WINCC)"; exit 0; }
+	@command -v wine >/dev/null 2>&1 || { echo "test-win-wine: [SKIP] no wine"; exit 0; }
+	@mkdir -p $(BUILD)/win_warn $(BUILD)/wine-prefix
+	@set -e; obj=""; for f in $(TEST_CORE); do o=$(BUILD)/win_warn/$$(basename $$f .c).o; \
+	  $(WINCC) -O2 -DNDEBUG -Wall -Wextra -Werror $(INC) -c $$f -o $$o; obj="$$obj $$o"; done; \
+	  $(WINCC) -O2 -DNDEBUG -Wall -Wextra -Werror $(INC) -c test/headless_test.c -o $(BUILD)/win_warn/headless_test.o; \
+	  $(WINCC) -O2 -DNDEBUG -static -static-libgcc $$obj $(BUILD)/win_warn/headless_test.o -o $(BUILD)/win_warn/headless_test_win.exe \
+	    -lcomdlg32 -lole32 -lshell32 -lpthread -lm
+	WINEPREFIX="$(CURDIR)/$(BUILD)/wine-prefix" WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 120 wine "$(CURDIR)/$(BUILD)/win_warn/headless_test_win.exe"
+	@bash ../tools/win_wine_smoke.sh
 
 # ---- v2.5.6: 裁剪开关一致性自检 ----
 # 起因: autotrim 以前只验证过"全开"编译; 关闭 TAB 时 fxtk_anim_reset 仍裸引用 s_ta_w → 直接编译失败;

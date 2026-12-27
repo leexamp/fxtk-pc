@@ -179,6 +179,14 @@ make -C demo-main ex01_hello      # any standalone example
 Windows: `demo-main/build_win_sokol.sh` cross-compiles a single exe (CI runs it).
 Start your own app from [your_app/](../your_app/) (`main.c` + `build.sh`).
 
+## Platform support & verification status (compiled vs. actually executed)
+
+| Target | Status | Verified | Not yet verified / limits |
+|---|---|---|---|
+| **Linux x86_64** (sokol GLCORE / X11) | **Supported (default)** | Native Xvfb + Mesa software GL runs of the 12-page demo, screenshots, multi-window lifecycle, XSETTINGS DPI 1.0/1.5/2.0, tolerance-0 canvas goldens & dirty-rect pixel A/B, ASan/UBSan, `-Wall -Wextra -Werror` on core and test sources | Real multi-monitor setups, cross-WM differences, full non-ASCII IME chains |
+| **Windows x86_64** (sokol GLCORE / Win32) | **Supported (MinGW build)** | CI cross-compiles and checks for zero third-party DLLs; local `win-warnings-check` compiles all Windows sources with `-Wall -Wextra -Werror` (0 warnings); locally executed under **Wine 9.0**: native `headless_test_win.exe` (`PASS, 0 fail`) and `fxtk_sokol.exe` GUI (OpenGL init, internal `glReadPixels` PNG screenshot visually verified for CJK text/waveform/colours, clean exit) | CI `windows-cross` **cross-compiles/checks only and never runs Windows binaries**; Wine is not a substitute for real Windows 10/11 hardware testing; IMM32 IME not implemented |
+| **macOS** | **Not runnable today** | No native run verification; vendored `sokol_gfx.h` keeps Metal/Cocoa and `sokol_app.h` keeps Apple mouse coordinate conversion | fxtk's custom driver hardcodes `SOKOL_GLCORE` + GLSL 330 with no Metal shader backend; no `fx_win_*` macOS window backend; Rust `build.rs` rejects `apple-darwin` with a clear error |
+
 ## Verification (including what it does *not* cover)
 
 | Target | Covers | Does not cover |
@@ -190,7 +198,8 @@ Start your own app from [your_app/](../your_app/) (`main.c` + `build.sh`).
 | `make selftest` (CI) | deterministic self-tests for par / uiscale / gesture / flex / svg | covers each module's own checkpoints only |
 | `make trim-check` (CI) | all `FXTK_WIDGET_*=0` still compiles + autotrim never trims used widgets | does not verify runtime behaviour of trimmed builds |
 | API-doc check (CI, `api-doc-check`) | every header declaration appears in the docs + argument **counts** in `docs/api.md` match the prototypes + no ghost (documented-but-undeclared) symbols | signatures/existence only, not natural-language semantics |
-| CI | Linux: quality gate (version/script modes/API symbols) + build + tests + module self-tests + trim consistency + ASan/UBSan + Lua self-test + examples + canvas goldens (`GOLDEN_TOL=1`); Windows: cross-compile | Windows is **compile-only**; multi-window is not in CI |
+| `win-warnings-check` / `test-win-wine` | Windows core/driver/multi-window sources compiled with MinGW `-Wall -Wextra -Werror` (skipped if mingw missing); the latter also links native Windows headless tests and, when Wine is installed, runs them plus a GUI screenshot smoke test under Wine | Wine is not bare-metal Windows; macOS cannot run |
+| CI | Linux: quality gate (version/script modes/API symbols/zero warnings) + build + tests + module self-tests + trim consistency + ASan/UBSan + Lua self-test + examples + canvas goldens (`GOLDEN_TOL=1`); Windows CI: cross-compile + `win-warnings-check` | Windows **is compile-only inside CI** (local Wine runs above are separate); multi-window is not in CI |
 
 **Not systematically verified**: real HiDPI, multi-monitor, full non-ASCII IME paths, WM differences
 (GNOME/KWin/xfwm), extreme window sizes, long-run memory growth. Regression-test in your own environment.
@@ -264,5 +273,5 @@ MIT (examples and docs included). Vendored third-party licenses are in the respe
 
 - **Binary size**: release builds define `NDEBUG` (disabling sokol's debug validation layer) and strip unused D3D11/WebGPU/Vulkan/Emscripten code from vendored `sokol_gfx.h` (macOS Metal/Cocoa kept intact). `fxtk_sim` drops from ~394KB to **253KiB (258,952B)** on Linux; `fxtk_sokol.exe` is **334KiB (342,016B)** on Windows, linking only system DLLs.
 - **Window management**: X11 `fx_win_move` uses client root-coordinate deltas (no frame-offset drift), `fx_win_center` uses `_NET_WORKAREA` / per-monitor `rcWork`; multi-window supports closing one window without quitting, slot reuse, safe no-op calls on dead ids, and new `fxtk_win_alive(id)` (`make mw-test` under Xvfb).
-- **HiDPI**: X11 XSETTINGS `Xft/DPI` fallback in `sokol_app.h`, DPI-scaled minimum window size (X11 hints + Win32 `WM_GETMINMAXINFO`), macOS Retina mouse coordinate scaling, Win32 multi-window PerMonitorV2 with per-window DPI.
+- **HiDPI**: X11 XSETTINGS `Xft/DPI` fallback in `sokol_app.h`, DPI-scaled minimum window size (X11 hints + Win32 `WM_GETMINMAXINFO`), Win32 multi-window PerMonitorV2 with per-window DPI. (Apple Retina mouse scaling is also kept in vendored `sokol_app.h`, but fxtk as a whole does not build/run on macOS yet — see the platform matrix above.)
 - **Rust support**: zero-dependency modular crate at `bindings/rust/fxtk` (`attr`/`widget`/`image`/`svg`/`draw`/`win` covering all widgets, refcounted image ownership, RAII SVG, subtree callback cleanup, stale-slot guards). Verified on Linux with 11 unit tests, clippy `-D warnings`, and Xvfb click/list-select/tab-change smoke tests (`cargo test --offline`, `cargo run --example demo`, `cargo run --example gallery`); Windows GNU C static lib cross-linked with MinGW; macOS build intentionally gated pending a Metal shader backend for fxtk's custom driver.
