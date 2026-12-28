@@ -119,7 +119,7 @@ test: test/headless_test test/headless_test_stub
 	./test/headless_test
 	./test/headless_test_stub
 
-TEST_CORE := $(filter-out ../components/fxtk/fxtk_font.c,$(CORE))
+TEST_CORE := $(filter-out ../components/fxtk/fxtk_font.c,$(CORE)) ../components/fxtk/fxtk_wm.c
 # v2.5: CORE 里现在有 fxtk_par.c(pthreads), 无头测试也要链 -lpthread。
 # 注意它【必须】排在目标文件之后 —— ld 的库顺序敏感, 放前面会解析不到符号。
 test/headless_test: test/headless_test.c $(TEST_CORE) $(HDRS)
@@ -159,6 +159,19 @@ dirty-test: test/dirty_test
 test/dirty_test: test/dirty_test.c $(TEST_CORE) $(HDRS)
 	$(CC) -O2 -Wall -Wextra $(INC) $(TEST_CORE) test/dirty_test.c -o $@ -lm -lpthread
 
+.PHONY: canvas-bench stage-show mw-stage
+canvas-bench: test/canvas_bench
+test/canvas_bench: test/canvas_bench.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o
+	$(CC) $(CFLAGS) -Wall -Wextra $(INC) test/canvas_bench.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o -o $@ $(LDFLAGS) $(SOKOL_LIBS)
+
+stage-show: stage_show
+stage_show: ../examples/stage_show.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o
+	$(CC) $(CFLAGS) -Wall -Wextra $(INC) $(SOKOL_INC) ../examples/stage_show.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o -o $@ $(LDFLAGS) $(SOKOL_LIBS)
+
+mw-stage: mw_stage
+mw_stage: ../examples/mw_stage.c $(SOKOL_CORE) $(HDRS)
+	$(CC) -O2 -Wall -Wextra -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c ../examples/mw_stage.c -o $@ -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm
+
 # ---- v2.5.6: ASan + UBSan 无头测试 ----
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 test-asan:
@@ -173,6 +186,13 @@ test-asan:
 # 一条命令构建: make mw_interactive && ./mw_interactive
 # ---- v2.5.8: 多窗口生命周期测试 (需要显示/Xvfb, 不放入默认无头 test) ----
 .PHONY: mw-test
+.PHONY: mw-canvas-test
+mw-canvas-test: test/mw_canvas_test
+	./test/mw_canvas_test
+
+test/mw_canvas_test: test/mw_canvas_test.c $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c $(HDRS)
+	$(CC) -O2 -Wall -Wextra -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c test/mw_canvas_test.c -o $@ -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm
+
 mw-test: test/mw_lifecycle_test
 	./test/mw_lifecycle_test
 
@@ -386,6 +406,7 @@ test-win-wine:
 	    -lcomdlg32 -lole32 -lshell32 -lpthread -lm
 	WINEPREFIX="$(CURDIR)/$(BUILD)/wine-prefix" WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= timeout 120 wine "$(CURDIR)/$(BUILD)/win_warn/headless_test_win.exe"
 	@bash ../tools/win_wine_smoke.sh
+	@bash ../tools/win_mw_wine_test.sh
 
 # ---- v2.5.6: 裁剪开关一致性自检 ----
 # 起因: autotrim 以前只验证过"全开"编译; 关闭 TAB 时 fxtk_anim_reset 仍裸引用 s_ta_w → 直接编译失败;
@@ -418,7 +439,7 @@ clean:
 	rm -f test/mw_lifecycle_test test/dirty_test test/dirty_test_asan test/headless_test_asan test/headless_test_asan_stub fxtk_sim fxtk_sim_en fxtk_sim_sokol fxtk_sim_sdl fxtk_sim_sdl_en fxtk_sim_dbg fxtk_lua fxtk_lua_runner \
 	      test/headless_test test/headless_test_stub test/headless_test_asan test/headless_test_asan_stub \
 	      test/bench test/lua_host_sdl test/par_test test/uiscale_test test/gesture_test test/flex_test \
-	      test/svg_test test/window_test test/v25_showcase test/v25_evidence test/rt_resize \
+	      test/svg_test test/window_test test/v25_showcase test/v25_evidence test/rt_resize test/mw_canvas_test test/canvas_bench stage_show mw_stage \
 	      mw_interactive ex[0-9][0-9]_* canvas_[0-9][0-9]_* dist/win/*.exe fxtk_win.exe
 
 # ---- v2.4 金图回归 (无头, 可进 CI) ----

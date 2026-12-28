@@ -37,7 +37,8 @@ x86_64-w64-mingw32-objdump -p dist/win_sokol/fxtk_sokol.exe | grep 'DLL Name'
 - CI `windows-cross` job 只做交叉编译/链接与 `win-warnings-check`（全部 Windows 核心、驱动、多窗口源文件 `-Wall -Wextra -Werror` 0 告警），**不在 CI 里运行 Windows 二进制**。
 - 本机装有 Wine 与 Xvfb 时可执行 `make -C demo-main test-win-wine`：
   1. 交叉编译 `test/headless_test.c` 为原生 `headless_test_win.exe` 并用 Wine 实跑（要求 `PASS (0 fail)`）；
-  2. 调用 `tools/win_wine_smoke.sh`：用独立全新 `WINEPREFIX`（禁用 Mono/Gecko 自动安装、强制 X11 `EGL_PLATFORM` 并清除 `WAYLAND_DISPLAY`）在 `xvfb-run` 软件 OpenGL 下运行 `fxtk_sokol.exe`，通过 `FXTK_SHOT` 内部 `glReadPixels` 回读 PNG 截图（驱动已支持 Windows `read_pixels`）。
+  2. 调用 `tools/win_wine_smoke.sh`：用独立全新 `WINEPREFIX`（禁用 Mono/Gecko 自动安装、强制 X11 `EGL_PLATFORM` 并清除 `WAYLAND_DISPLAY`）在 `xvfb-run` 软件 OpenGL 下运行 `fxtk_sokol.exe`，通过 `FXTK_SHOT` 内部 `glReadPixels` 回读 PNG 截图（驱动已支持 Windows `read_pixels`）；
+  3. 调用 `tools/win_mw_wine_test.sh`：交叉编译 `-DFXTK_MW` 的 Windows 多窗口像素测试，在 Wine WGL 下验证同尺寸窗口画布隔离、跨窗持久画布保留、空闲跳过交换、10 窗容量与槽位复用。
 - Wine 实跑能发现 DLL 依赖、窗口/OpenGL 初始化、像素回读与崩溃问题，但**不等同于真实 Windows 10/11 桌面实机测试**，正式发布前仍建议在真实 Windows 机器上回归。
 
 ## 四、Windows 端的已知限制（如实列出）

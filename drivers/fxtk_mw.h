@@ -9,6 +9,9 @@
 
 typedef struct fxtk_mw_desc { const char *title; int x, y, w, h; unsigned flags; } fxtk_mw_desc;
 #define FXTK_MW_BORDERLESS 1u
+#ifndef FXTK_MW_MAX
+#define FXTK_MW_MAX 16          /* 默认最多 16 扇真实窗口 (可 -DFXTK_MW_MAX=N 覆盖) */
+#endif
 
 int  fxtk_mw_init(void);                 /* 建 GL 上下文 + 完成 fxtk 驱动初始化 */
 void fxtk_mw_shutdown(void);
@@ -29,6 +32,9 @@ int  fxtk_mw_height(int id);
 void fxtk_mw_poll(void);
 int  fxtk_mw_quit_requested(void);
 double fxtk_mw_time(void);
+int  fxtk_mw_current_id(void);            /* 当前 make_current/begin 的窗口 id (驱动按 id 隔离画布) */
+void fxtk_sokol_mw_invalidate(int id);     /* 原生窗口 Expose/Show/Size 后请求重合成并 present */
+void fxtk_sokol_mw_release_canvas(int id); /* 窗口销毁时释放其持久画布与像素层缓冲 */
 
 int  fxtk_mw_sapp_width(void);
 int  fxtk_mw_sapp_height(void);

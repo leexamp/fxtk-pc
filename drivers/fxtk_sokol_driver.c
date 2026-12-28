@@ -60,7 +60,7 @@ typedef struct { float x, y, u, v; uint32_t rgba; float s0, s1, s2, s3; } vtx_t;
 #define VB_MAX   262144     /* 顶点硬上限 */
 #define IB_MAX   (VB_MAX * 2)
 #define CMD_MAX  65536
-#define TEX_MAX  256        /* 每帧可用的纹理绑定数(文本纹理等) */
+#define TEX_MAX  4096       /* 单帧纹理绑定硬上限(数组按需动态增长, 不再固定 256 后覆盖槽 0 导致错贴图) */
 /* 初始容量 (顶点/索引/命令); 测试可 -DVB_INIT=1024 等强制走增长路径 */
 #ifndef VB_INIT
 #define VB_INIT 16384
@@ -82,8 +82,10 @@ typedef struct {
     /* v2.4: 每条命令携带裁剪矩形 —— 框架通过 set_clip_rect 表达裁剪(画布/滚动/标签页),
      * 驱动必须落到 GPU scissor 上, 否则线宽外扩的 0.5px 会溢出容器(实测: 波形溢出画布 1~2px)。 */
     int  cx1, cy1, cx2, cy2;
+    int  blend;             /* FX_BLEND_NORMAL / ADD / MUL (v2.5.8 画布混合模式) */
     float time;             /* pip=2 光追用 */
 } cmd_t;
+static int s_blend = 0;
 static int s_clip_x1 = 0, s_clip_y1 = 0, s_clip_x2 = 32767, s_clip_y2 = 32767;
 static cmd_t *s_cmd = NULL; static int s_cmd_n = 0, s_cmd_cap = 0;
 static int s_vbuf_cap = 0, s_ibuf_cap = 0;   /* GPU 缓冲容量(顶点/索引个数) */
@@ -127,14 +129,39 @@ static int cmd_reserve(void)
 
 /* 每帧的纹理槽位: 记录 sg_image + 尺寸, 用于构造 bindings */
 typedef struct { sg_image img; sg_view view; sg_sampler smp; int w, h; } tex_slot_t;
-static tex_slot_t s_tex[TEX_MAX];
-static int s_tex_n = 0;
+static tex_slot_t *s_tex = NULL;
+static int s_tex_n = 0, s_tex_cap = 0;
+
+/* 文本缓存淘汰的 GPU 句柄延迟销毁队列: 在 sg_commit 之后才真正释放, 防止本帧尚未提交的 draw 引用死句柄 */
+static struct { sg_image img; sg_view view; } s_def_tex[512];
+static int s_def_tex_n = 0;
+void fxtk_sokol_defer_destroy_tex(const fxtk_sokol_tex_t *tex)
+{
+    if (!tex) return;
+    if (s_def_tex_n >= 512) {
+        if (tex->view.id != SG_INVALID_ID) sg_destroy_view(tex->view);
+        if (tex->img.id != SG_INVALID_ID) sg_destroy_image(tex->img);
+        return;
+    }
+    s_def_tex[s_def_tex_n].img = tex->img;
+    s_def_tex[s_def_tex_n].view = tex->view;
+    s_def_tex_n++;
+}
+static void flush_deferred_destroy(void)
+{
+    for (int i = 0; i < s_def_tex_n; i++) {
+        if (s_def_tex[i].view.id != SG_INVALID_ID) sg_destroy_view(s_def_tex[i].view);
+        if (s_def_tex[i].img.id != SG_INVALID_ID) sg_destroy_image(s_def_tex[i].img);
+    }
+    s_def_tex_n = 0;
+}
 
 /* ================= 驱动状态 ================= */
 
 static int s_w = 480, s_h = 272;
-static sg_pipeline s_pip_sdf, s_pip_solid, s_pip_tex, s_pip_raymarch, s_pip_quad;
-static sg_shader s_sh_raymarch;
+static sg_pipeline s_pip_sdf, s_pip_solid, s_pip_tex, s_pip_raymarch, s_pip_quad, s_pip_ellipse;
+static sg_pipeline s_pip_bcache[6][3];   /* 惰性创建的 ADD/MUL 变体 (下标: 0 solid,1 tex,3 sdf,5 ellipse) */
+static sg_shader s_sh_raymarch, s_sh_solid, s_sh_tex, s_sh_sdf, s_sh_ellipse;
 static sg_buffer   s_vbuf;
 static sg_sampler  s_smp_nearest, s_smp_linear;
 
@@ -161,49 +188,61 @@ extern sg_swapchain   fxtk_mw_swapchain(void);
 #define sapp_set_window_title(t)    fxtk_mw_sapp_set_title(t)
 #define sapp_x11_set_ime_spot(x,y)  fxtk_mw_sapp_ime_spot(x,y)
 #define sglue_swapchain()           fxtk_mw_swapchain()
-static sg_image s_mw_img[24];
-static sg_view  s_mw_attach[24], s_mw_tex[24];
-static int s_mw_w[24], s_mw_h[24], s_mw_n = 0, s_cvi = 0;
-static int s_mw_clear[24];
-/* v2.5.3: 尺寸缓存(画布/帧缓冲)都按"尺寸"索引, 上限 24。用户拖拽缩放会持续产生新尺寸,
- * 满了必须淘汰最久未用的那一项 —— 早先"满了就放弃入缓存"会让旧帧缓冲指针直接丢失(内存泄漏),
- * 画布缓存满则原地重建, 导致两个窗口来回切时每帧销毁/重建纹理。 */
-static int s_mw_cvuse[24];          /* 画布槽最近使用序号 */
-static int s_mw_use_clock = 0;      /* 单调递增的使用序号 */
-#define MW_NEED_CLEAR (s_need_clear || s_mw_clear[s_cvi])
+
+/* v2.5.8: 持久画布/像素层纹理/清屏标志/CPU 像素缓冲全部【按窗口 id 槽位】隔离。
+ * 旧实现按 (w,h) 尺寸匹配槽位: 两个同尺寸窗口共用一张画布串画面, 不同尺寸窗口来回切又会
+ * 触发全局 s_need_clear 把持久画布清掉(非整帧重绘时丢静态内容)。 */
+typedef struct {
+    sg_image px_img; sg_view px_view; int px_w, px_h;
+    uint32_t *fb; int fb_w, fb_h;
+    int dx0, dy0, dx1, dy1, dirty;
+} mw_px_ctx_t;
+static mw_px_ctx_t s_mw_ctx[FXTK_MW_MAX];
+static int s_active_mw = -1;
+static int s_cvi = 0;
+static sg_image s_mw_img[FXTK_MW_MAX];
+static sg_view  s_mw_attach[FXTK_MW_MAX], s_mw_tex[FXTK_MW_MAX];
+static int s_mw_w[FXTK_MW_MAX], s_mw_h[FXTK_MW_MAX], s_mw_clear[FXTK_MW_MAX];
+static int s_mw_presented[FXTK_MW_MAX], s_mw_force_present[FXTK_MW_MAX];
+static int s_frame_did_present = 1;
+#define MW_NEED_CLEAR (s_mw_clear[s_cvi])
+#define s_need_clear (s_mw_clear[s_cvi])
 #define s_canvas_img    (s_mw_img[s_cvi])
 #define s_canvas_attach (s_mw_attach[s_cvi])
 #define s_canvas_tex    (s_mw_tex[s_cvi])
 #define s_canvas_w      (s_mw_w[s_cvi])
 #define s_canvas_h      (s_mw_h[s_cvi])
-static void canvas_select(void){
-    for (int i = 0; i < s_mw_n; i++) if (s_mw_w[i] == s_w && s_mw_h[i] == s_h) {
-        s_mw_cvuse[i] = ++s_mw_use_clock; s_cvi = i; return; }
-    int slot;
-    if (s_mw_n < 24) slot = s_mw_n++;
-    else {   /* v2.5.3: 满了按 LRU 淘汰(并释放它的纹理), 而不是把 s_cvi 留在旧槽上 */
-        slot = 0; for (int i = 1; i < 24; i++) if (s_mw_cvuse[i] < s_mw_cvuse[slot]) slot = i;
-        if (s_mw_img[slot].id != SG_INVALID_ID) {
-            sg_destroy_view(s_mw_attach[slot]); sg_destroy_view(s_mw_tex[slot]);
-            sg_destroy_image(s_mw_img[slot]);
-            s_mw_img[slot].id = SG_INVALID_ID;
+
+static void mw_switch_ctx(int id)
+{
+    if (id < 0 || id >= FXTK_MW_MAX) id = 0;
+    if (id != s_active_mw) {
+        if (s_active_mw >= 0 && s_active_mw < FXTK_MW_MAX) {
+            mw_px_ctx_t *c = &s_mw_ctx[s_active_mw];
+            c->px_img = s_px_img; c->px_view = s_px_view; c->px_w = s_px_w; c->px_h = s_px_h;
+            c->fb = s_fb; c->fb_w = s_fb_w; c->fb_h = s_fb_h;
+            c->dx0 = s_dx0; c->dy0 = s_dy0; c->dx1 = s_dx1; c->dy1 = s_dy1; c->dirty = s_dirty;
         }
+        const mw_px_ctx_t *n = &s_mw_ctx[id];
+        s_px_img = n->px_img; s_px_view = n->px_view; s_px_w = n->px_w; s_px_h = n->px_h;
+        s_fb = n->fb; s_fb_w = n->fb_w; s_fb_h = n->fb_h;
+        s_dx0 = n->dx0; s_dy0 = n->dy0; s_dx1 = n->dx1; s_dy1 = n->dy1; s_dirty = n->dirty;
+        s_active_mw = id;
     }
-    s_cvi = slot; s_mw_w[slot] = s_w; s_mw_h[slot] = s_h; s_mw_clear[slot] = 1;
-    s_mw_cvuse[slot] = ++s_mw_use_clock;
+    s_cvi = id;
 }
+static void canvas_select(void) { mw_switch_ctx(fxtk_mw_current_id()); }
 #else
 static sg_image s_canvas_img;
 static sg_view  s_canvas_attach, s_canvas_tex;
+static int s_canvas_w = 0, s_canvas_h = 0;
+static int s_need_clear = 1;
+static int s_frame_did_present = 1;
 #endif
 static sg_buffer s_blit_vb, s_blit_ib;
-#ifndef FXTK_MW
-static int s_canvas_w = 0, s_canvas_h = 0;
-#endif
 
 /* 首帧/窗口尺寸变化后需要清一次屏; 其余帧必须 LOAD(保留上一帧内容) ——
  * 框架采用脏矩形重绘, 静态部分不会每帧重画, 若每帧 CLEAR 会让它们变黑。 */
-static int s_need_clear = 1;
 
 /* FPS 统计 (fxtk_sokol_frame 用; 声明须早于使用) */
 static int s_fps = 0, s_fps_n = 0;
@@ -333,7 +372,7 @@ static int cmd_can_merge(int pip, int tex)
 {
     if (s_cmd_n == 0) return 0;
     cmd_t *p = &s_cmd[s_cmd_n - 1];
-    return p->pip == pip && p->tex == tex &&
+    return p->pip == pip && p->tex == tex && p->blend == s_blend &&
            p->cx1 == s_clip_x1 && p->cy1 == s_clip_y1 &&
            p->cx2 == s_clip_x2 && p->cy2 == s_clip_y2;
 }
@@ -347,6 +386,7 @@ static int cmd_new(int pip, int tex)
     s_cmd[s_cmd_n].tex = tex;
     s_cmd[s_cmd_n].cx1 = s_clip_x1; s_cmd[s_cmd_n].cy1 = s_clip_y1;
     s_cmd[s_cmd_n].cx2 = s_clip_x2; s_cmd[s_cmd_n].cy2 = s_clip_y2;
+    s_cmd[s_cmd_n].blend = s_blend;
     s_cmd[s_cmd_n].time = 0.0f;
     return s_cmd_n++;
 }
@@ -360,11 +400,14 @@ static int cmd_new(int pip, int tex)
  * 这是"颜色有问题"的根因, 别再当成冗余代码删掉。 */
 static inline uint32_t rgba_pack(uint32_t rgb)
 {
-    /* v2.6: 保留颜色里已有的 alpha (高 8 位); 24 位老颜色 alpha=0 时按 255 处理。
-     * 管线本来就开了 SRC_ALPHA/ONE_MINUS_SRC_ALPHA 混合, 于是半透明填充/文字直接生效。 */
     uint32_t a = (rgb >> 24) & 0xFFu;
     if (!a) a = 0xFFu;
     return (a << 24) | ((rgb & 0xFFu) << 16) | (rgb & 0xFF00u) | ((rgb >> 16) & 0xFFu);
+}
+/* 24 位老颜色按不透明处理; 显式带了非零 alpha (FX_RGBA / fx_draw_set_alpha) 则保留高字节 */
+static inline uint32_t col_u32(uint32_t c)
+{
+    return (c & 0xFF000000u) ? c : (col_u32(c));
 }
 
 /* 像素坐标 → NDC (在 CPU 侧算好, 免掉 uniform block 及其名字查找/420pack 扩展等一整类坑) */
@@ -456,13 +499,71 @@ static void emit_quad(int pip, int tex, float x0, float y0, float x1, float y1,
     cm->count += 6;
 }
 
+static void drv_set_blend_mode(int mode)
+{
+    s_blend = (mode == FX_BLEND_ADD || mode == FX_BLEND_MUL) ? mode : FX_BLEND_NORMAL;
+}
+
+static sg_pipeline pip_for(int pip, int blend)
+{
+    if (pip == 4) return s_pip_quad;
+    if (blend != FX_BLEND_ADD && blend != FX_BLEND_MUL) blend = FX_BLEND_NORMAL;
+    if (blend == FX_BLEND_NORMAL) {
+        if (pip == 0) return s_pip_solid;
+        if (pip == 1) return s_pip_tex;
+        if (pip == 3) return s_pip_sdf;
+        if (pip == 5) return s_pip_ellipse;
+        return s_pip_solid;
+    }
+    int idx = (pip == 0 || pip == 1 || pip == 3 || pip == 5) ? pip : 0;
+    if (s_pip_bcache[idx][blend].id != SG_INVALID_ID) return s_pip_bcache[idx][blend];
+    sg_vertex_layout_state layout = {0};
+    layout.attrs[0].format = SG_VERTEXFORMAT_FLOAT2;
+    layout.attrs[1].format = SG_VERTEXFORMAT_FLOAT2;
+    layout.attrs[2].format = SG_VERTEXFORMAT_UBYTE4N;
+    layout.attrs[3].format = SG_VERTEXFORMAT_FLOAT4;
+    layout.buffers[0].stride = sizeof(vtx_t);
+    sg_pipeline_desc pd;
+    memset(&pd, 0, sizeof pd);
+    pd.layout = layout;
+    pd.primitive_type = SG_PRIMITIVETYPE_TRIANGLES;
+    pd.index_type = SG_INDEXTYPE_UINT32;
+    pd.depth.pixel_format = SG_PIXELFORMAT_NONE;
+    pd.depth.write_enabled = false;
+    pd.depth.compare = SG_COMPAREFUNC_ALWAYS;
+    pd.color_count = 1;
+    pd.colors[0].blend.enabled = true;
+    pd.colors[0].blend.src_factor_alpha = SG_BLENDFACTOR_ONE;
+    pd.colors[0].blend.dst_factor_alpha = blend == FX_BLEND_ADD ? SG_BLENDFACTOR_ONE : SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+    if (blend == FX_BLEND_ADD) {
+        pd.colors[0].blend.src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA;
+        pd.colors[0].blend.dst_factor_rgb = SG_BLENDFACTOR_ONE;
+    } else {
+        pd.colors[0].blend.src_factor_rgb = SG_BLENDFACTOR_DST_COLOR;
+        pd.colors[0].blend.dst_factor_rgb = SG_BLENDFACTOR_ZERO;
+    }
+    pd.shader = idx == 0 ? s_sh_solid : idx == 1 ? s_sh_tex : idx == 3 ? s_sh_sdf : s_sh_ellipse;
+    pd.label = blend == FX_BLEND_ADD ? "fxtk-add" : "fxtk-mul";
+    s_pip_bcache[idx][blend] = sg_make_pipeline(&pd);
+    return s_pip_bcache[idx][blend];
+}
+
 static int tex_alloc(sg_image img, sg_view view, int w, int h)
 {
-    for (int i = 0; i < s_tex_n; i++)          /* 同一纹理复用绑定点:
-                                                * 旧实现每次绘制都新占一槽, 文本多的页面会耗尽
-                                                * TEX_MAX=256 → 后续绘制被静默跳过(表现为内容缺失) */
+    for (int i = 0; i < s_tex_n; i++)
         if (s_tex[i].img.id == img.id) return i;
-    if (s_tex_n >= TEX_MAX) { s_tex[0].img = img; s_tex[0].view = view; s_tex[0].w = w; s_tex[0].h = h; return 0; }
+    if (s_tex_n >= TEX_MAX) {
+        static int warned = 0;
+        if (!warned) { warned = 1; fprintf(stderr, "[sokol] [W] 单帧纹理绑定达硬上限 %d\n", TEX_MAX); }
+        return -1;   /* 宁可不画这一条, 也不覆盖已有槽位让前面的图元错贴图 */
+    }
+    if (s_tex_n >= s_tex_cap) {
+        int nc = s_tex_cap ? s_tex_cap * 2 : 256;
+        if (nc > TEX_MAX) nc = TEX_MAX;
+        tex_slot_t *p = (tex_slot_t *)realloc(s_tex, (size_t)nc * sizeof(tex_slot_t));
+        if (!p) return -1;
+        s_tex = p; s_tex_cap = nc;
+    }
     s_tex[s_tex_n].img = img;
     s_tex[s_tex_n].view = view;
     s_tex[s_tex_n].smp = s_smp_nearest;
@@ -510,6 +611,7 @@ static void px_flush(void)
     s_px_area += (long)w * h; s_px_calls++;
     if (w < 1 || h < 1) return;
     px_ensure_img();
+    if (s_px_img.id == SG_INVALID_ID) return;
     if (s_px_stage_cap < w * h) {
         free(s_px_stage);
         s_px_stage = (uint32_t *)malloc((size_t)w * h * 4);
@@ -553,6 +655,18 @@ static int drv_init(void)
     free(s_vb); s_vb = NULL; s_vb_cap = 0; s_vb_n = 0;
     free(s_ib); s_ib = NULL; s_ib_cap = 0; s_ib_n = 0;
     free(s_cmd); s_cmd = NULL; s_cmd_cap = 0; s_cmd_n = 0;
+    free(s_tex); s_tex = NULL; s_tex_cap = 0; s_tex_n = 0;
+    s_def_tex_n = 0; s_blend = 0;
+#ifdef FXTK_MW
+    for (int i = 0; i < FXTK_MW_MAX; i++) {
+        free(s_mw_ctx[i].fb);
+        s_mw_img[i].id = SG_INVALID_ID; s_mw_w[i] = s_mw_h[i] = s_mw_clear[i] = 0;
+        s_mw_presented[i] = s_mw_force_present[i] = 0;
+    }
+    memset(s_mw_ctx, 0, sizeof s_mw_ctx);
+    s_active_mw = -1; s_cvi = 0; s_fb = NULL; s_fb_w = s_fb_h = 0; s_dirty = 0;
+    s_px_img.id = SG_INVALID_ID; s_px_view.id = SG_INVALID_ID; s_px_w = s_px_h = 0;
+#endif
     if (getenv("FXTK_NO_QUADGPU")) fx_sokol_driver.draw_image_quad = NULL;   /* A/B: 强制走 CPU 逆单应 */
     sg_desc desc = {0};
     /* 环境默认值与我们的管线保持一致: 2D UI 不需要深度缓冲。
@@ -570,11 +684,11 @@ static int drv_init(void)
     }
     desc.logger.func = slog_func;
     desc.buffer_pool_size = 64;
-    desc.image_pool_size = 512;         /* 文本纹理较多 */
+    desc.image_pool_size = 1536;        /* 文本纹理 + 帧内淘汰延迟销毁的临时共存余量 */
     desc.sampler_pool_size = 16;
     desc.shader_pool_size = 16;
-    desc.pipeline_pool_size = 16;
-    desc.view_pool_size = 512;
+    desc.pipeline_pool_size = 32;
+    desc.view_pool_size = 1536;
     desc.uniform_buffer_size = 64 * 1024;
     sg_setup(&desc);
 
@@ -631,6 +745,7 @@ static int drv_init(void)
     shd.fragment_func.source = fs_solid_src;
     shd.fragment_func.entry = "main";
     sg_shader sh_solid = sg_make_shader(&shd);
+    s_sh_solid = sh_solid;
 
     static const char *fs_tex_src =
         "#version 330\n"
@@ -648,6 +763,7 @@ static int drv_init(void)
     shd.texture_sampler_pairs[0].sampler_slot = 0;
     shd.texture_sampler_pairs[0].glsl_name = "u_tex";
     sg_shader sh_tex = sg_make_shader(&shd);
+    s_sh_tex = sh_tex;
 
     sg_shader sh_sdf = {0};
     /* SDF 圆角矩形/描边: 片元按到边界的有符号距离求覆盖度 → 边缘天然抗锯齿, 且每控件只需一次 draw。
@@ -688,6 +804,28 @@ static int drv_init(void)
         sd.attrs[3].glsl_name = "sdf0";
         sh_sdf = sg_make_shader(&sd);
     }
+    s_sh_sdf = sh_sdf;
+    {   /* 椭圆/圆 SDF (v2.5.8): vsdf.xy = 半径(rx,ry), vsdf.z = 描边宽(0=填充), uv = 相对圆心像素偏移 */
+        static const char *fs_ellipse_src =
+            "#version 330\n"
+            "in vec2 uv; in vec4 vcol; in vec4 vsdf; out vec4 frag_color;\n"
+            "void main() {\n"
+            "    vec2 r = max(vsdf.xy, vec2(0.5));\n"
+            "    float d = (length(uv / r) - 1.0) * min(r.x, r.y);\n"
+            "    if (vsdf.z > 0.0) d = abs(d) - vsdf.z * 0.5;\n"
+            "    float aa = max(fwidth(d), 0.0001);\n"
+            "    float cov = clamp(0.5 - d / aa, 0.0, 1.0);\n"
+            "    if (cov <= 0.0) discard;\n"
+            "    frag_color = vec4(vcol.rgb, vcol.a * cov);\n"
+            "}\n";
+        sg_shader_desc ed;
+        memset(&ed, 0, sizeof ed);
+        ed.vertex_func.source = vs_src; ed.vertex_func.entry = "main";
+        ed.fragment_func.source = fs_ellipse_src; ed.fragment_func.entry = "main";
+        ed.attrs[0].glsl_name = "position"; ed.attrs[1].glsl_name = "texcoord0";
+        ed.attrs[2].glsl_name = "color0"; ed.attrs[3].glsl_name = "sdf0";
+        s_sh_ellipse = sg_make_shader(&ed);
+    }
 
     sg_pipeline_desc pd = {0};
     pd.layout = layout;
@@ -719,7 +857,10 @@ static int drv_init(void)
         spd.colors[0].blend.dst_factor_alpha = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
         spd.shader = sh_sdf; spd.label = "fxtk-sdf";
         s_pip_sdf = sg_make_pipeline(&spd);
+        spd.shader = s_sh_ellipse; spd.label = "fxtk-ellipse";
+        s_pip_ellipse = sg_make_pipeline(&spd);
     }
+    memset(s_pip_bcache, 0, sizeof s_pip_bcache);
     /* v2.4 P4: 真透视四边形管线 —— 顶点着色器把"每角透视权重 d_i"放进 gl_Position.w,
      * 硬件于是按透视校正插值 uv(片元着色器与普通贴图完全相同, 直接复用 fs_tex_src)。
      * 这是"两个三角形各做仿射 → 对角缝"的正解: 单次 draw, 无缝隙。 */
@@ -854,7 +995,7 @@ static void drv_fill_rect(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, ui
                     x0, y0, x1, y1, w, h, c & 0xFFFFFF, s_vb_n, s_ib_n);
     }
     emit_quad(0, -1, (float)x0, (float)y0, (float)(x1 + 1), (float)(y1 + 1),
-              0, 0, 0, 0, 0xFF000000u | (c & 0xFFFFFFu));
+              0, 0, 0, 0, col_u32(c));
 }
 
 static void drv_draw_line(int x1, int y1, int x2, int y2, uint32_t c)
@@ -864,7 +1005,7 @@ static void drv_draw_line(int x1, int y1, int x2, int y2, uint32_t c)
     float len = sqrtf(dx * dx + dy * dy);
     if (len < 0.001f) len = 1.0f;
     float nx = -dy / len * 0.5f, ny = dx / len * 0.5f;
-    uint32_t col = 0xFF000000u | (c & 0xFFFFFFu);
+    uint32_t col = col_u32(c);
     float ax = x1 + nx, ay = y1 + ny, bx = x2 + nx, by = y2 + ny;
     float cx = x2 - nx, cy = y2 - ny, ex = x1 - nx, ey = y1 - ny;
     if (!cmd_can_merge(0, -1)) {   /* 与 emit_quad 同款合并: 连续线段共用一条命令 */
@@ -882,7 +1023,7 @@ static void drv_draw_line(int x1, int y1, int x2, int y2, uint32_t c)
 
 static void drv_fill_tri(int x1, int y1, int x2, int y2, int x3, int y3, uint32_t c)
 {
-    uint32_t col = 0xFF000000u | (c & 0xFFFFFFu);
+    uint32_t col = col_u32(c);
     if (!cmd_can_merge(0, -1)) {
         if (cmd_new(0, -1) < 0) return;
     }
@@ -896,6 +1037,60 @@ static void drv_fill_tri(int x1, int y1, int x2, int y2, int x3, int y3, uint32_
     cm->count += 3;
 }
 
+/* 椭圆/圆 SDF 四边形: 外扩 2px 留给抗锯齿羽化, 相邻圆/椭圆/圆环可合并进同一条 pip=5 命令 */
+static void emit_ellipse(float cx, float cy, float rx, float ry, int bw, uint32_t col)
+{
+    if (rx <= 0.0f || ry <= 0.0f) return;
+    const float pad = 2.0f;
+    float hw = rx + pad, hh = ry + pad;
+    if (!cmd_can_merge(5, -1)) { if (cmd_new(5, -1) < 0) return; }
+    if (!vb_reserve(s_vb_n + 4) || !ib_reserve(s_ib_n + 6)) return;
+    cmd_t *cm = &s_cmd[s_cmd_n - 1];
+    uint32_t b = (uint32_t)s_vb_n;
+    vtx_push_sdf(cx - hw, cy - hh, -hw, -hh, col, rx, ry, (float)bw, 0.0f);
+    vtx_push_sdf(cx + hw, cy - hh,  hw, -hh, col, rx, ry, (float)bw, 0.0f);
+    vtx_push_sdf(cx + hw, cy + hh,  hw,  hh, col, rx, ry, (float)bw, 0.0f);
+    vtx_push_sdf(cx - hw, cy + hh, -hw,  hh, col, rx, ry, (float)bw, 0.0f);
+    s_ib[s_ib_n++] = b; s_ib[s_ib_n++] = b + 1; s_ib[s_ib_n++] = b + 2;
+    s_ib[s_ib_n++] = b; s_ib[s_ib_n++] = b + 2; s_ib[s_ib_n++] = b + 3;
+    cm->count += 6;
+}
+
+static void drv_draw_ellipse_fill(int cx, int cy, int rx, int ry, uint32_t c)
+{
+    px_flush();
+    emit_ellipse((float)cx, (float)cy, (float)rx, (float)ry, 0, col_u32(c));
+}
+static void drv_draw_ellipse_ring(int cx, int cy, int rx, int ry, int bw, uint32_t c)
+{
+    px_flush();
+    if (bw < 1) bw = 1;
+    emit_ellipse((float)cx, (float)cy, (float)rx, (float)ry, bw, col_u32(c));
+}
+
+/* GPU 顶点色线性插值渐变四边形: 1 个四边形进实心批, 不走逐行 hline/vline 和 CPU 像素层上传 */
+static void drv_fill_rect_gradient(int x1, int y1, int x2, int y2, uint32_t c1, uint32_t c2, int vertical)
+{
+    if (x2 < x1 || y2 < y1) return;
+    px_flush();
+    if (!cmd_can_merge(0, -1)) { if (cmd_new(0, -1) < 0) return; }
+    if (!vb_reserve(s_vb_n + 4) || !ib_reserve(s_ib_n + 6)) return;
+    cmd_t *cm = &s_cmd[s_cmd_n - 1];
+    uint32_t b = (uint32_t)s_vb_n;
+    float fx0 = (float)x1, fy0 = (float)y1, fx1 = (float)x2 + 1.0f, fy1 = (float)y2 + 1.0f;
+    uint32_t ca = col_u32(c1), cb = col_u32(c2);
+    if (vertical) {
+        vtx_push(fx0, fy0, 0, 0, ca); vtx_push(fx1, fy0, 0, 0, ca);
+        vtx_push(fx1, fy1, 0, 0, cb); vtx_push(fx0, fy1, 0, 0, cb);
+    } else {
+        vtx_push(fx0, fy0, 0, 0, ca); vtx_push(fx1, fy0, 0, 0, cb);
+        vtx_push(fx1, fy1, 0, 0, cb); vtx_push(fx0, fy1, 0, 0, ca);
+    }
+    s_ib[s_ib_n++] = b; s_ib[s_ib_n++] = b + 1; s_ib[s_ib_n++] = b + 2;
+    s_ib[s_ib_n++] = b; s_ib[s_ib_n++] = b + 2; s_ib[s_ib_n++] = b + 3;
+    cm->count += 6;
+}
+
 /* 纹理 blit (文字/离屏画布): tex 指向文本层或本驱动创建的 fxtk_sokol_tex_t */
 /* v2.4 档位 2: 羽化线段。把线段扩成四边形, 局部坐标沿线段轴向 → 片元用胶囊距离羽化边缘。
  * 相比双三角硬边: 任意角度都平滑(斜线不再有阶梯)。 */
@@ -906,7 +1101,7 @@ static void drv_draw_line_aa(int x1, int y1, int x2, int y2, int w, uint32_t c)
     float dx = (float)(x2 - x1), dy = (float)(y2 - y1);
     float len = sqrtf(dx * dx + dy * dy);
     if (len < 0.01f) {          /* 退化成一个点 → 用圆点(胶囊半径) */
-        emit_round(x1 - w / 2, y1 - w / 2, x1 + w / 2, y1 + w / 2, w / 2, 0, 0xFF000000u | (c & 0xFFFFFFu));
+        emit_round(x1 - w / 2, y1 - w / 2, x1 + w / 2, y1 + w / 2, w / 2, 0, col_u32(c));
         return;
     }
     float ux = dx / len, uy = dy / len;      /* 轴向 */
@@ -923,12 +1118,12 @@ static void drv_draw_line_aa(int x1, int y1, int x2, int y2, int w, uint32_t c)
     cmd_t *cm = &s_cmd[s_cmd_n - 1];
     uint32_t b = (uint32_t)s_vb_n;
     float lx = hl + pad, ly = pad;           /* 局部坐标半宽(片元里用) */
-    uint32_t col = 0xFF000000u | (c & 0xFFFFFFu);
+    uint32_t col = col_u32(c);
     /* 四角: (±ex±nx, ±ey±ny); 局部 uv 与之一一对应 */
-    vtx_push_sdf(cx - ex - nx, cy - ey - ny, -lx, -ly, col, hl, hw, -1.0f, 0.0f);
-    vtx_push_sdf(cx + ex - nx, cy + ey - ny,  lx, -ly, col, hl, hw, -1.0f, 0.0f);
-    vtx_push_sdf(cx + ex + nx, cy + ey + ny,  lx,  ly, col, hl, hw, -1.0f, 0.0f);
-    vtx_push_sdf(cx - ex + nx, cy - ey + ny, -lx,  ly, col, hl, hw, -1.0f, 0.0f);
+    vtx_push_sdf(cx - ex - nx, cy - ey - ny, -lx, -ly, col, hl, hw, -hw, 0.0f);
+    vtx_push_sdf(cx + ex - nx, cy + ey - ny,  lx, -ly, col, hl, hw, -hw, 0.0f);
+    vtx_push_sdf(cx + ex + nx, cy + ey + ny,  lx,  ly, col, hl, hw, -hw, 0.0f);
+    vtx_push_sdf(cx - ex + nx, cy - ey + ny, -lx,  ly, col, hl, hw, -hw, 0.0f);
     s_ib[s_ib_n++] = b;     s_ib[s_ib_n++] = b + 1; s_ib[s_ib_n++] = b + 2;
     s_ib[s_ib_n++] = b;     s_ib[s_ib_n++] = b + 2; s_ib[s_ib_n++] = b + 3;
     cm->count += 6;
@@ -938,13 +1133,13 @@ static void drv_draw_line_aa(int x1, int y1, int x2, int y2, int w, uint32_t c)
 static void drv_fill_rect_round(int x1, int y1, int x2, int y2, int r, uint32_t c)
 {
     px_flush();                                  /* 保持与像素层的 z 序 */
-    emit_round(x1, y1, x2, y2, r, 0, 0xFF000000u | (c & 0xFFFFFFu));
+    emit_round(x1, y1, x2, y2, r, 0, col_u32(c));
 }
 static void drv_stroke_rect_round(int x1, int y1, int x2, int y2, int r, int bw, uint32_t c)
 {
     px_flush();
     if (bw < 1) bw = 1;
-    emit_round(x1, y1, x2, y2, r, bw, 0xFF000000u | (c & 0xFFFFFFu));
+    emit_round(x1, y1, x2, y2, r, bw, col_u32(c));
 }
 
 static void drv_blit_tex(void *tex, int sx, int sy, int sw, int sh, int dx, int dy)
@@ -1263,6 +1458,10 @@ fx_driver_t fx_sokol_driver = {
     .draw_line_aa = drv_draw_line_aa,           /* v2.4 档位 2: GPU 羽化线段 */
     .ime_pos = drv_ime_pos,                   /* v2.4.1: 输入法候选窗跟随光标 */
     .draw_image_quad = drv_draw_image_quad,     /* v2.4 P4: GPU 真透视四边形形变 */
+    .draw_ellipse_fill = drv_draw_ellipse_fill,
+    .draw_ellipse_ring = drv_draw_ellipse_ring,
+    .set_blend_mode = drv_set_blend_mode,
+    .fill_rect_gradient = drv_fill_rect_gradient,
 };
 
 /* ================= 帧的呈现 (由 sokol_app 回调触发) ================= */
@@ -1315,9 +1514,51 @@ static void ensure_gpu_buffers(void)
     }
 }
 
+int fxtk_sokol_frame_presented(void) { return s_frame_did_present; }
+
+void fxtk_sokol_mw_invalidate(int id)
+{
+#ifdef FXTK_MW
+    if (id >= 0 && id < FXTK_MW_MAX) s_mw_force_present[id] = 1;
+#else
+    (void)id;
+#endif
+}
+
+void fxtk_sokol_mw_release_canvas(int id)
+{
+#ifdef FXTK_MW
+    if (id < 0 || id >= FXTK_MW_MAX) return;
+    if (s_mw_img[id].id != SG_INVALID_ID) {
+        sg_destroy_view(s_mw_attach[id]); sg_destroy_view(s_mw_tex[id]);
+        sg_destroy_image(s_mw_img[id]);
+        s_mw_img[id].id = SG_INVALID_ID;
+    }
+    s_mw_w[id] = s_mw_h[id] = 0;
+    s_mw_clear[id] = 1; s_mw_presented[id] = 0; s_mw_force_present[id] = 1;
+    mw_px_ctx_t *c = &s_mw_ctx[id];
+    if (s_active_mw == id) {
+        free(s_fb); s_fb = NULL; s_fb_w = s_fb_h = 0; s_dirty = 0;
+        if (s_px_img.id != SG_INVALID_ID) { sg_destroy_view(s_px_view); sg_destroy_image(s_px_img); }
+        s_px_img.id = SG_INVALID_ID; s_px_view.id = SG_INVALID_ID; s_px_w = s_px_h = 0;
+    } else {
+        free(c->fb);
+        if (c->px_img.id != SG_INVALID_ID) { sg_destroy_view(c->px_view); sg_destroy_image(c->px_img); }
+    }
+    c->fb = NULL; c->fb_w = c->fb_h = 0; c->dirty = 0;
+    c->px_img.id = SG_INVALID_ID; c->px_view.id = SG_INVALID_ID; c->px_w = c->px_h = 0;
+#else
+    (void)id;
+#endif
+}
+
 void fxtk_sokol_frame(int fb_w, int fb_h)
 {
     uint32_t t_sub0 = now_us();
+    s_frame_did_present = 1;
+#ifdef FXTK_MW
+    canvas_select();   /* 先切到当前窗口 id 的画布/像素层上下文, 再 flush 像素层 */
+#endif
     /* 窗口尺寸变化统一走 apply_size(它会重建缓冲并让框架重排/重绘)。
      * 早期实现在这里直接赋值 s_w/s_h, 会与按旧尺寸分配的 fb 脱节 → 堆越界崩溃。 */
     if (fb_w != s_w || fb_h != s_h) fxtk_sokol_apply_size(fb_w, fb_h);
@@ -1336,6 +1577,18 @@ void fxtk_sokol_frame(int fb_w, int fb_h)
         emit_quad(0, -1, 40, 40, 240, 190, 0, 0, 0, 0, 0xFFFF0000u);
         emit_quad(0, -1, 300, 300, 500, 450, 0, 0, 0, 0, 0xFF00FF00u);
     }
+#ifdef FXTK_MW
+    /* MW 空闲窗口优化: 本帧既无新绘制又无清屏/resize/Expose 且之前已呈现过 →
+     * 跳过画布 pass、swapchain blit、sg_commit 和 SwapBuffers(双缓冲下不画就不交换, 画面保持稳定)。 */
+    if (s_cmd_n == 0 && !MW_NEED_CLEAR && s_mw_presented[s_cvi] && !s_mw_force_present[s_cvi]) {
+        s_frame_did_present = 0;
+        flush_deferred_destroy();
+        fxtk_font_stb_frame_end();
+        s_vb_n = 0; s_ib_n = 0; s_cmd_n = 0; s_tex_n = 0;
+        s_img_slot = 0; s_img_used = 0; s_imgc_n = 0; s_sdf_n = 0;
+        return;
+    }
+#endif
     ensure_gpu_buffers();
     if (s_vb_n > 0) sg_update_buffer(s_vbuf, &(sg_range){ s_vb, (size_t)s_vb_n * sizeof(vtx_t) });
     if (s_ib_n > 0) sg_update_buffer(s_ibuf, &(sg_range){ s_ib, (size_t)s_ib_n * sizeof(uint32_t) });
@@ -1413,8 +1666,7 @@ void fxtk_sokol_frame(int fb_w, int fb_h)
             sg_apply_viewport(0, 0, s_w, s_h, true);   /* 复原, 免得影响后续命令 */
             continue;
         }
-        sg_apply_pipeline(c->pip == 0 ? s_pip_solid :
-                          (c->pip == 3 ? s_pip_sdf : (c->pip == 4 ? s_pip_quad : s_pip_tex)));
+        sg_apply_pipeline(pip_for(c->pip, c->blend));
         sg_bindings b = {0};
         b.vertex_buffers[0] = s_vbuf;
         b.index_buffer = s_ibuf;
@@ -1445,6 +1697,13 @@ void fxtk_sokol_frame(int fb_w, int fb_h)
     sg_end_pass();
     shot_capture();      /* 交换前回读 (交换后默认帧缓冲内容不可依赖) */
     sg_commit();
+#ifdef FXTK_MW
+    s_mw_presented[s_cvi] = 1;
+    s_mw_force_present[s_cvi] = 0;
+#endif
+    /* GL draw 已提交进命令流后再释放本帧淘汰的文本纹理, 句柄不再被待画命令引用; 晚于 s_fb 上传顺序完成 */
+    flush_deferred_destroy();
+    fxtk_font_stb_frame_end();
 
     { uint32_t d = now_us() - t_sub0; if (d > s_sub_us_max) s_sub_us_max = d; s_sub_us_sum += d; }
     static int stat_on = -1;
@@ -1508,13 +1767,6 @@ int  fxtk_sokol_vtx_count(void) { return s_vb_n; }
 
 /* 尺寸变化: 与 SDL 驱动同构 —— 丢缓冲、重建纹理、**让框架重排并全量重绘**。
  * 漏掉 fx_layout/fx_repaint 会让新暴露的区域一直没人画 → 缩放后几乎全屏黑(实测踩坑)。 */
-#ifdef FXTK_MW
-/* 多窗口模式: 不同窗口尺寸来回切换, 帧缓冲按尺寸缓存, 避免每帧 malloc/free */
-static uint32_t *s_mw_fb[24];
-static int s_mw_fbw[24], s_mw_fbh[24], s_mw_fbn = 0;
-static int s_mw_fbuse[24];   /* v2.5.3: LRU 序号, 缓存满时淘汰最久未用尺寸的帧缓冲 */
-#endif
-
 void fxtk_sokol_apply_size(int w, int h)
 {
     s_clip_x1 = 0; s_clip_y1 = 0; s_clip_x2 = 32767; s_clip_y2 = 32767;
@@ -1522,6 +1774,8 @@ void fxtk_sokol_apply_size(int w, int h)
     /* 多窗口模式: 窗口可以很矮 (歌词条 70px / 通知 88px), 不能按框架最小值钳制 */
     if (w < 8) w = 8;
     if (h < 8) h = 8;
+    /* 同尺寸窗口来回切换时也必须先切换当前画布/像素层上下文(不能因 w,h 未变而早退) */
+    canvas_select();
 #else
     if (w < 160) w = 160;
     if (h < 120) h = 120;
@@ -1531,31 +1785,10 @@ void fxtk_sokol_apply_size(int w, int h)
     fx_sokol_driver.width = (uint32_t)s_w;
     fx_sokol_driver.height = (uint32_t)s_h;
 #ifdef FXTK_MW
-    {   int found = 0;
-        for (int i = 0; i < s_mw_fbn; i++) if (s_mw_fbw[i] == w && s_mw_fbh[i] == h) {
-            s_fb = s_mw_fb[i]; s_fb_w = w; s_fb_h = h; s_dirty = 0;
-            s_mw_fbuse[i] = ++s_mw_use_clock; found = 1; break; }
-        if (!found) {
-            int slot;
-            if (s_mw_fbn < 24) slot = s_mw_fbn++;
-            else {   /* v2.5.3: 满了淘汰最久未用的尺寸(跳过当前正在用的缓冲), 释放旧内存防泄漏 */
-                slot = -1;
-                for (int i = 0; i < 24; i++) {
-                    if (s_mw_fb[i] == s_fb) continue;             /* 当前缓冲不能释放 */
-                    if (slot < 0 || s_mw_fbuse[i] < s_mw_fbuse[slot]) slot = i;
-                }
-                if (slot < 0) slot = 0;
-                free(s_mw_fb[slot]); s_mw_fb[slot] = NULL;
-            }
-            s_fb = NULL; s_fb_w = s_fb_h = 0; s_dirty = 0;
-            fb_ensure();
-            s_mw_fb[slot] = s_fb; s_mw_fbw[slot] = w; s_mw_fbh[slot] = h;
-            s_mw_fbuse[slot] = ++s_mw_use_clock;
-        }
-    }
-    s_need_clear = 1;
-    /* v2.5.3: 多窗口分支之前漏了重排+重绘。应用若只用一个控件根(不逐帧 fx_root_select 换根),
-     * 外部缩放窗口后布局会停在旧尺寸 —— 表现为内容缩在左下角、其余区域全黑(实测 900x600 复现)。 */
+    if (s_fb && (s_fb_w != w || s_fb_h != h)) { free(s_fb); s_fb = NULL; s_fb_w = s_fb_h = 0; }
+    s_dirty = 0;   /* 本窗 CPU 像素缓冲尺寸不匹配时按需重建(其他窗口的 fb 留在各自 ctx 不动) */
+    s_mw_clear[s_cvi] = 1;
+    s_mw_force_present[s_cvi] = 1;
     fx_layout();
     fx_repaint();
 #else

@@ -71,3 +71,9 @@ demo-main/test/mw_lifecycle_test
 
 # Lua runner 交叉/本地构建产物 (v2.5.6)
 demo-main/fxtk_lua_runner_*
+demo-main/stage_show
+demo-main/mw_stage
+demo-main/test/canvas_bench
+demo-main/test/canvas_bench_base
+demo-main/test/mw_canvas_test
+demo-main/*.log

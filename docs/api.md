@@ -215,8 +215,18 @@
 | `fx_canvas_begin(cv)` / `fx_canvas_end()` | 在 `fx_canvas_new` 控件回调里开始/结束绘制：begin 后原点变画布左上，end 恢复。 |
 | `fx_canvas_enable_buf(cv)` / `fx_canvas_set_buf(w,on)` | 启用/关闭画布离屏缓冲：开启后每帧内容可保留（适合逐帧覆盖绘制的频谱/动画）。`fx_canvas_enable_buf` 返回分配是否成功（内存不足为 0）。 |
 | `fx_canvas_size(cv,&w,&h)` | 画布本地宽高（回调内取代写死尺寸）。 |
-| `fx_canvas_clear(cv,color)` | 一键把画布清成指定颜色（省去整屏 fill_rect 样板）。 |
+| `fx_canvas_clear(cv,color)` | 一键把画布清成指定颜色（自动临时切回不透明与普通混合，保证真清底，不受当前 alpha/blend 影响）。 |
+| `fx_draw_set_alpha(alpha)` / `fx_draw_get_alpha()` | 全局几何绘制透明度 `0..255`（越界自动夹取，默认 255），叠加在颜色自身 alpha 上；`0` 时不画几何图元。主要作用于非离屏直接上屏的几何图元；离屏画布下对 `fill_rect` 等做 src-over 混合。`canvas_end` 自动复位为 255。 |
+| `fx_canvas_set_blend(mode)` / `fx_canvas_get_blend()` | 设置/读取画布混合模式：`FX_BLEND_NORMAL`(0 源覆盖)、`FX_BLEND_ADD`(1 加法发光，粒子/光效)、`FX_BLEND_MUL`(2 正片叠底)。sokol GPU 直接上屏路径即时生效并参与批合并键（切换混合模式开新批），`canvas_end` 自动复位 `NORMAL`。 |
+| `fx_canvas_blend_supported()` | 当前驱动是否支持 GPU 画布混合模式钩子（sokol 为 1，SDL/无头假驱动为 0；不支持时 `fx_canvas_set_blend` 为状态记录不改变像素混合）。 |
+| `fx_draw_line_width(x1,y1,x2,y2,w)` | 指定像素线宽 `w` 的直线（内部限制 1..64）：sokol 走单四边形抗锯齿胶囊线（可合批），其它驱动回退普通线/填充三角。 |
 | `fx_raymarch_available()` | 后端是否支持 GPU 实时光线步进（sokol 后端有该钩子时为 1）。 |
+
+> **sokol 画布渲染与文字性能要点（v2.5.8）**：
+> - `fx_fill_circle`/`fx_draw_circle`/`fx_fill_ellipse`/`fx_draw_ellipse` 在非离屏且无仿射变换时走椭圆 SDF 四边形（1 图元 1 四边形，相邻可合批，圆环/边缘抗锯齿）；其它路径回退三角扇（单次 clip push 批完整个扇，自适应分段）或扫描线。
+> - `fx_fill_arc` 在 sokol 走真正的圆心扇形三角扇（旧版为放射细线，半径大时有放射缝隙），`fx_draw_arc` 走自适应分段批提交，不再逐度发线段顶爆顶点缓冲。
+> - `fx_fill_rect_gradient` 在 sokol 直接用一个顶点色插值四边形完成（不再逐行 `hline`/`vline` 走 CPU 像素层上传）；`FX_RGBA(r,g,b,a)` 的高字节 alpha 在 sokol 实心/圆角/椭圆/渐变/线段几何管线中真实生效（alpha=0 仍按历史约定视为不透明，要全透明请用 `fx_draw_set_alpha(0)` 或跳过绘制）。
+> - **透明底文字**（`fx_draw_text(x,y,s)` 或 `fx_draw_text_c(x,y,s,fg,FX_TEXT_NOBG)` 且前景色不透明）在 sokol 走共享字形图集：同一图集纹理下的相邻文字四边形合并为极少 draw call，每帧变化的大量数字/HUD 不再淘汰整串纹理缓存；**实底文字**（`bg != FX_TEXT_NOBG`）仍走整串纹理缓存（上限 512 槽，淘汰纹理延迟到当帧 `sg_commit` 后销毁，避免命令引用已释放句柄）。
 | `fx_draw_raymarch(time,x,y,w,h)` | 在指定矩形里画 GPU 光线步进场景；`time` 驱动动画；后端不支持时空操作。 |
 | `fx_quad_warp_gpu()` | 图片四角形变是否由 GPU 钩子接管（HUD/性能提示用）。 |
 

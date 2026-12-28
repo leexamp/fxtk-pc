@@ -1,10 +1,8 @@
 /**
- * fxtk_wm.c — v3 多窗口管理器 (画布内直接绘制, 无离屏/无图像缩放)
+ * fxtk_wm.c — 画布内窗口管理器 (直接绘制到当前画布, 无离屏图像缩放)
  *
- * 关键点: 每个窗口挂一块"不可见画布"当坐标基准。画内容时调用
- *   fx_canvas_begin(win->cv)  →  s_ox/s_oy = 画布位置, clip = 画布大小
- * 于是场景的立即模式绘制(含文字)会原样落到窗口内容区, 不必离屏渲染、
- * 不必缩放图片, 分辨率怎么变都清晰。
+ * 每扇窗口挂一个不可见画布控件当坐标基准(删除窗口时经 fx_delete 销毁, 不泄漏控件池槽位)。
+ * fx_wm_handle_input 提供可选的标题栏拖动与点击聚焦置顶。
  */
 #include "fxtk_wm.h"
 #include "fxtk_internal.h"
@@ -18,13 +16,14 @@ typedef struct {
     int used;
     char title[80];
     int style, z, focus, visible;
-    float x, y, w, h;
+    float x, y, w, h, rot;
     fx_widget_t *cv;
 } W;
 
 static W s_w[WM_MAXW];
 static int s_n = 0;
 static float s_ui = 1.f;
+static int s_drag_idx = -1, s_drag_dx = 0, s_drag_dy = 0, s_prev_pressed = 0;
 
 fx_color_t fx_wm_blendc(fx_color_t a, fx_color_t b, int k)
 {
@@ -46,36 +45,64 @@ int fx_wm_title_h(int style)
 
 int fx_wm_add(const char *title, int style, int cw, int ch)
 {
-    (void)cw; (void)ch;
-    if (s_n >= WM_MAXW) return -1;
-    W *w = &s_w[s_n];
+    int idx = -1;
+    for (int i = 0; i < s_n; i++) if (!s_w[i].used) { idx = i; break; }
+    if (idx < 0) {
+        if (s_n >= WM_MAXW) return -1;
+        idx = s_n++;
+    }
+    W *w = &s_w[idx];
     memset(w, 0, sizeof(*w));
-    w->used = 1; w->style = style; w->z = s_n; w->visible = 1;
+    w->used = 1; w->style = style; w->z = idx; w->visible = 1;
+    w->w = cw > 0 ? (float)cw : 320.f;
+    w->h = ch > 0 ? (float)ch : 200.f;
     snprintf(w->title, sizeof w->title, "%s", title ? title : "");
     char nm[24];
-    snprintf(nm, sizeof nm, "wmc%d", s_n);
+    snprintf(nm, sizeof nm, "wmc%d", idx);
     w->cv = fx_canvas_new(pixel("0,0","1,1"), anim(0), name(nm), color(FX_RGB(0,0,0)), call(0));
-    if (!w->cv) return -1;
+    if (!w->cv) { memset(w, 0, sizeof(*w)); if (idx + 1 == s_n && s_n > 0) s_n--; return -1; }
     w->cv->flags &= (uint16_t)~FX_F_VISIBLE;   /* 不作为控件绘制, 只当坐标基准 */
-    return s_n++;
+    return idx;
+}
+
+void fx_wm_remove(int idx)
+{
+    if (idx < 0 || idx >= s_n || !s_w[idx].used) return;
+    W *w = &s_w[idx];
+    if (w->cv) { fx_delete(fx_wptr(w->cv)); w->cv = NULL; }
+    memset(w, 0, sizeof(*w));
+    if (s_drag_idx == idx) s_drag_idx = -1;
+}
+
+void fx_wm_clear_all(void)
+{
+    for (int i = 0; i < s_n; i++) if (s_w[i].used) fx_wm_remove(i);
+    s_n = 0;
+    s_drag_idx = -1; s_prev_pressed = 0;
 }
 
 void fx_wm_set(int idx, float x, float y, float w, float h)
 {
-    if (idx < 0 || idx >= s_n) return;
+    if (idx < 0 || idx >= s_n || !s_w[idx].used) return;
     s_w[idx].x = x; s_w[idx].y = y; s_w[idx].w = w; s_w[idx].h = h;
 }
-void fx_wm_set_style(int idx, int st) { if (idx >= 0 && idx < s_n) s_w[idx].style = st; }
-void fx_wm_set_title(int idx, const char *t) { if (idx >= 0 && idx < s_n) snprintf(s_w[idx].title, sizeof s_w[idx].title, "%s", t ? t : ""); }
-void fx_wm_set_z(int idx, int z) { if (idx >= 0 && idx < s_n) s_w[idx].z = z; }
-void fx_wm_set_focus(int idx, int f) { if (idx >= 0 && idx < s_n) s_w[idx].focus = f; }
-void fx_wm_set_visible(int idx, int v) { if (idx >= 0 && idx < s_n) s_w[idx].visible = v; }
-void fx_wm_set_rot(int idx, float deg) { (void)idx; (void)deg; }
+void fx_wm_set_style(int idx, int st) { if (idx >= 0 && idx < s_n && s_w[idx].used) s_w[idx].style = st; }
+void fx_wm_set_title(int idx, const char *t) { if (idx >= 0 && idx < s_n && s_w[idx].used) snprintf(s_w[idx].title, sizeof s_w[idx].title, "%s", t ? t : ""); }
+void fx_wm_set_z(int idx, int z) { if (idx >= 0 && idx < s_n && s_w[idx].used) s_w[idx].z = z; }
+void fx_wm_set_focus(int idx, int f) { if (idx >= 0 && idx < s_n && s_w[idx].used) s_w[idx].focus = f; }
+void fx_wm_set_visible(int idx, int v) { if (idx >= 0 && idx < s_n && s_w[idx].used) s_w[idx].visible = v; }
+void fx_wm_set_rot(int idx, float deg) { if (idx >= 0 && idx < s_n && s_w[idx].used) s_w[idx].rot = deg; }
 void fx_wm_set_ui(float k) { s_ui = k > 0.2f ? k : 0.2f; }
 int fx_wm_count(void) { return s_n; }
 void fx_wm_get(int idx, float *x, float *y, float *w, float *h, int *style, int *focus)
 {
-    if (idx < 0 || idx >= s_n) return;
+    if (idx < 0 || idx >= s_n || !s_w[idx].used) {
+        if (x) *x = 0;
+        if (y) *y = 0;
+        if (w) *w = 0;
+        if (h) *h = 0;
+        return;
+    }
     if (x) *x = s_w[idx].x;
     if (y) *y = s_w[idx].y;
     if (w) *w = s_w[idx].w;
@@ -175,8 +202,70 @@ void fx_wm_draw(fx_wm_content_fn content, void *ud)
         if (cx2 - cx1 > 8 && cy2 - cy1 > 8 && content) {
             fx_widget_set_rect(w->cv, cx1, cy1, cx2, cy2);
             fx_canvas_begin(w->cv);
-            content(order[oi], cx2 - cx1 + 1, cy2 - cy1 + 1, ud);
+            float deg = fmodf(w->rot, 360.0f);
+            if (deg > 0.01f || deg < -0.01f) {
+                /* 内容围绕自身中心旋转 (几何图元走仿射栈; 文字与外框保持正交) */
+                double r = (double)deg * 3.141592653589793 / 180.0;
+                float cs = (float)cos(r), sn = (float)sin(r);
+                float mx = (float)(cx2 - cx1 + 1) * 0.5f, my = (float)(cy2 - cy1 + 1) * 0.5f;
+                fx_canvas_push_affine(cs, sn, -sn, cs, mx - cs * mx + sn * my, my - sn * mx - cs * my);
+                content(order[oi], cx2 - cx1 + 1, cy2 - cy1 + 1, ud);
+                fx_canvas_pop_affine();
+            } else {
+                content(order[oi], cx2 - cx1 + 1, cy2 - cy1 + 1, ud);
+            }
             fx_canvas_end();
         }
     }
+}
+
+int fx_wm_handle_input(int x, int y, int pressed)
+{
+    int consumed = 0;
+    if (pressed && !s_prev_pressed) {
+        int best = -1, best_z = -2147483647;
+        for (int i = 0; i < s_n; i++) {
+            W *w = &s_w[i];
+            if (!w->used || !w->visible) continue;
+            int ww = (int)w->w, hh = (int)w->h;
+            if (ww < 24 || hh < 24) continue;
+            int wx = (int)w->x, wy = (int)w->y;
+            if (x >= wx && x < wx + ww && y >= wy && y < wy + hh) {
+                if (w->z > best_z || (w->z == best_z && i > best)) { best = i; best_z = w->z; }
+            }
+        }
+        s_drag_idx = -1;
+        if (best >= 0) {
+            int maxz = 0;
+            for (int i = 0; i < s_n; i++) if (s_w[i].used && s_w[i].visible) {
+                if (i != best) {
+                    if (s_w[i].z > maxz) maxz = s_w[i].z;
+                    s_w[i].focus = 0;
+                }
+            }
+            s_w[best].focus = 1;
+            if (s_w[best].z <= maxz && maxz < 1000000) s_w[best].z = maxz + 1;
+            W *w = &s_w[best];
+            int ttl = fx_wm_title_h(w->style);
+            if (ttl > 0 && y < (int)w->y + ttl) {
+                s_drag_idx = best;
+                s_drag_dx = x - (int)w->x;
+                s_drag_dy = y - (int)w->y;
+            }
+            consumed = 1;
+        } else {
+            for (int i = 0; i < s_n; i++) if (s_w[i].used) s_w[i].focus = 0;
+        }
+    } else if (pressed && s_drag_idx >= 0) {
+        if (s_drag_idx < s_n && s_w[s_drag_idx].used && s_w[s_drag_idx].visible) {
+            W *w = &s_w[s_drag_idx];
+            float nx = (float)(x - s_drag_dx), ny = (float)(y - s_drag_dy);
+            if (ny < 0) ny = 0;   /* 标题栏不拖出舞台顶边 */
+            w->x = nx; w->y = ny;
+            consumed = 1;
+        } else s_drag_idx = -1;
+    }
+    s_prev_pressed = pressed ? 1 : 0;
+    if (!pressed) s_drag_idx = -1;
+    return consumed;
 }

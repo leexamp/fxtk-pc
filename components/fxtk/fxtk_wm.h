@@ -1,18 +1,17 @@
 /**
- * fxtk_wm.h — v3 合成式多窗口管理器 (画布内合成, 分辨率无关)
+ * fxtk_wm.h — 画布内多窗口管理器 (自绘窗口外观, 按 z 序直接合成到当前画布)
  *
- * 与 v2 的"每个窗口是真控件"不同, v3 把窗口内容先渲染到离屏画布, 再作为图片
- * 合成到一块全屏画布上 —— 于是可以缩放/旋转/任意位置叠放, 圆角/边框/高光都
- * 直接画在合成画布上(背景已铺好, 圆角外自然就是背景), 不需要 alpha 通道。
+ * 每扇窗的边框/标题栏/焦点高亮直接画在当前画布上, 内容通过 fx_canvas_begin 以该窗内容区
+ * 为局部原点与裁剪直接绘制(无离屏纹理复制, 任意缩放都保持文字/线条清晰), 支持重叠/z 序/
+ * 透明度混合图元、槽位删除复用、标题栏拖动与点击置顶、内容仿射旋转。
  *
- * 用法:
- *   fx_wm_set_ui(scale);                       // 分辨率缩放
+ * 用法 (在一张铺满舞台的画布回调里):
  *   int a = fx_wm_add("fxtk", FX_WM_LINUX, 640, 360);
  *   fx_wm_set(a, x, y, w, h);
- *   fx_wm_prepare(draw_content, ud);           // 画布回调开头: 先离屏渲染所有内容
  *   ...画背景...
- *   fx_wm_draw();                              // 再按 z 序合成窗口
- *   ...画歌词/叠加层...
+ *   fx_wm_draw(draw_content, ud);              // 按 z 序绘制窗口外框与内容
+ *   int tx, ty, pr; fx_touch_state(&tx, &ty, &pr);
+ *   fx_wm_handle_input(tx, ty, pr);            // 可选: 拖动标题栏/点击聚焦置顶(下一帧生效移动)
  */
 #ifndef FXTK_WM_H
 #define FXTK_WM_H
@@ -36,6 +35,9 @@ void  fx_wm_set_rot(int idx, float deg);
 void  fx_wm_set_ui(float k);
 void  fx_wm_prepare(fx_wm_content_fn content, void *ud);   /* 兼容保留(空操作) */
 void  fx_wm_draw(fx_wm_content_fn content, void *ud);      /* 画所有窗口: 边框/标题栏/内容 */
+void  fx_wm_remove(int idx);      /* 删除一扇窗口(销毁其隐藏基准画布, 释放槽位供 add 复用) */
+void  fx_wm_clear_all(void);      /* 清空全部 WM 窗口并重置槽位计数 */
+int   fx_wm_handle_input(int x, int y, int pressed); /* 点击聚焦置顶/标题栏拖动; 返回 1 表示输入落在某窗口上并被捕获 */
 int   fx_wm_count(void);
 void  fx_wm_get(int idx, float *x, float *y, float *w, float *h, int *style, int *focus);
 int   fx_wm_title_h(int style);

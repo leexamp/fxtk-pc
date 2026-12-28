@@ -61,6 +61,51 @@
   退出码 0，目视确认中文标题、页签、黄色波形与红色标记颜色通道正确、绿色滑块/进度条清晰。中英文 README 新增平台支持与验证矩阵，
   明确 macOS 当前不可运行（驱动固定 GLSL 330/GLCORE、无 Metal 着色器后端、Rust `build.rs` 拒绝 darwin），CI 中 Windows 仍为仅交叉编译。
 
+### Canvas / 文字图集与 MW 渲染升级（v2.5.8 追加）
+
+- **GPU 混合模式与几何透明度**：新增 `fx_draw_set_alpha` / `fx_draw_get_alpha` 与 `fx_canvas_set_blend` /
+  `fx_canvas_get_blend`（`FX_BLEND_NORMAL` / `FX_BLEND_ADD` / `FX_BLEND_MUL`）及 `fx_canvas_blend_supported`。
+  sokol 驱动用惰性创建的 ADD(`SRC_ALPHA, ONE`)/MUL(`DST_COLOR, ZERO`) 管线参与批合并键，`fx_canvas_end` 自动复位
+  NORMAL 与 alpha 255，`fx_canvas_clear` 临时强制普通不透明清底。同时修复 `FX_RGBA` 高字节 alpha 被
+  `drv_fill_rect` 等强制改回 `0xFF` 的问题（实心/圆角/线段/椭圆/渐变几何管线现在真实生效）。
+- **椭圆/圆 SDF 与图元合批**：新增驱动钩子 `draw_ellipse_fill` / `draw_ellipse_ring`（追加在 `fx_driver_t` 尾部，
+  旧驱动缺省 NULL 自动回退）与椭圆 SDF 管线 `pip=5`（1 圆/圆环/椭圆 = 1 四边形且相邻可合批，抗锯齿边缘）。
+  修复 `fx_fill_circle` 14 段固定扇 + 每三角形 push/pop clip 导致批拆碎的问题（非 sokol 扇回退也改为一次 clip push
+  批完整个扇并按半径自适应分段）；GPU `fx_fill_triangle` 补上缺失的仿射变换与 `fx_fill_quad` sokol 双三角直绘快路径。
+  修复 `drv_draw_line_aa` 胶囊半径被写死为 1px（忽略传入线宽 w）的 bug，并新增 `fx_draw_line_width`。
+  `fx_draw_arc` 在 sokol 改自适应分段单次 clip push 提交，`fx_fill_arc` 改真圆心扇形三角扇（不再用放射细线模拟，
+  大半径无放射缝）。`fx_fill_rect_gradient` 新增 GPU 顶点色插值钩子 `fill_rect_gradient`（单四边形，不走 CPU 像素层）。
+- **纹理槽覆盖 bug 修复**：原 `TEX_MAX=256` 单帧超过 256 个不同纹理时覆盖槽位 0，导致前面的图元全部错贴同一张图；
+  现 `s_tex` 改按需动态扩容（上限 4096），超限宁可跳过当前条并告警也不覆盖已有槽位。`drv_init` 图像/视图池由 512 扩到 1536
+  以容纳缓存淘汰与延迟销毁的临时共存。
+- **共享字形图集（透明底文字）+ 文本纹理延迟销毁**：透明底 `FX_TEXT_NOBG` 直接上屏文字改走共享 1024×1024 字形图集
+  （槽位固定 + 每帧把本帧用到的字形 RGBA 小位图用 `sg_write_image_transient` 上传到当前轮换槽一次 —— 适配 sokol 非
+  immutable 图像 3 槽轮换机制，不占整屏/整图集 CPU 影子缓冲），相邻文字合并成极少 draw call；图集满时整表清空重建防重叠。
+  实底文字/离屏文字保留整串缓存（`TC_MAX` 128→512，按使用惰性分配），淘汰 GPU 句柄改为 `sg_commit` 后统一销毁
+  （修复一帧画 >`TC_MAX` 个字符串时第 129 个字符串淘汰第 1 个纹理、导致后续命令引用已销毁句柄而叠字/错图的 bug），
+  并补 `sg_make_image`/`sg_make_view` 失败保护与 `px_flush` 无效纹理保护。新增 `test/canvas_bench.c` 压测程序与
+  `make canvas-bench`（场景 1–6，配合 `FXTK_GPU_BENCH` / `FXTK_STAT`）。
+- **实测对比（1280×720，本机 llvmpipe 软件 OpenGL，`FXTK_NOVSYNC=1` 交替 A/B）**：
+  多边形+旋转矩形场景 `12.6ms → 7.1ms`（约 -43%），命令 `3 → 2`，像素层上传归零；
+  仪表扇/弧场景 `23.4ms → 10.9ms`（约 -53%），顶点由顶爆 `VB_MAX=262144` 截断丢几何降到 `56,782` 完整绘制（命令 2 条）；
+  600 条每帧变化的透明底字符串：1 个纹理槽、2 条 draw 命令、整串纹理创建/淘汰均为 0（约 6.7ms/帧）；2500 个加法发光圆粒子约 9.5ms、2 条命令；
+  360 个实底变化字符串基线截图大片叠字错图，修复后 20×18 网格完全整齐正确。同机 `stage_show`（2400 粒子+24 圆环+光束+200 HUD 数字）约 10.7ms/帧。
+- **MW 多窗口隔离与空闲跳过**：持久画布、像素层纹理、CPU 像素缓冲与清屏标志改为**按窗口 id 槽位隔离**（修复按尺寸共用
+  导致同尺寸两窗串画面、切不同尺寸窗触发全局 `s_need_clear` 清掉持久画布静态内容的问题）；窗口销毁/外部销毁通知调用
+  `fxtk_sokol_mw_release_canvas` 释放对应 GPU/CPU 资源。新增 `fxtk_mw_current_id`。空闲窗口（本帧无新绘制、已呈现且无
+  Expose/WM_PAINT/WM_SIZE/Map 失效）跳过画布 pass、swapchain blit、`sg_commit` 与 `SwapBuffers`（新增 `fxtk_sokol_frame_presented`）。
+  `FXTK_MW_MAX` 默认由 8 提至 **16**（`fxtk_mw.h` `#ifndef` 保护，可 `-DFXTK_MW_MAX=N` 一致覆盖后端与驱动）。`docs/multi-window.md`
+  修正“剪贴板未实现”等过时描述（驱动已委托 `fx_clip_set/get`）。
+- **`fxtk_wm` 增强**：新增 `fx_wm_remove`（销毁隐藏基准画布释放槽位，避免控件池泄漏）、`fx_wm_clear_all`、
+  `fx_wm_handle_input(x,y,pressed)`（点击聚焦置顶、标题栏拖动、标题栏不越舞台顶边）；槽位优先复用空槽、setter 检查 `used`、
+  `fx_wm_add` 的 `cw/ch` 作为初始尺寸生效；`fx_wm_set_rot` 实装内容仿射旋转（绕内容中心，几何图元参与变换，文字与外框正交）。
+  纠正 `window-manager.md` 与 `fxtk_wm.h` 顶部“离屏画布合成”与代码不符的旧描述，明确为按需链接模块（不进默认二进制，保持体积不变）。
+- **示例与测试**：新增单窗口演出示例 `examples/stage_show.c`（`make stage-show`）与 12 窗演出示例 `examples/mw_stage.c`
+  （`make mw-stage`）；无头测试新增画布 alpha/blend 复位与 `fx_wm` 生命周期/拖动/槽位复用/无控件泄漏断言（`fxtk_wm.c` 纳入
+  `TEST_CORE`）；新增 `test/mw_canvas_test.c`（`make mw-canvas-test`）在 X11/GLX 与 **Wine 9.0 WGL**（MinGW 交叉编译 Windows 原生
+  `.exe`）下均通过 5 项像素断言；新增 `tools/win_mw_wine_test.sh` 并纳入 `make test-win-wine`。Win32 MW 也补 `WM_PAINT`/`WM_SHOWWINDOW`/`WM_SIZE` 失效通知。
+  以上验证图像均经截图或内部帧缓冲回读目视确认正确（舞台发光核心白炽叠加、颜色通道无交换、中文/数字字形完整清晰）。
+
 ### 质量闸门与脚本
 
 - 新增 `test/dirty_test.c`（`make dirty-test`）：内存帧缓冲假驱动逐帧比对局部重绘（含移动/改色/显隐/脏区槽满合并）与整帧重绘，

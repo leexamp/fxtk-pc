@@ -19,9 +19,9 @@ void fxtk_sokol_apply_size(int w, int h);
 
 extern fx_driver_t fx_sokol_driver;
 extern void fxtk_sokol_frame(int fb_w, int fb_h);
+extern int  fxtk_sokol_frame_presented(void);
+extern void fxtk_sokol_mw_invalidate(int id);
 extern void fxtk_font_init(const char *font_path, int size);
-
-#define FXTK_MW_MAX 8
 
 /* ================= v2.5.2: 多窗口输入 =================
  * 不直接把原生事件塞进驱动队列 —— 因为一帧里会依次 poll 每扇窗, 直接塞会把 A 窗的事件
@@ -149,8 +149,15 @@ static LRESULT CALLBACK mw_wndproc(HWND hw, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     }
     case WM_SIZE:   /* v2.5.3: 用户拖边框/最大化窗口时同步客户区尺寸, 否则仍按旧尺寸绘制 */
+        fxtk_sokol_mw_invalidate(id);
         if (wp != SIZE_MINIMIZED) mw_note_size(id, (int)LOWORD(lp), (int)HIWORD(lp));
         return 0;
+    case WM_PAINT:
+        fxtk_sokol_mw_invalidate(id);
+        break;
+    case WM_SHOWWINDOW:
+        fxtk_sokol_mw_invalidate(id);
+        break;
     }
     return DefWindowProcW(hw, msg, wp, lp);   /* 窗口是 Unicode 的, 必须用 W 版默认过程 */
 }
@@ -273,6 +280,7 @@ void fxtk_mw_window_title(int id, const char *t)
 void fxtk_mw_window_destroy(int id)
 {
     if (!mw_alive(id)) return;
+    fxtk_sokol_mw_release_canvas(id);
     DestroyWindow(W[id].hw);   /* WM_DESTROY 内同步清槽; 若被钩子拦截也兜底清一次 */
     for (int i = 0; i < NW_; i++) if (i == id && W[i].hw) {
         W[i].hw = NULL; W[i].dc = NULL; W[i].w = 0; W[i].h = 0; W[i].shown = 0;
@@ -474,6 +482,7 @@ void fxtk_mw_window_title(int id, const char *t) { if (mw_alive(id)) { x11_set_t
 void fxtk_mw_window_destroy(int id)
 {
     if (!mw_alive(id)) return;
+    fxtk_sokol_mw_release_canvas(id);
     XDestroyWindow(dpy, W[id].win);
     W[id].win = 0; W[id].w = 0; W[id].h = 0; W[id].shown = 0; s_pend_n[id] = 0;
     if (s_cur == id) s_cur = -1;
@@ -519,6 +528,7 @@ void fxtk_mw_poll(void)
         if (e.type == DestroyNotify) {
             Window dw = e.xdestroywindow.window;
             for (int i = 0; i < NW_; i++) if (W[i].win == dw) {
+                fxtk_sokol_mw_release_canvas(i);
                 W[i].win = 0; W[i].w = 0; W[i].h = 0; W[i].shown = 0; s_pend_n[i] = 0;
                 if (s_cur == i) s_cur = -1;
                 break;
@@ -552,6 +562,10 @@ void fxtk_mw_poll(void)
                 W[id].w = e.xconfigure.width;
                 W[id].h = e.xconfigure.height;
             }
+            fxtk_sokol_mw_invalidate(id);
+            break;
+        case Expose:
+            fxtk_sokol_mw_invalidate(id);
             break;
         default: break;
         }
@@ -598,6 +612,8 @@ static int b_alive(int id)
     return W[id].win != 0;
 #endif
 }
+int fxtk_mw_current_id(void) { return s_cur; }
+
 static void b_begin(int id)
 {
     if (!b_alive(id)) return;
@@ -617,7 +633,7 @@ static void b_end(int id)
     if (!b_alive(id)) return;
     int w = fxtk_mw_width(id), h = fxtk_mw_height(id);
     fxtk_sokol_frame(w, h);      /* 驱动: 画布合成 + swapchain pass + sg_commit */
-    fxtk_mw_present(id);
+    if (fxtk_sokol_frame_presented()) fxtk_mw_present(id);
 }
 static int  b_create_ex(int w, int h, int x, int y, const char *title, unsigned flags)
 {

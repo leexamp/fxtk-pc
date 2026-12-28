@@ -120,25 +120,39 @@ while (!fxtk_win_quit()) {
 ## 5. 后端实现要点（维护者看）
 
 - 一进程一 GL 上下文；每个窗口 `CreateWindow` + 同一个 pixel format，渲染前 `make_current`。
-- 每窗口 canvas/framebuffer 按**尺寸**缓存（24 槽）。v2.5.3 起缓存满时按 LRU 淘汰（同时释放
-  帧缓冲/纹理），因此用户拖拽窗口连续缩放不会泄漏或撑爆缓存；仍不建议应用**每帧**改尺寸
-  （每帧换一个新尺寸会一直走淘汰路径，浪费带宽）。
+- **每窗口持久画布与像素缓冲按窗口 id 槽位隔离（v2.5.8 起）**：同尺寸的两扇窗各自拥有独立的离屏画布纹理、
+  像素层纹理与 CPU 像素缓冲，不再按 `(w,h)` 尺寸共用一张画布；不同尺寸窗口来回切换只切上下文，不会互相触发
+  全局清屏（非整帧重绘的应用在跨窗切换后仍能保留本窗静态内容）。只有本窗尺寸变化或本窗 `Expose`/`WM_PAINT`/
+  `WM_SIZE` 失效事件才会重清本窗画布或重合成。窗口销毁（含槽位复用）会释放它的画布纹理与像素缓冲。
+- **空闲窗口跳过 present（v2.5.8 起）**：MW 窗口在某帧 `begin/end` 内没有任何新绘制命令、无需清屏、且之前
+  已经呈现过且未收到原生失效事件时，驱动跳过画布 pass、swapchain 合成、`sg_commit` 和 `SwapBuffers`
+  （避免双缓冲交换出未重画的前缓冲），输入事件正常投递不受影响。
 - **必须关 vsync**：N 个窗口串行 `SwapBuffers`，若开 vsync 会互相等垂直同步，帧率掉到
   `60/N`；帧率由应用自己的 fps 上限控制。
 - 窗口事件走原生 API：Win32 `PeekMessageW/DispatchMessageW`（`WM_CLOSE`/`WM_DESTROY`/ESC）；
   X11 `XPending/XNextEvent`（`WM_DELETE_WINDOW`/DestroyNotify/ESC）。
 - 已知限制（如实写）：
-  - **X11 only**，未做 Wayland；
+  - Linux 走 **X11/GLX**（Wayland 原生未做，可走 XWayland），Windows 走 **Win32/WGL**；
   - 只覆盖主屏，未处理多显示器；
-  - 最大窗口数 `FXTK_MW_MAX = 8`；
-  - 真 HiDPI 未验证（沿用 DPI-unaware + 系统缩放）；
+  - 最大窗口数 `FXTK_MW_MAX` **默认 16**（v2.5.8 起；可 `-DFXTK_MW_MAX=N` 在编译期覆盖，`fxtk_mw.h` 同时定义后端与驱动槽位数；默认 16 在满配排队列下增加约百 KB 静态内存，多窗演出建议 `16`）；
   - 没有窗口图标/最小化状态/每窗口独立消息回调；
-  - **剪贴板在 MW 下未实现**（右键菜单"粘贴/复制"目前是空操作）；中文输入法(IME)在 sokol/MW 路径同样未接；
-  - 窗口被用户拖动/缩放后**没有事件回调**；v2.5.3 起后端会同步客户区尺寸，下一帧自动重排/重绘，
-    应用可轮询 `fxtk_win_width/height` 取新尺寸（此前不处理 ConfigureNotify/WM_SIZE，放大后内容
-    会缩在左下角、其余区域全黑）。窗口被移动(x/y)不触发重绘。
+  - **剪贴板**：驱动 `.clip_set/.clip_get` 已委托给 `fxtk_backends.c` 的 `fx_clip_set/fx_clip_get`（Windows `OpenClipboard` 支持中文；Linux 依赖外部 `wl-copy`/`wl-paste` 或 `xclip`，都没有时退回进程内副本），但右键菜单内建复制/粘贴项与中文输入法(IME)在 sokol/MW 路径仍未完整接通；
+  - 窗口被用户拖动/缩放后**没有应用层事件回调**；后端会同步客户区尺寸并在下一帧重排/重绘，
+    应用可轮询 `fxtk_win_width/height` 取新尺寸。窗口仅被移动(x/y)不改变客户区内容。
 
-## 6. 验证
+## 6. 验证与演出示例
+
+- **像素级隔离回归（`make -C demo-main mw-canvas-test`，需显示或 Xvfb）**：`test/mw_canvas_test.c` 实测断言：
+  1. 同时存活 10 扇窗口（超过旧上限 8）；
+  2. 两扇**同尺寸**窗口显示各自颜色不串画面；
+  3. 跨窗切换 + 局部重绘 12 帧后持久画布黄带与底色仍在（未互相清屏）；
+  4. 空闲帧的 `fxtk_sokol_frame_presented` 标志为 0 跳过交换而活跃窗为 1，画面保持；
+  5. 销毁槽位复用创建同尺寸窗口无旧窗颜色残留。测试像素取自 swapchain pass 内帧缓冲回读。
+- **多窗口 Wine 实跑（`tools/win_mw_wine_test.sh`，已包含在 `make test-win-wine`）**：把同一个
+  `mw_canvas_test.c` 用 MinGW 交叉编译成 Windows 原生 `.exe`（`-DFXTK_MW` WGL 后端），在 Wine 9.0 + Xvfb 下实跑同样 5 项像素断言并 PASS。本机已在 Wine 下跑通 `examples/mw_stage.c` 的 Windows 版并核对窗口内截图。
+- **多窗口演出示例（`make -C demo-main mw-stage`）**：`examples/mw_stage.c` 默认开 12 扇同尺寸原生窗口，
+  每窗独立渲染加法发光粒子轨道/SDF 圆环/旋转矩形与实时文字，可直接看 12 窗互不串画面与吞吐；
+  支持 `MW_STAGE_WINS`（1..`FXTK_MW_MAX`）、`MW_STAGE_QUIT_AFTER`（自动退出帧数）、`MW_STAGE_SHOT`（0 号窗 PNG 截图）。
 
 - **交互闭环**：`make -C demo-main mw_interactive` 后运行；已验证（Xvfb + xdotool 自动化）：
   按钮点击、复选框、滑杆拖动、文本框键盘输入（ASCII）、右键菜单、窗口 raise/move/resize；

@@ -8,7 +8,9 @@
  *    以便离屏画布(抗锯齿/自绘)走像素路径 —— 与 SDL 版行为一致
  *  - 宽度查询按字形 advance 累加 (缓存), 为逐字符排版(textedit 光标/换行)服务
  *
- * 已知取舍: 每串一张纹理(与 SDL 版相同)。字形图集 + 批量绘制是 P2.3 的任务。
+ * 文本绘制: 透明底文字(FX_TEXT_NOBG)走共享 1024x1024 字形图集(按字形+字号+颜色缓存),
+ * 一帧内连续文字共用同一纹理槽 → 合并进同一条 GPU draw call; 实底文字与离屏路径保留整串 LRU 纹理缓存,
+ * 淘汰的 GPU 句柄延迟到 sg_commit 后销毁(防止本帧待画命令引用已释放句柄)。
  */
 #define _POSIX_C_SOURCE 200809L
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -31,9 +33,11 @@ extern int  fxtk_is_offing(void);
 extern void fxtk_put_px(int x, int y, uint32_t c);
 extern void fxtk_put_px_alpha(int x, int y, uint32_t c, int a);   /* v2.5.1(H3) */
 extern void fxtk_text_blit(void *tex, int x, int y, int w, int h);
+extern void fxtk_text_blit_sub(void *tex, int ax, int ay, int w, int h, int dx, int dy);
+extern const fx_driver_t *fxtk_draw_get_driver(void);
 
 #define FONT_MAX  8
-#define TC_MAX    128
+#define TC_MAX    512   /* 实底整串纹理缓存槽(按实际使用惰性分配纹理/紧凑像素); 透明底走字形图集不占此表 */
 #define ADV_CACHE 1024   /* 每字号 advance 直接映射缓存 (8KB); 命中免去 cmap 二分查找 */
 
 typedef struct { uint32_t tag; int adv; } adv_ent_t;   /* tag = cp+1, 0 = 空槽 */
@@ -255,8 +259,8 @@ int fxtk_text_width_size(int size, const char *t)
 
 static void tc_free(tc_t *e)
 {
-    if (e->tex.view.id != SG_INVALID_ID) sg_destroy_view(e->tex.view);
-    if (e->tex.img.id != SG_INVALID_ID) sg_destroy_image(e->tex.img);
+    if (e->tex.img.id != SG_INVALID_ID || e->tex.view.id != SG_INVALID_ID)
+        fxtk_sokol_defer_destroy_tex(&e->tex);   /* 延迟到本帧 sg_commit 后销毁: 待提交 draw 可能仍引用它 */
     free(e->px);
     memset(e, 0, sizeof(*e));
 }
@@ -357,6 +361,169 @@ static tc_t *tc_alloc(uint64_t h)
     return &s_tc[oldest];
 }
 
+/* ================= 共享字形图集 (FX_TEXT_NOBG 直接上屏路径) =================
+ * sokol 的非 immutable 图像底层是 3 槽轮换纹理(防 GPU 读写冒险), 跨帧内容不能保证落在当前槽。
+ * 因此这里采用"槽位固定、每帧重传本帧用到的字形"模型:
+ *  - 字形位图(RGBA)只在缓存未命中时光栅化并常驻小堆缓冲, 图集分配固定矩形 (ax,ay) 不挪动;
+ *  - 每帧绘制前把本帧用到的不同字形用 sg_write_image_transient 上传到【当前轮换槽】一次(up_frame 去重),
+ *    全部发生在 pass 绑定纹理之前 → 同一槽内像素绝对正确, 且满足 transient 当帧写过才能绑定的校验;
+ *  - 所有字形共用一张图集纹理 → 相邻文字四边形全部合并进同一条 GPU draw call。
+ * 图集位置耗尽时整表重置(释放 rgba、清缓存、重置货架游标), 保证任意两个存活缓存项不共享图集矩形。 */
+#define GA_W 1024
+#define GA_H 1024
+#define GC_WAYS 4
+#define GC_SETS 512
+
+typedef struct {
+    uint32_t cp1;           /* cp + 1 (0 = 空槽) */
+    uint32_t scale_key;     /* f->scale * 65536 */
+    uint32_t fg;            /* RGB 前景色 */
+    uint32_t up_frame;      /* 最近一次上传到的 s_ga_frame 序号 */
+    int16_t ax, ay, w, h, gx, gy;
+    unsigned char *rgba;    /* w*h*4 字形像素(颜色=fg, alpha=覆盖度), 空格等空字形为 NULL */
+} gc_ent_t;
+
+static gc_ent_t s_gc[GC_SETS * GC_WAYS];
+static sg_image s_ga_img;
+static sg_view  s_ga_view;
+static fxtk_sokol_tex_t s_ga_tex;
+static int s_ga_sx = 1, s_ga_sy = 1, s_ga_sh = 0;
+static uint32_t s_ga_frame = 1;
+
+void fxtk_font_stb_frame_end(void) { s_ga_frame++; }
+
+static void ga_clear_cache_entries(void)
+{
+    for (int i = 0; i < GC_SETS * GC_WAYS; i++) {
+        free(s_gc[i].rgba);
+        s_gc[i].rgba = NULL;
+        s_gc[i].cp1 = 0;
+    }
+}
+
+static int ga_ensure(void)
+{
+    if (s_ga_img.id != SG_INVALID_ID) return 1;
+    s_ga_img = sg_make_image(&(sg_image_desc){
+        .width = GA_W, .height = GA_H, .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .usage.write_transient = true, .label = "fxtk-glyph-atlas" });
+    if (s_ga_img.id == SG_INVALID_ID) return 0;
+    s_ga_view = sg_make_view(&(sg_view_desc){
+        .texture = { .image = s_ga_img }, .label = "fxtk-glyph-atlas-view" });
+    if (s_ga_view.id == SG_INVALID_ID) { sg_destroy_image(s_ga_img); s_ga_img.id = SG_INVALID_ID; return 0; }
+    s_ga_tex.img = s_ga_img; s_ga_tex.view = s_ga_view; s_ga_tex.w = GA_W; s_ga_tex.h = GA_H;
+    s_ga_sx = 1; s_ga_sy = 1; s_ga_sh = 0;
+    ga_clear_cache_entries();
+    return 1;
+}
+
+static int ga_shelf_once(int gw, int gh, int *ox, int *oy)
+{
+    if (s_ga_sx + gw + 1 > GA_W) {
+        s_ga_sx = 1;
+        s_ga_sy += s_ga_sh + 1;
+        s_ga_sh = 0;
+    }
+    if (s_ga_sy + gh + 1 > GA_H || gw + 2 >= GA_W) return 0;
+    *ox = s_ga_sx; *oy = s_ga_sy;
+    s_ga_sx += gw + 1;
+    if (gh > s_ga_sh) s_ga_sh = gh;
+    return 1;
+}
+
+static int ga_shelf(int gw, int gh, int *ox, int *oy)
+{
+    if (ga_shelf_once(gw, gh, ox, oy)) return 1;
+    /* 图集货架满: 整表清空(释放旧字形缓冲并释放其槽位), 保证不覆盖仍被缓存引用的旧矩形 */
+    ga_clear_cache_entries();
+    s_ga_sx = 1; s_ga_sy = 1; s_ga_sh = 0;
+    return ga_shelf_once(gw, gh, ox, oy);
+}
+
+static int ga_glyph(font_t *f, uint32_t cp, uint32_t fg_rgb, gc_ent_t **out)
+{
+    uint32_t sk = (uint32_t)(f->scale * 65536.0f);
+    uint32_t h = (uint32_t)(cp * 2654435761u) ^ (sk * 2246822519u) ^ (fg_rgb * 3266489917u);
+    h ^= h >> 15;
+    int base = (int)(h & (GC_SETS - 1)) * GC_WAYS;
+    int slot = base + (int)((h >> 20) & (GC_WAYS - 1));
+    for (int i = base; i < base + GC_WAYS; i++) {
+        gc_ent_t *e = &s_gc[i];
+        if (e->cp1 == cp + 1 && e->scale_key == sk && e->fg == fg_rgb) { *out = e; return 1; }
+        if (!e->cp1) { slot = i; break; }
+    }
+    gc_ent_t *e = &s_gc[slot];
+    int gw = 0, gh = 0, gx = 0, gy = 0;
+    unsigned char *bmp = stbtt_GetCodepointBitmap(&f->info, f->scale, f->scale, (int)cp, &gw, &gh, &gx, &gy);
+    if (gw > 0 && gh > 0 && bmp) {
+        int ax = 0, ay = 0;
+        if (!ga_shelf(gw, gh, &ax, &ay)) { stbtt_FreeBitmap(bmp, NULL); return 0; }
+        unsigned char *rgba = (unsigned char *)malloc((size_t)gw * gh * 4);
+        if (!rgba) { stbtt_FreeBitmap(bmp, NULL); return 0; }
+        unsigned char fr = (unsigned char)(fg_rgb >> 16), fgc = (unsigned char)(fg_rgb >> 8), fb = (unsigned char)fg_rgb;
+        for (int k = 0; k < gw * gh; k++) {
+            rgba[k * 4 + 0] = fr; rgba[k * 4 + 1] = fgc; rgba[k * 4 + 2] = fb;
+            rgba[k * 4 + 3] = bmp[k];
+        }
+        free(e->rgba);
+        e->rgba = rgba;
+        e->ax = (int16_t)ax; e->ay = (int16_t)ay;
+        e->w = (int16_t)gw; e->h = (int16_t)gh;
+        e->gx = (int16_t)gx; e->gy = (int16_t)gy;
+        e->up_frame = 0;
+    } else {
+        free(e->rgba);
+        e->rgba = NULL;
+        e->ax = e->ay = e->w = e->h = e->gx = e->gy = 0;
+    }
+    if (bmp) stbtt_FreeBitmap(bmp, NULL);
+    e->cp1 = cp + 1; e->scale_key = sk; e->fg = fg_rgb;
+    *out = e;
+    return 1;
+}
+
+static int ga_draw_string(font_t *f, const char *s, int x, int y, fx_color_t fg)
+{
+    const gc_ent_t *order[256];
+    int16_t dxs[256], dys[256];
+    int n = 0;
+    const fx_driver_t *drv = fxtk_draw_get_driver();
+    if (!drv || !drv->blit_tex || !ga_ensure()) return 0;
+    int baseline = (int)(f->ascent * f->scale + 0.5f) + 1;
+    uint32_t fg_rgb = fg & 0xFFFFFFu;
+    float xf = 1.0f;
+    int i = 0;
+    /* 第一遍: 确保全部字形已光栅化入缓存(失败则整条回退字符串缓存路径, 不画半串) */
+    while (s[i]) {
+        int adv; uint32_t cp = utf8_next(s + i, &adv);
+        gc_ent_t *g = NULL;
+        if (!ga_glyph(f, cp, fg_rgb, &g)) return 0;
+        if (g->w > 0 && g->h > 0 && g->rgba) {
+            if (n >= 256) return 0;
+            order[n] = g;
+            dxs[n] = (int16_t)(x + (int)xf + g->gx);
+            dys[n] = (int16_t)(y + baseline + g->gy);
+            n++;
+        }
+        xf += (float)font_advance(f, cp) * f->scale;
+        i += adv;
+    }
+    /* 第二遍: 把本帧用到的不同字形上传到当前轮换槽一次, 再发四边形 */
+    for (int k = 0; k < n; k++) {
+        gc_ent_t *g = (gc_ent_t *)order[k];
+        if (g->up_frame != s_ga_frame) {
+            sg_write_image_transient(&(sg_write_image_desc){
+                .src = { .data = { g->rgba, (size_t)g->w * g->h * 4 },
+                         .bytes_per_row = g->w * 4, .bytes_per_slice = (size_t)g->w * 4 * g->h },
+                .dst = { .image = s_ga_img, .mip_level = 0, .x = g->ax, .y = g->ay, .slice = 0 },
+                .size = { .width = g->w, .height = g->h, .num_slices = 1 } });
+            g->up_frame = s_ga_frame;
+        }
+        fxtk_text_blit_sub(&s_ga_tex, g->ax, g->ay, g->w, g->h, dxs[k], dys[k]);
+    }
+    return 1;
+}
+
 /* ================= 绘制 ================= */
 
 static void draw_pixels_offscreen(const tc_t *e, int x, int y)
@@ -385,6 +552,9 @@ void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
     if (!s || !s[0]) return;
     font_t *f = font_get(s_cur_size);
     if (!f || !f->ok) return;
+    if (!fxtk_is_offing() && bg == FX_TEXT_NOBG && fx_color_alpha(fg) >= 255) {
+        if (ga_draw_string(f, s, x, y, fg)) return;
+    }
 
     uint64_t kh = tc_hash(f, s, fg, bg);
     tc_t *e = tc_find(f, kh);
@@ -404,11 +574,15 @@ void fx_draw_text_c(int x, int y, const char *s, fx_color_t fg, fx_color_t bg)
         e->hash = kh;
         e->f = f; e->w = w; e->h = h; e->px = compact; e->bpp = (uint8_t)bpp;
         e->fg = fg & 0xFFFFFFu; e->age = ++s_clock;
-        fxtk_text_created++;
         e->tex.img = sg_make_image(&(sg_image_desc){
             .width = w, .height = h, .pixel_format = SG_PIXELFORMAT_RGBA8,
             .usage.dynamic_update = true, .label = "fxtk-text" });
+        if (e->tex.img.id == SG_INVALID_ID) { free(compact); free(rgba); memset(e, 0, sizeof(*e)); return; }
         e->tex.view = sg_make_view(&(sg_view_desc){ .texture = { .image = e->tex.img }, .label = "fxtk-text-view" });
+        if (e->tex.view.id == SG_INVALID_ID) {
+            sg_destroy_image(e->tex.img); free(compact); free(rgba); memset(e, 0, sizeof(*e)); return;
+        }
+        fxtk_text_created++;
         e->tex.w = w; e->tex.h = h;
         sg_update_image(e->tex.img, &(sg_image_data){ .mip_levels[0] = { rgba, (size_t)w * h * 4 } });
         free(rgba);   /* GPU 纹理已上传; CPU 侧只留紧凑副本供离屏路径使用 */

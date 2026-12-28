@@ -293,6 +293,22 @@ int  fx_canvas_enable_buf(fx_widget_t *cv);
 void fx_canvas_size(fx_widget_t *cv, int *w, int *h);   /* 画布本地宽高 (canvas 回调内取 cw/ch) */
 void fx_canvas_clear(fx_widget_t *cv, fx_color_t color); /* 一键清空画布到 color (省去重复铺底样板) */
 
+/* v2.5.8 画布演出混合与透明度: 默认 NORMAL + alpha 255 与旧行为完全一致。
+ * fx_draw_set_alpha: 0..255, 叠加在颜色自身 alpha 上 (0 时不绘制, 255 保持原色)。
+ * fx_canvas_set_blend: FX_BLEND_NORMAL(0 源覆盖) / FX_BLEND_ADD(1 加法发光, 粒子/光效) /
+ * FX_BLEND_MUL(2 正片叠底, 阴影/调色)。GPU 驱动(sokol)下即时对后续图元生效, fx_canvas_end 自动复位 NORMAL/255;
+ * 不支持 set_blend_mode 钩子的驱动上设置无效并保持原绘制 (fx_canvas_blend_supported 可查询)。 */
+#define FX_BLEND_NORMAL 0
+#define FX_BLEND_ADD    1
+#define FX_BLEND_MUL    2
+void fx_draw_set_alpha(int alpha);
+int  fx_draw_get_alpha(void);
+void fx_canvas_set_blend(int mode);
+int  fx_canvas_get_blend(void);
+int  fx_canvas_blend_supported(void);
+/* 指定像素线宽的直线 (w>=1): 有 GPU 胶囊线段钩子时走单四边形抗锯齿批, 否则回退普通线段。 */
+void fx_draw_line_width(int x1, int y1, int x2, int y2, int w);
+
 /* ================= v2.4 canvas 变换栈 (2D 仿射) =================
  * push 后, 立即模式图元的坐标会经过变换:
  *   像素/线段 → 端点变换; 矩形填充 → 实心四边形(可旋转/斜切); 图片 → 透视四边形。
@@ -350,6 +366,11 @@ typedef struct {
     /* v2.4 可选: GPU 羽化线段 (宽度 w, 片元按到线心距离羽化; 无则回退双三角硬边) */
     void (*draw_line_aa)(int x1,int y1,int x2,int y2,int w,uint32_t c);
     void (*ime_pos)(int x,int y);   /* v2.4.1 可选: 输入法候选窗位置(留给后端) */
+    /* v2.5.8 可选 GPU 椭圆/圆钩子与混合模式 (追加在末尾, 既有驱动缺省为 NULL 自动走回退路径) */
+    void (*draw_ellipse_fill)(int cx, int cy, int rx, int ry, uint32_t c);
+    void (*draw_ellipse_ring)(int cx, int cy, int rx, int ry, int bw, uint32_t c);
+    void (*set_blend_mode)(int mode);   /* 0=FX_BLEND_NORMAL, 1=FX_BLEND_ADD, 2=FX_BLEND_MUL */
+    void (*fill_rect_gradient)(int x1, int y1, int x2, int y2, uint32_t c1, uint32_t c2, int vertical);
 } fx_driver_t;
 
 void fx_init(const fx_driver_t *drv);

@@ -30,6 +30,30 @@ static int s_run_x0 = 0, s_run_x1 = 0, s_run_on = 0;
 static uint32_t *s_offbuf_active = NULL;
 static int s_offing = 0;
 static int s_offw = 0, s_offh = 0;
+static int s_draw_alpha = 255;
+static int s_blend_mode = FX_BLEND_NORMAL;
+
+/* 叠加全局绘制透明度: alpha>=255 且原色 24 位时返回原 24 位值(走驱动默认不透明), 其余合成有效 alpha 到高字节 */
+static uint32_t draw_col(fx_color_t c)
+{
+    int ea = (s_draw_alpha * fx_color_alpha(c) + 127) / 255;
+    if (ea > 255) ea = 255;
+    if (s_draw_alpha >= 255 && ea >= 255) return (uint32_t)c & 0xFFFFFFu;
+    return ((uint32_t)ea << 24) | ((uint32_t)c & 0xFFFFFFu);
+}
+
+static uint32_t blend_over_u32(uint32_t dst, uint32_t src_col)
+{
+    uint32_t a = (src_col >> 24) & 0xFFu;
+    if (a == 0) return dst;
+    if (a >= 255) return 0xFF000000u | (src_col & 0xFFFFFFu);
+    uint32_t dr = (dst >> 16) & 0xFFu, dg = (dst >> 8) & 0xFFu, db = dst & 0xFFu;
+    uint32_t sr = (src_col >> 16) & 0xFFu, sg = (src_col >> 8) & 0xFFu, sb = src_col & 0xFFu;
+    uint32_t r = (sr * a + dr * (255 - a)) / 255u;
+    uint32_t g = (sg * a + dg * (255 - a)) / 255u;
+    uint32_t b = (sb * a + db * (255 - a)) / 255u;
+    return 0xFF000000u | (r << 16) | (g << 8) | b;
+}
 
 int fx_band_index(void) { return -1; }
 
@@ -350,6 +374,23 @@ void fx_frame_begin(void) { if (!s_drv) return; s_framing = 1; fx_transform_rese
 void fx_frame_end(void) { if (!s_drv) return; flush_line(); s_framing = 0; }
 void fx_set_color(fx_color_t c) { s_color = c; }
 
+void fx_draw_set_alpha(int alpha)
+{
+    if (alpha < 0) alpha = 0;
+    if (alpha > 255) alpha = 255;
+    s_draw_alpha = alpha;
+}
+int fx_draw_get_alpha(void) { return s_draw_alpha; }
+
+void fx_canvas_set_blend(int mode)
+{
+    if (mode != FX_BLEND_ADD && mode != FX_BLEND_MUL) mode = FX_BLEND_NORMAL;
+    s_blend_mode = mode;
+    if (s_drv && s_drv->set_blend_mode) s_drv->set_blend_mode(s_offing ? FX_BLEND_NORMAL : mode);
+}
+int fx_canvas_get_blend(void) { return s_blend_mode; }
+int fx_canvas_blend_supported(void) { return (s_drv && s_drv->set_blend_mode) ? 1 : 0; }
+
 void fx_set_clip(int x1, int y1, int x2, int y2)
 {
     if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
@@ -386,6 +427,10 @@ void fx_canvas_end(void)
     if (s_cv_active > 0) s_cv_active--;
     s_ox = 0; s_oy = 0;
     fx_reset_clip();
+    if (s_blend_mode != FX_BLEND_NORMAL || s_draw_alpha != 255) {
+        s_blend_mode = FX_BLEND_NORMAL; s_draw_alpha = 255;
+        if (s_drv && s_drv->set_blend_mode) s_drv->set_blend_mode(FX_BLEND_NORMAL);
+    }
 }
 /* v2.5.5: 供工具函数判断当前是否在画布回调内(局部坐标) */
 int fxtk_canvas_active(void) { return s_cv_active > 0; }
@@ -483,8 +528,14 @@ void fx_canvas_clear(fx_widget_t *cv, fx_color_t color)
     int cw, ch;
     fx_canvas_size(cv, &cw, &ch);
     if (cw <= 0 || ch <= 0) return;
+    /* 清底必须真覆盖: 临时绕过画布当前的透明度和混合模式 */
+    int sa = s_draw_alpha, sb = s_blend_mode;
+    fx_draw_set_alpha(255);
+    if (sb != FX_BLEND_NORMAL) fx_canvas_set_blend(FX_BLEND_NORMAL);
     fx_set_color(color);
     fx_fill_rect(0, 0, cw - 1, ch - 1);
+    fx_draw_set_alpha(sa);
+    if (sb != FX_BLEND_NORMAL) fx_canvas_set_blend(sb);
 }
 
 /* ================= v2.4 canvas 变换栈 (2D 仿射) =================
@@ -573,7 +624,7 @@ void fx_draw_hline(int x1, int x2, int y)
         if (ay >= s_drv->height) ay = s_drv->height - 1;
         if (ax2 < ax1) return;
         flush_line();
-        s_drv->fill_rect((uint16_t)ax1, (uint16_t)ay, (uint16_t)ax2, (uint16_t)ay, s_color);
+        s_drv->fill_rect((uint16_t)ax1, (uint16_t)ay, (uint16_t)ax2, (uint16_t)ay, draw_col(s_color));
         return;
     }
     for (int x = x1; x <= x2; x++) fxtk_put_px(x, y, s_color);
@@ -594,7 +645,7 @@ void fx_draw_vline(int x, int y1, int y2)
         if (ay2 >= s_drv->height) ay2 = s_drv->height - 1;
         if (ay2 < ay1) return;
         flush_line();
-        s_drv->fill_rect((uint16_t)ax, (uint16_t)ay1, (uint16_t)ax, (uint16_t)ay2, s_color);
+        s_drv->fill_rect((uint16_t)ax, (uint16_t)ay1, (uint16_t)ax, (uint16_t)ay2, draw_col(s_color));
         return;
     }
     for (int y = y1; y <= y2; y++) fxtk_put_px(x, y, s_color);
@@ -712,17 +763,18 @@ static void fx_draw_line_plain(int x1, int y1, int x2, int y2)
     if (!s_drv) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
     if (s_aa && s_offing) { aa_line(x1, y1, x2, y2, s_color); return; }   /* v2.2 抗锯齿 */
     /* v2.4 档位 2: GPU 羽化线段(片元按到线心距离混合) —— 斜线不再有阶梯; 无钩子自动跳过 */
+    if (s_draw_alpha == 0) return;
     if (!s_offing && !s_xf_active && s_widget_aa >= 2 && s_drv && s_drv->draw_line_aa) {
         flush_line();
         int pushed = gpu_clip_push();
-        s_drv->draw_line_aa(x1 + s_ox, y1 + s_oy, x2 + s_ox, y2 + s_oy, 1, s_color);
+        s_drv->draw_line_aa(x1 + s_ox, y1 + s_oy, x2 + s_ox, y2 + s_oy, 1, draw_col(s_color));
         gpu_clip_pop(pushed);
         return;
     }
     if (!s_offing && s_drv && s_drv->draw_line) {   /* v2: 折线GPU; v2.3.1 补上 clip */
         flush_line();
         int pushed = gpu_clip_push();
-        s_drv->draw_line(x1+s_ox,y1+s_oy,x2+s_ox,y2+s_oy,s_color);
+        s_drv->draw_line(x1+s_ox,y1+s_oy,x2+s_ox,y2+s_oy,draw_col(s_color));
         gpu_clip_pop(pushed);
         return;
     }
@@ -805,20 +857,30 @@ void fx_fill_rect(int x1, int y1, int x2, int y2)
         int cx1 = x1 > 0 ? x1 : 0, cy1 = y1 > 0 ? y1 : 0;
         int cx2 = x2 < s_offw - 1 ? x2 : s_offw - 1, cy2 = y2 < s_offh - 1 ? y2 : s_offh - 1;
         if (cx1 <= cx2 && cy1 <= cy2) {
-            for (int y = cy1; y <= cy2; y++) {
-                uint32_t *row = &s_offbuf_active[(size_t)y * s_offw];
-                for (int x = cx1; x <= cx2; x++) row[x] = s_color;
+            if (s_draw_alpha < 255) {
+                uint32_t pc = draw_col(s_color);
+                if ((pc >> 24) == 0) return;
+                for (int y = cy1; y <= cy2; y++) {
+                    uint32_t *row = &s_offbuf_active[(size_t)y * s_offw];
+                    for (int x = cx1; x <= cx2; x++) row[x] = blend_over_u32(row[x], pc);
+                }
+            } else {
+                for (int y = cy1; y <= cy2; y++) {
+                    uint32_t *row = &s_offbuf_active[(size_t)y * s_offw];
+                    for (int x = cx1; x <= cx2; x++) row[x] = s_color;
+                }
             }
             return;
         }
     }
     if (!s_offing && s_drv->fill_rect) {   /* v2: 帧内也走驱动几何批 */
+        if (s_draw_alpha == 0) return;
         flush_line();
         int ax1 = x1 + s_ox, ay1 = y1 + s_oy, ax2 = x2 + s_ox, ay2 = y2 + s_oy;
         if (ax2 >= s_drv->width) ax2 = s_drv->width - 1;
         if (ay2 >= s_drv->height) ay2 = s_drv->height - 1;
         if (ax1 <= ax2 && ay1 <= ay2)
-            s_drv->fill_rect((uint16_t)ax1, (uint16_t)ay1, (uint16_t)ax2, (uint16_t)ay2, s_color);
+            s_drv->fill_rect((uint16_t)ax1, (uint16_t)ay1, (uint16_t)ax2, (uint16_t)ay2, draw_col(s_color));
         return;
     }
     for (int y = y1; y <= y2; y++)
@@ -866,10 +928,25 @@ static void round_cut(int y, int y1, int y2, int r, int *lcut, int *rcut)
 /* 渐变填充: 从 c1 到 c2 线性过渡 (vertical=1 上下, 0 左右), 逐行/逐列画 */
 void fx_fill_rect_gradient(int x1, int y1, int x2, int y2, fx_color_t c1, fx_color_t c2, int vertical)
 {
+    if (!s_drv || s_draw_alpha == 0) return;
     if (x1 > x2) { int t = x1; x1 = x2; x2 = t; }
     if (y1 > y2) { int t = y1; y1 = y2; y2 = t; }
     /* v2.5.6 激进裁剪: 整个渐变矩形在裁剪区外时连逐行循环都省掉 (每行 hline/vline 本会各自裁剪) */
     if (x2 < s_clip_x1 || x1 > s_clip_x2 || y2 < s_clip_y1 || y1 > s_clip_y2) return;
+    if (!s_offing && !s_xf_active && s_drv->fill_rect_gradient) {
+        int ax1 = fx_clamp_coord(x1) + s_ox, ay1 = fx_clamp_coord(y1) + s_oy;
+        int ax2 = fx_clamp_coord(x2) + s_ox, ay2 = fx_clamp_coord(y2) + s_oy;
+        if (ax1 < 0) ax1 = 0;
+        if (ay1 < 0) ay1 = 0;
+        if (ax2 >= s_drv->width) ax2 = s_drv->width - 1;
+        if (ay2 >= s_drv->height) ay2 = s_drv->height - 1;
+        if (ax2 < ax1 || ay2 < ay1) return;
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->fill_rect_gradient(ax1, ay1, ax2, ay2, draw_col(c1), draw_col(c2), vertical ? 1 : 0);
+        gpu_clip_pop(pushed);
+        return;
+    }
     int len = vertical ? (y2 - y1 + 1) : (x2 - x1 + 1);
     if (len <= 0) return;
     int denom = len > 1 ? len - 1 : 1;   /* v2.3.1: 旧 t=i*255/len 末行永远到不了 c2 */
@@ -906,7 +983,7 @@ void fx_fill_rect_round(int x1, int y1, int x2, int y2, int r)
     if (!s_offing && !s_xf_active && s_widget_aa >= 1 && s_drv && s_drv->fill_rect_round) {
         flush_line();
         int pushed = gpu_clip_push();
-        s_drv->fill_rect_round(x1 + s_ox, y1 + s_oy, x2 + s_ox, y2 + s_oy, r, s_color);
+        s_drv->fill_rect_round(x1 + s_ox, y1 + s_oy, x2 + s_ox, y2 + s_oy, r, draw_col(s_color));
         gpu_clip_pop(pushed);
         return;
     }
@@ -964,7 +1041,15 @@ void fx_draw_rect_round(int x1, int y1, int x2, int y2, int r)
 
 void fx_draw_circle(int cx, int cy, int r)
 {
+    if (r <= 0 || !s_drv || s_draw_alpha == 0) return;
     if (s_aa && s_offing) { aa_circle(cx, cy, r, s_color); return; }   /* v2.2 抗锯齿 */
+    if (!s_offing && !s_xf_active && s_drv->draw_ellipse_ring) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->draw_ellipse_ring(cx + s_ox, cy + s_oy, r, r, 1, draw_col(s_color));
+        gpu_clip_pop(pushed);
+        return;
+    }
     int x = 0, y = r, d = 3 - 2 * r;
     while (x <= y) {
         fxtk_put_px(cx + x, cy + y, s_color);
@@ -983,19 +1068,37 @@ void fx_draw_circle(int cx, int cy, int r)
 
 void fx_fill_circle(int cx, int cy, int r)
 {
-    if (!s_drv) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
-    if (r <= 0) return;
+    if (!s_drv || r <= 0 || s_draw_alpha == 0) return;
     /* v2.5.6 激进裁剪: 圆完全在裁剪区外 → 连三角扇/扫描行都不生成 */
     if (cx + r < s_clip_x1 || cx - r > s_clip_x2 || cy + r < s_clip_y1 || cy - r > s_clip_y2) return;
     if (s_aa && s_offing) { aa_fill_circle(cx, cy, r, s_color); return; }   /* v2.2 抗锯齿 */
-    if (!s_offing && s_drv && s_drv->fill_tri) {   /* v2: 圆=GPU三角扇, 1次提交 */
-        const int SEG = 14;
-        for (int i = 0; i < SEG; i++) {
-            double a1 = i*6.2831853/SEG, a2 = (i+1)*6.2831853/SEG;
-            fx_fill_triangle(cx, cy,
-                cx+(int)(r*cos(a1)+0.5), cy+(int)(r*sin(a1)+0.5),
-                cx+(int)(r*cos(a2)+0.5), cy+(int)(r*sin(a2)+0.5));
+    if (!s_offing && !s_xf_active && s_drv->draw_ellipse_fill) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->draw_ellipse_fill(cx + s_ox, cy + s_oy, r, r, draw_col(s_color));
+        gpu_clip_pop(pushed);
+        return;
+    }
+    if (!s_offing && s_drv->fill_tri) {
+        /* GPU 三角扇回退: 一次 clip push 包住全部扇三角形(旧版每三角形 push/pop 一次拆断合批) */
+        int seg = r <= 12 ? 16 : r <= 40 ? 28 : r <= 100 ? 40 : 56;
+        uint32_t col = draw_col(s_color);
+        flush_line();
+        int pushed = gpu_clip_push();
+        for (int i = 0; i < seg; i++) {
+            double a1 = (double)i * 6.283185307 / seg, a2 = (double)(i + 1) * 6.283185307 / seg;
+            float x1 = cx, y1 = cy, x2 = (float)(cx + r * cos(a1)), y2 = (float)(cy + r * sin(a1));
+            float x3 = (float)(cx + r * cos(a2)), y3 = (float)(cy + r * sin(a2));
+            if (s_xf_active) {
+                fx_canvas_transform_point(x1, y1, &x1, &y1);
+                fx_canvas_transform_point(x2, y2, &x2, &y2);
+                fx_canvas_transform_point(x3, y3, &x3, &y3);
+            }
+            s_drv->fill_tri((int)lroundf(x1) + s_ox, (int)lroundf(y1) + s_oy,
+                            (int)lroundf(x2) + s_ox, (int)lroundf(y2) + s_oy,
+                            (int)lroundf(x3) + s_ox, (int)lroundf(y3) + s_oy, col);
         }
+        gpu_clip_pop(pushed);
         return;
     }
     for (int dy = -r; dy <= r; dy++) {
@@ -1006,8 +1109,15 @@ void fx_fill_circle(int cx, int cy, int r)
 
 void fx_draw_ellipse(int cx, int cy, int rx, int ry)
 {
-    if (rx <= 0 || ry <= 0) return;
+    if (rx <= 0 || ry <= 0 || !s_drv || s_draw_alpha == 0) return;
     if (s_aa && s_offing) { aa_ellipse(cx, cy, rx, ry, s_color); return; }   /* v2.2 抗锯齿 */
+    if (!s_offing && !s_xf_active && s_drv->draw_ellipse_ring) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->draw_ellipse_ring(cx + s_ox, cy + s_oy, rx, ry, 1, draw_col(s_color));
+        gpu_clip_pop(pushed);
+        return;
+    }
     int x = -rx;
     while (x <= rx) {
         double t = 1.0 - (double)(x * x) / (double)(rx * rx);
@@ -1020,8 +1130,15 @@ void fx_draw_ellipse(int cx, int cy, int rx, int ry)
 
 void fx_fill_ellipse(int cx, int cy, int rx, int ry)
 {
-    if (rx <= 0 || ry <= 0) return;
+    if (rx <= 0 || ry <= 0 || !s_drv || s_draw_alpha == 0) return;
     if (s_aa && s_offing) { aa_fill_ellipse(cx, cy, rx, ry, s_color); return; }   /* v2.2 抗锯齿 */
+    if (!s_offing && !s_xf_active && s_drv->draw_ellipse_fill) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->draw_ellipse_fill(cx + s_ox, cy + s_oy, rx, ry, draw_col(s_color));
+        gpu_clip_pop(pushed);
+        return;
+    }
     for (int dy = -ry; dy <= ry; dy++) {
         double t = 1.0 - (double)(dy * dy) / (double)(ry * ry);
         int dx = (int)(rx * sqrt(t > 0 ? t : 0) + 0.5);
@@ -1031,11 +1148,42 @@ void fx_fill_ellipse(int cx, int cy, int rx, int ry)
 
 void fx_draw_arc(int cx, int cy, int r, int a1, int a2)
 {
+    if (!s_drv || r <= 0 || s_draw_alpha == 0) return;
     if (s_aa && s_offing) { aa_arc(cx, cy, r, a1, a2, s_color); return; }   /* v2.2 抗锯齿 */
     if (a1 > a2) { int t = a1; a1 = a2; a2 = t; }
+    if (!s_offing && s_drv->draw_ellipse_ring && (s_drv->draw_line || s_drv->draw_line_aa)) {
+        /* 增强向量路径(sokol): 按弧长自适应分段(约 5px 弦长) + 单次 clip push 批量提交,
+         * 避免逐度 360 段折线顶爆 VB_MAX 或每条线段重置裁剪。 */
+        double span = (double)(a2 - a1);
+        int segs = (int)(span * (double)(r > 4 ? r : 4) / 140.0) + 3;
+        if (segs < 3) segs = 3;
+        if (segs > 72) segs = 72;
+        uint32_t col = draw_col(s_color);
+        flush_line();
+        int pushed = gpu_clip_push();
+        float px = 0, py = 0;
+        for (int i = 0; i <= segs; i++) {
+            double rad = (a1 + span * (double)i / segs) * 3.1415926535 / 180.0;
+            float nx = (float)(cx + r * cos(rad)), ny = (float)(cy + r * sin(rad));
+            if (i > 0) {
+                float ax = px, ay = py, bx = nx, by = ny;
+                if (s_xf_active) {
+                    fx_canvas_transform_point(px, py, &ax, &ay);
+                    fx_canvas_transform_point(nx, ny, &bx, &by);
+                }
+                int sx1 = (int)lroundf(ax) + s_ox, sy1 = (int)lroundf(ay) + s_oy;
+                int sx2 = (int)lroundf(bx) + s_ox, sy2 = (int)lroundf(by) + s_oy;
+                if (s_widget_aa >= 2 && s_drv->draw_line_aa) s_drv->draw_line_aa(sx1, sy1, sx2, sy2, 1, col);
+                else if (s_drv->draw_line) s_drv->draw_line(sx1, sy1, sx2, sy2, col);
+            }
+            px = nx; py = ny;
+        }
+        gpu_clip_pop(pushed);
+        return;
+    }
     double rd=a1*3.14159265/180.0;
     int px=cx+(int)(r*cos(rd)+0.5), py=cy+(int)(r*sin(rd)+0.5);
-    for (int a = a1+1; a <= a2; a++) {   /* v2: 弧=GPU折线段 */
+    for (int a = a1+1; a <= a2; a++) {   /* 兼容路径: 原逐度折线 */
         double rad = a * 3.14159265 / 180.0;
         int nx=cx+(int)(r*cos(rad)+0.5), ny=cy+(int)(r*sin(rad)+0.5);
         fx_draw_line(px,py,nx,ny); px=nx; py=ny;
@@ -1044,7 +1192,38 @@ void fx_draw_arc(int cx, int cy, int r, int a1, int a2)
 
 void fx_fill_arc(int cx, int cy, int r, int a1, int a2)
 {
+    if (!s_drv || r <= 0 || s_draw_alpha == 0) return;
     if (a1 > a2) { int t = a1; a1 = a2; a2 = t; }
+    if (!s_offing && s_drv->draw_ellipse_ring && s_drv->fill_tri) {
+        /* 真扇形三角扇 (旧实现是从圆心发射每隔 2° 的细线, 半径大时有明显放射空隙) */
+        double span = (double)(a2 - a1);
+        int segs = (int)(span * (double)(r > 4 ? r : 4) / 140.0) + 3;
+        if (segs < 3) segs = 3;
+        if (segs > 72) segs = 72;
+        uint32_t col = draw_col(s_color);
+        float cx0 = cx, cy0 = cy;
+        if (s_xf_active) fx_canvas_transform_point(cx, cy, &cx0, &cy0);
+        flush_line();
+        int pushed = gpu_clip_push();
+        float px = 0, py = 0;
+        for (int i = 0; i <= segs; i++) {
+            double rad = (a1 + span * (double)i / segs) * 3.1415926535 / 180.0;
+            float nx = (float)(cx + r * cos(rad)), ny = (float)(cy + r * sin(rad));
+            if (i > 0) {
+                float ax = px, ay = py, bx = nx, by = ny, ccx = cx0, ccy = cy0;
+                if (s_xf_active) {
+                    fx_canvas_transform_point(px, py, &ax, &ay);
+                    fx_canvas_transform_point(nx, ny, &bx, &by);
+                }
+                s_drv->fill_tri((int)lroundf(ccx) + s_ox, (int)lroundf(ccy) + s_oy,
+                                (int)lroundf(ax) + s_ox, (int)lroundf(ay) + s_oy,
+                                (int)lroundf(bx) + s_ox, (int)lroundf(by) + s_oy, col);
+            }
+            px = nx; py = ny;
+        }
+        gpu_clip_pop(pushed);
+        return;
+    }
     for (int a = a1; a <= a2; a += 2) {
         double rad = a * 3.14159265 / 180.0;
         int ex = cx + (int)(r * cos(rad) + 0.5);
@@ -1075,7 +1254,25 @@ void fx_fill_polygon(const int16_t *pts, int n)
         if (py > ymax) ymax = py;
     }
     if (xmax < s_clip_x1 || xmin > s_clip_x2 || ymax < s_clip_y1 || ymin > s_clip_y2) return;
-    if (!s_offing && s_drv && s_drv->fill_tri) { for (int i=1;i+1<n;i++) fx_fill_triangle(pts[0],pts[1],pts[i*2],pts[i*2+1],pts[(i+1)*2],pts[(i+1)*2+1]); return; }
+    if (!s_offing && s_drv && s_drv->fill_tri) {
+        if (s_draw_alpha == 0) return;
+        uint32_t col = draw_col(s_color);
+        flush_line();
+        int pushed = gpu_clip_push();
+        for (int i = 1; i + 1 < n; i++) {
+            float ax = pts[0], ay = pts[1], bx = pts[i * 2], by = pts[i * 2 + 1], cx = pts[(i + 1) * 2], cy = pts[(i + 1) * 2 + 1];
+            if (s_xf_active) {
+                fx_canvas_transform_point(ax, ay, &ax, &ay);
+                fx_canvas_transform_point(bx, by, &bx, &by);
+                fx_canvas_transform_point(cx, cy, &cx, &cy);
+            }
+            s_drv->fill_tri((int)lroundf(ax) + s_ox, (int)lroundf(ay) + s_oy,
+                            (int)lroundf(bx) + s_ox, (int)lroundf(by) + s_oy,
+                            (int)lroundf(cx) + s_ox, (int)lroundf(cy) + s_oy, col);
+        }
+        gpu_clip_pop(pushed);
+        return;
+    }
     if (ymin < s_clip_y1) ymin = s_clip_y1;
     if (ymax > s_clip_y2) ymax = s_clip_y2;
     if (ymax < ymin) return;
@@ -1108,13 +1305,63 @@ void fx_fill_polygon(const int16_t *pts, int n)
     if (xs != xs_stack) free(xs);
 }
 
+void fx_draw_line_width(int x1, int y1, int x2, int y2, int w)
+{
+    if (!s_drv || w < 1 || s_draw_alpha == 0) return;
+    if (!fx_line_sane(x1, y1, x2, y2)) return;
+    if (w > 64) w = 64;
+    if (s_xf_active) {
+        float ax, ay, bx, by;
+        fx_canvas_transform_point((float)fx_clamp_coord(x1), (float)fx_clamp_coord(y1), &ax, &ay);
+        fx_canvas_transform_point((float)fx_clamp_coord(x2), (float)fx_clamp_coord(y2), &bx, &by);
+        x1 = (int)lroundf(ax); y1 = (int)lroundf(ay);
+        x2 = (int)lroundf(bx); y2 = (int)lroundf(by);
+    }
+    x1 = fx_clamp_coord(x1); y1 = fx_clamp_coord(y1);
+    x2 = fx_clamp_coord(x2); y2 = fx_clamp_coord(y2);
+    uint32_t col = draw_col(s_color);
+    if (!s_offing && s_drv->draw_line_aa) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->draw_line_aa(x1 + s_ox, y1 + s_oy, x2 + s_ox, y2 + s_oy, w, col);
+        gpu_clip_pop(pushed);
+        return;
+    }
+    if (w == 1) { fx_draw_line_plain(x1, y1, x2, y2); return; }
+    float dx = (float)(x2 - x1), dy = (float)(y2 - y1);
+    float len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.5f) { fx_fill_circle(x1, y1, w / 2); return; }
+    float nx = -dy / len * ((float)w * 0.5f), ny = dx / len * ((float)w * 0.5f);
+    int ax = x1 + (int)lroundf(nx), ay = y1 + (int)lroundf(ny);
+    int bx = x2 + (int)lroundf(nx), by = y2 + (int)lroundf(ny);
+    int cx = x2 - (int)lroundf(nx), cy = y2 - (int)lroundf(ny);
+    int ex = x1 - (int)lroundf(nx), ey = y1 - (int)lroundf(ny);
+    if (!s_offing && s_drv->fill_tri) {
+        flush_line();
+        int pushed = gpu_clip_push();
+        s_drv->fill_tri(ax + s_ox, ay + s_oy, bx + s_ox, by + s_oy, cx + s_ox, cy + s_oy, col);
+        s_drv->fill_tri(ax + s_ox, ay + s_oy, cx + s_ox, cy + s_oy, ex + s_ox, ey + s_oy, col);
+        gpu_clip_pop(pushed);
+        return;
+    }
+    fx_fill_triangle(ax, ay, bx, by, cx, cy);
+    fx_fill_triangle(ax, ay, cx, cy, ex, ey);
+}
+
 void fx_fill_triangle(int x1, int y1, int x2, int y2, int x3, int y3)
 {
-    if (!s_drv) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
+    if (!s_drv || s_draw_alpha == 0) return;   /* v2.4.4: 与 flush_line 同款判空(此前裸解引用) */
     if (!s_offing && s_drv && s_drv->fill_tri) {   /* v2: 三角GPU; v2.3.1 补上 clip */
         flush_line();
         int pushed = gpu_clip_push();
-        s_drv->fill_tri(x1+s_ox,y1+s_oy,x2+s_ox,y2+s_oy,x3+s_ox,y3+s_oy,s_color);
+        int ax = x1, ay = y1, bx = x2, by = y2, cx = x3, cy = y3;
+        if (s_xf_active) {
+            float tx, ty;
+            fx_canvas_transform_point((float)ax, (float)ay, &tx, &ty); ax = (int)lroundf(tx); ay = (int)lroundf(ty);
+            fx_canvas_transform_point((float)bx, (float)by, &tx, &ty); bx = (int)lroundf(tx); by = (int)lroundf(ty);
+            fx_canvas_transform_point((float)cx, (float)cy, &tx, &ty); cx = (int)lroundf(tx); cy = (int)lroundf(ty);
+        }
+        s_drv->fill_tri(ax + s_ox, ay + s_oy, bx + s_ox, by + s_oy, cx + s_ox, cy + s_oy, draw_col(s_color));
         gpu_clip_pop(pushed);
         return;
     }
@@ -1392,7 +1639,23 @@ static int quad_setup(const float *xy8, int *bx1, int *by1, int *bx2, int *by2, 
 /* 实心四边形填充 (自有图元: 墙/地/任意四边形色块) */
 void fx_fill_quad(const float *xy8)
 {
-    if (!xy8) return;
+    if (!xy8 || !s_drv || s_draw_alpha == 0) return;
+    if (!s_offing && s_drv->draw_ellipse_ring && s_drv->fill_tri) {
+        /* 增强 GPU 路径: 纯色凸四边形直接用两个三角形进几何批, 不再走逐像素 CPU 单应扫描。
+         * 坐标为画布局部空间(与下方 CPU 路径 fxtk_put_px 一致), 传给驱动时加 s_ox/s_oy。 */
+        int qx[4], qy[4];
+        for (int i = 0; i < 4; i++) {
+            qx[i] = (int)lroundf(xy8[i * 2]) + s_ox;
+            qy[i] = (int)lroundf(xy8[i * 2 + 1]) + s_oy;
+        }
+        flush_line();
+        int pushed = gpu_clip_push();
+        uint32_t col = draw_col(s_color);
+        s_drv->fill_tri(qx[0], qy[0], qx[1], qy[1], qx[2], qy[2], col);
+        s_drv->fill_tri(qx[0], qy[0], qx[2], qy[2], qx[3], qy[3], col);
+        gpu_clip_pop(pushed);
+        return;
+    }
     int x1, y1, x2, y2; float Hi[9];
     if (!quad_setup(xy8, &x1, &y1, &x2, &y2, Hi)) return;
     uint32_t col = s_color;
@@ -1532,6 +1795,21 @@ void fxtk_text_blit(void *tex,int x,int y,int w,int h)
     int y2=(y+h-1)<s_clip_y2?(y+h-1):s_clip_y2;
     if (x1>x2||y1>y2)return;
     s_drv->blit_tex(tex,x1-x,y1-y,x2-x1+1,y2-y1+1,x1+s_ox,y1+s_oy);
+}
+
+/* 从图集 (ax,ay) 处裁剪源子矩形绘制到目标局部坐标 (dx,dy): 与 fxtk_text_blit 同套 local clip 语义,
+ * 源 UV 加上图集内绝对偏移 (ax,ay) —— 供字形图集逐字调用, 不改 driver clip 使相邻字形/字符串可合批。 */
+void fxtk_text_blit_sub(void *tex,int ax,int ay,int w,int h,int dx,int dy)
+{
+    if(!s_drv||!s_drv->blit_tex)return;
+    flush_line();
+    int x1=dx>s_clip_x1?dx:s_clip_x1;
+    int y1=dy>s_clip_y1?dy:s_clip_y1;
+    int x2=(dx+w-1)<s_clip_x2?(dx+w-1):s_clip_x2;
+    int y2=(dy+h-1)<s_clip_y2?(dy+h-1):s_clip_y2;
+    if (x1>x2||y1>y2)return;
+    int sx = ax + (x1 - dx), sy = ay + (y1 - dy);
+    s_drv->blit_tex(tex,sx,sy,x2-x1+1,y2-y1+1,x1+s_ox,y1+s_oy);
 }
 
 int fxtk_image_rot_gpu(const fx_image_t *img,int cx,int cy,int dw,int dh,double ang)

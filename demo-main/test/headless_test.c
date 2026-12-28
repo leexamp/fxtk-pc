@@ -40,6 +40,7 @@
 #include "fxtk_desktop.h"
 #include "fxtk_image.h"
 #include "fxtk_backends.h"
+#include "fxtk_wm.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -151,6 +152,14 @@ int  fxtk_ui_scale(void) { return 100; }   /* 480 设计宽=100 */
 
 /* ---------- 测试回调 ---------- */
 static void on_hit(fx_widget_t *w, void *ud) { (void)w; (void)ud; s_hit_cb_ok = 1; }
+static void wm_test_content(int idx, int cw, int ch, void *ud)
+{
+    int *calls = (int *)ud;
+    (void)idx;
+    (*calls)++;
+    fx_set_color(FX_RGB(10, 20, 30));
+    fx_fill_rect(0, 0, cw / 2, ch / 2);
+}
 static int s_sc_hit = 0;
 static void on_sc_hit(fx_widget_t *w, void *ud) { (void)w; (void)ud; s_sc_hit = 1; }
 
@@ -867,6 +876,66 @@ int main(void) {
         }
     }
 #endif
+
+    /* 画布 alpha/blend 状态 + fxtk_wm 生命周期/拖动/复用回归 */
+    {
+        fx_draw_set_alpha(999);
+        int a_ok = (fx_draw_get_alpha() == 255);
+        fx_draw_set_alpha(-10);
+        a_ok &= (fx_draw_get_alpha() == 0);
+        fx_draw_set_alpha(128);
+        fx_canvas_set_blend(FX_BLEND_ADD);
+        a_ok &= (fx_canvas_get_blend() == FX_BLEND_ADD);
+        fx_canvas_set_blend(12345);
+        a_ok &= (fx_canvas_get_blend() == FX_BLEND_NORMAL);
+        fx_canvas_set_blend(FX_BLEND_MUL);
+        fx_canvas_end();   /* canvas_end 必须复位 alpha 与 blend */
+        a_ok &= (fx_draw_get_alpha() == 255 && fx_canvas_get_blend() == FX_BLEND_NORMAL);
+        if (a_ok) printf("  [ok]   画布透明度/blend 状态夹取与 canvas_end 自动复位\n");
+        else { printf("  [FAIL] 画布 alpha/blend 状态复位错误\n"); fails++; }
+
+        fx_wm_clear_all();
+        int wc0 = fxtk_widget_count();
+        int wa = fx_wm_add("WinA", FX_WM_LINUX, 300, 180);
+        int wb = fx_wm_add("WinB", FX_WM_WIN11, 300, 180);
+        float wx = -1, wy = -1, ww = 0, wh = 0;
+        int st = 0, foc = 0;
+        fx_wm_get(wa, &wx, &wy, &ww, &wh, &st, &foc);
+        int wm_ok = (wa == 0 && wb == 1 && ww == 300 && wh == 180);
+        fx_wm_set(wa, 50, 50, 300, 180);
+        fx_wm_set(wb, 80, 70, 300, 180);
+        fx_wm_draw(wm_test_content, &(int){0});
+        int calls = 0;
+        fx_wm_set_rot(wb, 35.0f);
+        fx_wm_draw(wm_test_content, &calls);
+        wm_ok &= (calls == 2 && fx_transform_depth() == 0);
+
+        int cap1 = fx_wm_handle_input(120, 80, 1);   /* 按在 B 标题栏(B 在上层) */
+        int fa = 0, fb = 0;
+        fx_wm_get(wa, NULL, NULL, NULL, NULL, NULL, &fa);
+        fx_wm_get(wb, NULL, NULL, NULL, NULL, NULL, &fb);
+        fx_wm_handle_input(150, 95, 1);               /* 拖动 (+30, +15) */
+        fx_wm_handle_input(150, 95, 0);               /* 松手 */
+        fx_wm_get(wb, &wx, &wy, NULL, NULL, NULL, NULL);
+        wm_ok &= (cap1 == 1 && fa == 0 && fb == 1 && (int)wx == 110 && (int)wy == 85);
+        int moved_none = fx_wm_handle_input(300, 300, 0);  /* 未按下移动不改位置 */
+        fx_wm_get(wb, &wx, &wy, NULL, NULL, NULL, NULL);
+        wm_ok &= (moved_none == 0 && (int)wx == 110 && (int)wy == 85);
+
+        int wcount_with2 = fxtk_widget_count();
+        fx_wm_remove(wb);
+        float bw = 1;
+        fx_wm_get(wb, NULL, NULL, &bw, NULL, NULL, NULL);
+        wm_ok &= (bw == 0 && fxtk_widget_count() == wcount_with2 - 1);  /* 隐藏画布已销毁, 无池泄漏 */
+        int wc_idx = fx_wm_add("WinC", FX_WM_TERM, 200, 120);
+        wm_ok &= (wc_idx == wb);   /* 槽位复用 */
+        fx_wm_clear_all();
+        wm_ok &= (fxtk_widget_count() == wc0);
+        if (wm_ok) printf("  [ok]   fx_wm 默认尺寸/拖动置顶/旋转回调/删除与槽位复用(控件池不泄漏)\n");
+        else { printf("  [FAIL] fx_wm 状态或生命周期契约不符\n"); fails++; }
+
+        fx_draw_line_width(10, 10, 120, 90, 4);   /* 粗线在假驱动上安全回退 */
+    }
 
     /* M3: 控件池耗尽时 list/drop 工厂必须返回 NULL 而不是崩溃 */
     {
