@@ -261,7 +261,19 @@ void sdl_handle_events(void)
             else if(e.button.button==SDL_BUTTON_RIGHT){g_rc=1;g_rx=e.button.x*s_width/win_w;g_ry=e.button.y*s_height/win_h;}
         }
         else if(e.type==SDL_MOUSEBUTTONUP){mouse_x=e.button.x;mouse_y=e.button.y;mouse_pressed=0;}
-        else if(e.type==SDL_MOUSEWHEEL){mouse_x=e.wheel.mouseX;mouse_y=e.wheel.mouseY;g_wheel_pix+=e.wheel.preciseY*24.0f;   /* 滚轮上=dy+, 内容上滚 */}
+        else if(e.type==SDL_MOUSEWHEEL){
+#if SDL_VERSION_ATLEAST(2, 26, 0)
+            mouse_x=e.wheel.mouseX;mouse_y=e.wheel.mouseY;
+#else
+            /* SDL < 2.26 (如 Ubuntu 22.04 自带 SDL 2.0.20) 滚轮事件没有 mouseX/mouseY, 用当前光标位置 */
+            { int mwx=0,mwy=0; SDL_GetMouseState(&mwx,&mwy); mouse_x=mwx; mouse_y=mwy; }
+#endif
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+            g_wheel_pix+=e.wheel.preciseY*24.0f;
+#else
+            g_wheel_pix+=(float)e.wheel.y*24.0f;
+#endif
+            /* 滚轮上=dy+, 内容上滚 */}
         else if(e.type==SDL_MOUSEMOTION){mouse_x=e.motion.x;mouse_y=e.motion.y;}
     }
 }
