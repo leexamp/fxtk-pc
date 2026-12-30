@@ -93,7 +93,7 @@ jobs:
         run: make warnings-check
 
 
-      - name: API 文档一致性（头文件 ↔ docs/api.md: 覆盖 + 参数个数 + 无幽灵符号）
+      - name: "API 文档一致性（头文件 ↔ docs/api.md: 覆盖 + 参数个数 + 无幽灵符号）"
         run: python3 tools/check_api_docs.py
 
       - name: Golden image regression (画布金图, 逐像素)

@@ -77,3 +77,5 @@ demo-main/test/canvas_bench
 demo-main/test/canvas_bench_base
 demo-main/test/mw_canvas_test
 demo-main/*.log
+demo-main/fxtk_sim_sdl
+demo-main/fxtk_sim_sdl_en

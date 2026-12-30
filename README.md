@@ -1,7 +1,7 @@
 # fxtk — 用属性宏写界面的轻量 C GUI 框架
 
 > **一行一个控件。** 属性宏直接展开成 C99 复合字面量交给编译器，没有 XML、没有代码生成；
-> 产物是**单文件、零第三方动态库**的 exe（Linux 253KiB / Windows 334KiB）。
+> 产物是**单文件、零第三方动态库**的 exe（Linux 261KiB / Windows 343KiB）。
 > 另附**可选 Lua 5.4 绑定**：同一套控件/画布/图片 API 可直接用 Lua 写（`bindings/lua` + `demo-lua/`，
 > Lua 源码 vendored，不依赖系统 liblua），C 核心语义不变。
 
@@ -152,7 +152,7 @@ make -C demo-main lua-test   # 无头绑定自检（SDL dummy，无需窗口/字
 
 ## 体积与依赖
 
-- **Linux 253KiB（258,952B）/ Windows 334KiB（342,016B）单文件**，`ldd` / `objdump` 里只有系统库（v2.5.8 裁剪 sokol 未用后端并关闭 release 调试校验层，较上版体积再减约 1/3）；
+- **Linux 261KiB（267,288B）/ Windows 343KiB（351,232B）单文件**，`ldd` / `objdump` 里只有系统库（v2.5.8 裁剪 sokol 未用后端并关闭 release 调试校验层；较上版 258,952B / 342,016B 增加约 8KB 的 GPU 椭圆 SDF 与 ADD/MUL 混合管线和画布图元增强）；
 - 图片解码（PNG/JPEG/BMP/GIF/TGA/PNM）、PNG 截图、剪贴板、文件对话框、随机数、时间、偏好持久化
   **都在框架内**（sokol 与 stb 以源码形式 vendored，不是动态库）；
 - **运行期内存（v2.5.8 进一步压缩，不削减控件）**：`fx_widget_t` 紧凑排布至 312B，控件池 8192 槽约 2.4MiB；

@@ -51,6 +51,8 @@ x86_64-w64-mingw32-gcc $SZ -I. -I../components/fxtk -I../drivers -I../third_part
     -lopengl32 -lgdi32 -luser32 -lshell32 -lole32 -lcomdlg32 -ldwmapi -lpthread -lm
 if [ "$TARGET" = "lua" ]; then
     # 把脚本和语法层放到 exe 旁边：exe 会优先找 <exe目录>/demo-lua/app.lua
+    # 先清旧目录再拷, 避免以前放进 dist 里的旧二进制/旧脚本残留混进发布包
+    rm -rf dist/win_sokol/lua dist/win_sokol/demo-lua
     cp -r ../demo-lua ../lua dist/win_sokol/
     # 通用 runner 兼容名：同一份 exe，脚本在运行时加载，改 app.lua 不用重新编译
     cp -f dist/win_sokol/fxtk_lua.exe dist/win_sokol/fxtk_lua_runner.exe

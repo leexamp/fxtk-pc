@@ -139,7 +139,7 @@
 
 - **物理移除后端代码块（`sokol_gfx.h`）**：从上游 28,640 行减至 19,598 行，移除 D3D11、WebGPU、Vulkan、Emscripten 后端实现块；`SOKOL_METAL` 与 `_SOKOL_ANY_GL`（GLCORE/GLES3 共享实现）代码未删改。用 `cc -O2 -DNDEBUG -E -P` 在 Linux gcc 与 MinGW Windows 下验证**裁剪前后预处理器展开代码 100% 逐字节一致**。`sokol_app.h` 同步移除 `__EMSCRIPTEN__` 平台分支并保留 X11/Win32 窗口逻辑。
 - **release 默认 `-DNDEBUG` 关闭 sokol 自带调试校验层（`SOKOL_DEBUG`）**：此前 release 未定义 `NDEBUG`，导致每次 `sg_apply_bindings`/`sg_draw`/`sg_update_image` 都跑调试校验分支。开启后仅 `fxtk_sokol_driver.o` 的 `.text` 就从 305KB 降到 132KB（少 173KB）。默认 `Makefile` `CFLAGS`、`build_win_sokol.sh`、skill 的 `build_standalone.sh` 均已加 `-DNDEBUG`；`build_dbg.sh`、`test-asan` 和单元测试目标不带 `NDEBUG`，保留调试校验与 `assert`。
-- **最终二进制瘦身实测**：Linux `fxtk_sim` 从 **394,136B 降至 258,952B（253KiB）**（减约 34%，`.text` 从 378KB 降至 247KB）；Windows `fxtk_sokol.exe` 降至 **342,016B（334KiB）**（仅依赖 `opengl32`/`user32`/`gdi32` 等系统 DLL）。
+- **最终二进制瘦身实测**：Linux `fxtk_sim` 从 **394,136B 降至 258,952B（253KiB）**（减约 34%，`.text` 从 378KB 降至 247KB）；Windows `fxtk_sokol.exe` 降至 **342,016B（334KiB）**（仅依赖 `opengl32`/`user32`/`gdi32` 等系统 DLL）。随后 v2.5.8 追加 GPU 椭圆 SDF / ADD/MUL 混合 / GPU 渐变钩子后，最终 release 实测 `fxtk_sim` 为 **267,288B（261KiB）**、`fxtk_sokol.exe` 为 **351,232B（343KiB）**，仍只链系统库。
 - `Makefile` 驱动对象依赖补上 `$(SOKOL_HDRS)`（修改 sokol 头文件自动重编驱动对象）；`LOCAL-CHANGES.md` 已更新全部本地修改条目、当前行号与验证记录。
 
 ### Rust 支持（`bindings/rust/fxtk`，完整模块化绑定）

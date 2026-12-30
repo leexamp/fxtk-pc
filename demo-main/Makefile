@@ -168,6 +168,18 @@ stage-show: stage_show
 stage_show: ../examples/stage_show.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o
 	$(CC) $(CFLAGS) -Wall -Wextra $(INC) $(SOKOL_INC) ../examples/stage_show.c $(CORE_OBJ) $(SOKOL_DRV_OBJ) $(BUILD)/app/raymarch.o $(BUILD)/app/gpu_raymarch_stub.o -o $@ $(LDFLAGS) $(SOKOL_LIBS)
 
+.PHONY: win-mw-demos
+win-mw-demos:
+	@command -v $(WINCC) >/dev/null 2>&1 || { echo "win-mw-demos: [SKIP] no $(WINCC)"; exit 0; }
+	@mkdir -p dist/win_sokol
+	@set -e; for app in mw_stage mw_interactive; do \
+	  $(WINCC) -Os -DNDEBUG -s -Wall -Wextra -DFXTK_MW $(INC) -isystem ../third_party/sokol \
+	    $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c \
+	    ../examples/$$app.c -o dist/win_sokol/$$app.exe -static -static-libgcc \
+	    -lopengl32 -lgdi32 -luser32 -lole32 -loleaut32 -luuid -lshell32 -lwinmm -lcomdlg32 -ldwmapi -lpthread -lm; \
+	done
+	@echo "win-mw-demos OK: dist/win_sokol/mw_stage.exe mw_interactive.exe"
+
 mw-stage: mw_stage
 mw_stage: ../examples/mw_stage.c $(SOKOL_CORE) $(HDRS)
 	$(CC) -O2 -Wall -Wextra -DFXTK_MW $(INC) $(SOKOL_INC) $(SOKOL_CORE) ../drivers/fxtk_sokol_mw.c ../drivers/fxtk_sokol_driver.c ../drivers/fxtk_font_stb.c ../drivers/fxtk_win.c ../examples/mw_stage.c -o $@ -lX11 -lXi -lXcursor -lGL -ldl -lpthread -lm

@@ -1,0 +1,116 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    name: Build all demos and publish GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native and MinGW build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev \
+            libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxi-dev libxcursor-dev libgl1-mesa-dev \
+            xvfb gcc-mingw-w64-x86-64
+
+      - name: Run headless tests and build Lua runner
+        run: |
+          make -C demo-main -j1 test lua lua-test
+          make -C demo-main -j1 fxtk_sim fxtk_sim_en stage-show mw-stage mw_interactive
+
+      - name: Build shared library package binaries
+        working-directory: demo-main
+        run: bash ./build_shared.sh
+
+      - name: Build and test Rust release demos
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=1
+          rustc --version
+          cargo test --offline --manifest-path bindings/rust/fxtk/Cargo.toml
+          cargo build --release --offline --manifest-path bindings/rust/fxtk/Cargo.toml --examples
+
+      - name: Cross-build Windows C, Lua and multi-window demos
+        run: |
+          cd demo-main
+          bash ./build_win_sokol.sh app_en
+          bash ./build_win_sokol.sh lua
+          bash ./build_win_sokol.sh app
+          make -j1 win-mw-demos
+
+      - name: Cross-build Rust Windows release demos (best effort)
+        id: winrust
+        continue-on-error: true
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH" CARGO_BUILD_JOBS=1
+          rustup target add x86_64-pc-windows-gnu
+          cargo build --release --offline --manifest-path bindings/rust/fxtk/Cargo.toml --target x86_64-pc-windows-gnu --examples
+          mkdir -p demo-main/dist/win_rust
+          cp bindings/rust/fxtk/target/x86_64-pc-windows-gnu/release/examples/demo.exe demo-main/dist/win_rust/fxtk-rust-demo.exe
+          cp bindings/rust/fxtk/target/x86_64-pc-windows-gnu/release/examples/gallery.exe demo-main/dist/win_rust/fxtk-rust-gallery.exe
+
+      - name: Package release archives and SHA-256 manifest
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          case "$TAG" in v*) VER="${TAG#v}" ;; *) TAG="v$(grep -oP '#define FXTK_VERSION\s+\"\K[^"]+' components/fxtk/fxtk.h | head -1)"; VER="${TAG#v}" ;; esac
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          bash ./tools/package_release.sh "$VER"
+          ls -lh dist/pkg
+
+      - name: Write release notes and create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$RELEASE_TAG"
+          {
+            echo "# fxtk v2.5.8 发布（C / Lua 5.4 / Rust 2.5.8 全 demo 构建）"
+            echo
+            echo "本版本在 v2.5.8 上进一步强化了 **Canvas 与多窗口演出渲染**，并修复了外部评审的全部 4 项安全/编码/告警问题。提交: \`$GITHUB_SHA\`。"
+            echo
+            echo "## 下载包说明"
+            echo
+            echo "| 资产 | 内容 |"
+            echo "|---|---|"
+            echo "| \`fxtk-*-linux-x86_64.tar.gz\` | Linux 单文件演示包：C 中文 \`fxtk_sim\` / 英文 \`fxtk_sim_en\`、Lua 5.4 runner（\`fxtk_lua_runner\` 内嵌 Lua 5.4 + \`demo-lua/\` 12 页脚本）、霓虹舞台 \`stage_show\`、12 窗原生多窗口 \`mw_stage\`、多窗交互 \`mw_interactive\` |"
+            echo "| \`fxtk-*-win-x86_64.zip\` | Windows 单 exe 包（MinGW 静态链接，零第三方 DLL）：C 中英双 demo、\`fxtk_lua.exe\` / \`fxtk_lua_runner.exe\` + 内嵌 Lua 脚本目录、\`mw_stage.exe\` / \`mw_interactive.exe\` |"
+            echo "| \`fxtk-*-linux-rust-demos.tar.gz\` | Rust 绑定 release 示例可执行文件 \`fxtk-rust-demo\`、\`fxtk-rust-gallery\`（仅依赖系统 X11/OpenGL 动态库） |"
+            echo "| \`fxtk-*-win-rust-demos.zip\` | Rust 绑定 Windows GNU release 交叉链接示例（若本次交叉目标构建成功则附带） |"
+            echo "| \`fxtk-*-linux-shared.tar.gz\` | 动态库共享构建版（exe + libfxtk.so + libfxtk_sokol.so，rpath=\$ORIGIN） |"
+            echo "| \`fxtk-*-src.tar.gz\` | 该 tag 对应的完整源码包（含 Lua 绑定与 Rust crate \`bindings/rust/fxtk\`） |"
+            echo "| \`sha256sums.txt\` | 全部压缩包的 SHA-256 校验值（下载后 \`sha256sum -c sha256sums.txt\` 可核对） |"
+            echo
+            echo "## 亮点"
+            echo "- **Canvas**：新增 \`FX_BLEND_ADD\` / \`FX_BLEND_MUL\` 混合与 \`fx_draw_set_alpha\`；圆/椭圆/圆环 GPU SDF 合批；粗线 \`fx_draw_line_width\`；真扇形填充 \`fx_fill_arc\`；GPU 顶点色渐变；透明底文字走共享字形图集（大量跳动数字 HUD 只占 1 个纹理槽、极少 draw call）；修复纹理槽覆盖与字符串缓存帧内淘汰销毁句柄导致的错贴图问题。"
+            echo "- **MW 多窗口**：持久画布/像素缓冲按窗口 id 隔离（同尺寸窗口不再串画面、跨窗切换不清本窗静态内容），空闲窗口跳过 SwapBuffers，默认窗口上限 \`FXTK_MW_MAX=16\`；画布内 \`fx_wm\` 支持槽位删除复用、拖动聚焦与内容旋转。"
+            echo "- **安全修复**：Linux 文件选择器改 \`fork/execvp\` 不经 shell（修命令注入）、Windows 宽字符过滤器限长防溢出、\`fx_set_title\` UTF-8 边界截断、测试源码告警清零。"
+            echo "- **Lua / Rust**：C 核心不变；Lua 内嵌 5.4 运行时加载脚本；Rust crate 零 crates.io 依赖、模块化 API、11 项单测全过。"
+            echo
+            echo "## 验证与平台边界（如实说明）"
+            echo "- Linux：本机 Xvfb + Mesa 软件 OpenGL 实跑 C/Lua/Rust demo 截图确认；ASan/UBSan/LSan、10 张画布金图（容差 0）、Windows 交叉 -Wall -Wextra -Werror 0 告警通过。"
+            echo "- Windows：交叉链接验证 DLL 依赖；Windows 无头测试、单窗 GUI 与 FXTK_MW 多窗口像素测试已在 Wine 9.0 下实跑 PASS。GitHub Windows CI 为交叉编译，不等同真 Windows 10/11 实机测试；IMM32 中文输入法未实现。"
+            echo "- macOS：暂不支持直接运行（fxtk 自定义驱动为 GLSL 330/GLCORE，未适配 Metal 着色器后端）。"
+          } > release_notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/pkg/fxtk-*.tar.gz dist/pkg/fxtk-*.zip dist/pkg/sha256sums.txt --clobber
+            gh release edit "$TAG" --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
+          else
+            gh release create "$TAG" dist/pkg/fxtk-*.tar.gz dist/pkg/fxtk-*.zip dist/pkg/sha256sums.txt \
+              --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
+          fi
+          gh release view "$TAG"
