@@ -31,6 +31,12 @@ jobs:
       - name: Build demo (fxtk_sim)
         run: make -C demo-main fxtk_sim
 
+      - name: Sokol GUI smoke run under Xvfb (real frame loop + screenshot, catches render hangs)
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 FXTK_NOVSYNC=1 FXTK_QUIT_AFTER=30 FXTK_SHOT=/tmp/fxtk_sim_smoke.png \
+            timeout -k 5 60 xvfb-run -a -s "-screen 0 1280x800x24" ./demo-main/fxtk_sim
+          test -s /tmp/fxtk_sim_smoke.png
+
       - name: Run headless unit tests
         run: make -C demo-main test
 

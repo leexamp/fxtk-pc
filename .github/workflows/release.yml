@@ -74,6 +74,24 @@ jobs:
           bash ./tools/package_release.sh "$VER"
           ls -lh dist/pkg
 
+      - name: Smoke-test binaries inside packaged archives before publishing
+        run: |
+          set -e
+          SM="$(mktemp -d)"
+          mkdir -p "$SM/linux" "$SM/rust" "$SM/shared"
+          tar xzf dist/pkg/fxtk-*-linux-x86_64.tar.gz -C "$SM/linux"
+          tar xzf dist/pkg/fxtk-*-linux-rust-demos.tar.gz -C "$SM/rust"
+          if [ -f dist/pkg/fxtk-*-linux-shared.tar.gz ]; then tar xzf dist/pkg/fxtk-*-linux-shared.tar.gz -C "$SM/shared"; fi
+          export LIBGL_ALWAYS_SOFTWARE=1 FXTK_NOVSYNC=1
+          (cd "$SM/linux" && FXTK_SHOT="$SM/c_demo.png" FXTK_SHOT_AT=10 FXTK_QUIT_AFTER=20 timeout -k 5 60 xvfb-run -a -s "-screen 0 1280x800x24" ./fxtk_sim)
+          test -s "$SM/c_demo.png"
+          (cd "$SM/linux" && FXTK_SHOT="$SM/lua_demo.png" FXTK_SHOT_AT=10 FXTK_QUIT_AFTER=20 timeout -k 5 60 xvfb-run -a -s "-screen 0 1280x800x24" ./fxtk_lua_runner demo-lua/app.lua)
+          test -s "$SM/lua_demo.png"
+          (cd "$SM/rust" && FXTK_RUST_SHOT="$SM/rust_demo.png" timeout -k 5 60 xvfb-run -a -s "-screen 0 1280x900x24" ./fxtk-rust-demo)
+          test -s "$SM/rust_demo.png"
+          if [ -x "$SM/shared/fxtk_shared" ]; then (cd "$SM/shared" && FXTK_QUIT_AFTER=20 timeout -k 5 60 xvfb-run -a -s "-screen 0 1280x800x24" ./fxtk_shared); fi
+          echo "packaged binaries smoke run OK"
+
       - name: Write release notes and create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -108,11 +126,12 @@ jobs:
             echo "- macOS：暂不支持直接运行（fxtk 自定义驱动为 GLSL 330/GLCORE，未适配 Metal 着色器后端）。"
           } > release_notes.md
 
+          # tag 被删过或已有草稿时 GitHub 会把 Release 留在 draft 状态: 两条路径都显式 --draft=false 确保正式发布
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/pkg/fxtk-*.tar.gz dist/pkg/fxtk-*.zip dist/pkg/sha256sums.txt --clobber
-            gh release edit "$TAG" --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
+            gh release edit "$TAG" --draft=false --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
           else
             gh release create "$TAG" dist/pkg/fxtk-*.tar.gz dist/pkg/fxtk-*.zip dist/pkg/sha256sums.txt \
-              --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
+              --draft=false --title "v2.5.8正式demo（含 Lua / Rust 与多窗口舞台）" --notes-file release_notes.md
           fi
           gh release view "$TAG"

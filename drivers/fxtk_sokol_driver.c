@@ -407,7 +407,7 @@ static inline uint32_t rgba_pack(uint32_t rgb)
 /* 24 位老颜色按不透明处理; 显式带了非零 alpha (FX_RGBA / fx_draw_set_alpha) 则保留高字节 */
 static inline uint32_t col_u32(uint32_t c)
 {
-    return (c & 0xFF000000u) ? c : (col_u32(c));
+    return (c & 0xFF000000u) ? c : (0xFF000000u | (c & 0xFFFFFFu));
 }
 
 /* 像素坐标 → NDC (在 CPU 侧算好, 免掉 uniform block 及其名字查找/420pack 扩展等一整类坑) */
