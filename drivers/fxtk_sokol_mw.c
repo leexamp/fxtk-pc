@@ -6,6 +6,22 @@
  *       逐窗口 glXMakeCurrent / wglMakeCurrent → 画 → SwapBuffers。
  *       应用只看见 fxtk_win.h 的接口, 看不到 sokol。
  * ==========================================================================*/
+#if defined(_WIN32)
+/* 兼容旧 MinGW-w64 头文件默认值 (如 Ubuntu 22.04 默认 _WIN32_WINNT=0x0502): 保证 GetTickCount64 等 Win7 原型可见;
+ * DPI 感知 API 在代码里经 GetProcAddress 动态解析, 不因此硬绑 Win10 导入表。须在包含任何 windows 头之前设置。 */
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#elif _WIN32_WINNT < 0x0601
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
+#ifndef WINVER
+#define WINVER 0x0601
+#elif WINVER < 0x0601
+#undef WINVER
+#define WINVER 0x0601
+#endif
+#endif
 #include "sokol_gfx.h"
 #include "fxtk_mw.h"
 
@@ -68,6 +84,9 @@ static void mw_pend_flush(int id)
 /* ============================== Windows / WGL ============================== */
 #include <windows.h>
 #include <GL/gl.h>
+#ifndef WM_DPICHANGED
+#define WM_DPICHANGED 0x02E0
+#endif
 static HGLRC s_ctx; static HDC s_dc0; static int s_pf = 0; static PIXELFORMATDESCRIPTOR s_pfd;
 static int s_quit = 0;
 static int mw_id_of_hwnd(HWND h);   /* 定义在 W[] 之后 */
