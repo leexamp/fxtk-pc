@@ -16,7 +16,9 @@ concurrency:
 jobs:
   release:
     name: Build all demos and publish GitHub Release
-    runs-on: ubuntu-latest
+    # 固定 ubuntu-22.04 (glibc 2.35) 作为 Linux 二进制基线: ubuntu-latest 已升到 glibc 2.43,
+    # 直接编出的 ELF 在 Ubuntu 24.04 等较老发行版上会报 GLIBC_2.43 not found 无法启动。
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

@@ -81,7 +81,7 @@ fn main() {
                     fxtk::touch_release(120, 136);
                 } else if n == 12 {
                     fxtk::request_screenshot();
-                } else if n >= 13 {
+                } else if n == 13 {
                     let ok = fxtk::screenshot(&path);
                     println!("[rust-demo] screenshot {} -> ok={}", path, ok);
                     if ok { fxtk::quit(); } else { std::process::exit(3); }
