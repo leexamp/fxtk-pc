@@ -18,7 +18,7 @@ SZ="-Os -s -flto -ffunction-sections -fdata-sections -fno-asynchronous-unwind-ta
 # gold 的 --icf=all 折叠等价函数; --exclude-libs 丢弃链接期库的导出; 版本脚本只留公共 API。
 # 注意: 平台库不能加 -fvisibility=hidden —— sokol 实现段里的 main 必须保持可见,
 # 而版本脚本只能"降级"符号, 无法把已隐藏的 main 再提升回来(否则 exe 链接报 main 未定义)。
-LD_GOLD=$(command -v ld.gold >/dev/null 2>&1 && echo yes)
+LD_GOLD=$(command -v ld.gold >/dev/null 2>&1 && echo yes || echo no)
 # 关键: 版本脚本【只能给库】。给 exe 用会把 sokol_main 降为局部符号 → 无人引用 →
 # --gc-sections 会把整个 demo(app_init 及其全部调用)删掉, 产物变成几 KB 的空壳(实测踩到)。
 LNK_LIB="-Wl,--gc-sections -Wl,--build-id=none -Wl,--exclude-libs,ALL -Wl,--version-script=fxtk.exports"

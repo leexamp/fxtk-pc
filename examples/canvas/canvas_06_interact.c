@@ -18,8 +18,10 @@ static void on_cv(fx_widget_t *w, void *ud) {
     (void)ud;
     int cw, ch; fx_canvas_size(w, &cw, &ch);
     int r = (cw < ch ? cw : ch) / 24; if (r < 8) r = 8;   /* 球半径随画布缩放 */
-    if (s_x < r) s_x = r;  if (s_x > cw - r) s_x = cw - r;
-    if (s_y < r) s_y = r;  if (s_y > ch - r) s_y = ch - r;
+    if (s_x < r) s_x = r;
+    if (s_x > cw - r) s_x = cw - r;
+    if (s_y < r) s_y = r;
+    if (s_y > ch - r) s_y = ch - r;
     fx_canvas_clear(w, FX_RGB(250, 250, 250));
 
     /* 拖动: 按下且命中本画布时, 让球跟随手指 */
@@ -29,8 +31,10 @@ static void on_cv(fx_widget_t *w, void *ud) {
         int x1, y1; fx_widget_rect(w, &x1, &y1, 0, 0);
         s_x = mx - x1;
         s_y = my - y1;
-        if (s_x < r) s_x = r;  if (s_x > cw - r) s_x = cw - r;
-        if (s_y < r) s_y = r;  if (s_y > ch - r) s_y = ch - r;
+        if (s_x < r) s_x = r;
+        if (s_x > cw - r) s_x = cw - r;
+        if (s_y < r) s_y = r;
+        if (s_y > ch - r) s_y = ch - r;
     }
 
     fx_set_color(FX_BTN_BLUE);

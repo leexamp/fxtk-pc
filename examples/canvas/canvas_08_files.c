@@ -6,6 +6,7 @@
 #include "fxtk_fs.h"
 #include "fxtk_desktop.h"   /* fx_wheel_take */
 #include <string.h>
+#include <stdio.h>
 
 /* ---- 浏览器状态 ---- */
 static char      s_dir[512] = ".";          /* 当前目录, 默认当前工作目录 */
@@ -45,7 +46,7 @@ static void on_view(fx_widget_t *w, void *ud) {
         fx_set_color(FX_LGRAY); fx_fill_rect(2, y, cw - 2, y + rh - 2);
         fx_color_t c = s_ent[i].is_dir ? FX_BTN_BLUE : FX_UI_FG;
         fx_draw_text_c(6, y + 2, s_ent[i].name, c, FX_RGB(250, 250, 250));
-        char sz[32]; snprintf(sz, sizeof(sz), "%ld", s_ent[i].size);
+        char sz[32]; snprintf(sz, sizeof(sz), "%lld", (long long)s_ent[i].size);
         fx_draw_text_c(240, y + 2, sz,    c, FX_RGB(250, 250, 250));
         fx_draw_text_c(310, y + 2, s_ent[i].date, c, FX_RGB(250, 250, 250));
         shown++;
